@@ -118,13 +118,13 @@ def load_footbridges(overrides: dict[str, Any]) -> list[Footbridge]:
 
 
 def gully_tree_spots(overrides: dict[str, Any]) -> list[tuple[float, float, int, tuple[float, float]]]:
-    """Low canopy trees either side of each raised span, so the bridge reads as crossing a wooded gully."""
+    """Low canopy trees either side of each raised span, kept well clear of trusses and L-turn."""
     spots: list[tuple[float, float, int, tuple[float, float]]] = []
     for bridge in load_footbridges(overrides):
         first, last = bridge.vertex_fractions()[1], bridge.vertex_fractions()[-2]
-        for side, fractions in ((-1.0, (0.05, 0.3, 0.55)), (1.0, (0.18, 0.43, 0.68))):
+        for side, fractions in ((-1.0, (0.14, 0.44)), (1.0, (0.26, 0.56))):
             for f in fractions:
                 x, y, tx, ty = bridge.point_at(first + (last - first) * f)
-                offset = side * (bridge.width / 2.0 + 4.4)
-                spots.append((x - ty * offset, y + tx * offset, 1, (0.55, 0.75)))
+                offset = side * (bridge.width / 2.0 + 6.0)
+                spots.append((x - ty * offset, y + tx * offset, 1, (0.55, 0.72)))
     return spots

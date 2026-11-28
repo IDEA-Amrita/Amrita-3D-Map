@@ -81,11 +81,20 @@ PATH_HEAD_TRIM: dict[str, int] = {
     "way/531088202": 1,  # Footpath drawn straight through the AB-2 Nataraja fountain
 }
 
+# OSM paths whose last N vertices are dropped (map way id -> N)
+PATH_TAIL_TRIM: dict[str, int] = {
+    "way/128964700": 1,  # Dead-end asphalt stub cutting into AB-2's paved north-middle courtyard (Gap 2)
+}
+
 
 def path_coords(feature: dict) -> list:
     """GeoJSON line coordinates of a path feature with the campus-specific trims applied."""
     coords = (feature.get("geometry") or {}).get("coordinates") or []
-    return coords[PATH_HEAD_TRIM.get(str(feature.get("id", "")), 0):]
+    fid = str(feature.get("id", ""))
+    head = PATH_HEAD_TRIM.get(fid, 0)
+    tail = PATH_TAIL_TRIM.get(fid, 0)
+    end = len(coords) - tail if tail > 0 else len(coords)
+    return coords[head:end]
 
 
 def overpass_bbox_str() -> str:

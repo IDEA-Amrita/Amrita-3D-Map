@@ -1335,6 +1335,9 @@ def build_ground_features_object(
     min_x, max_x = terrain.core_min_x + 2.0, terrain.core_max_x - 2.0
     min_y, max_y = terrain.core_min_y + 2.0, terrain.core_max_y - 2.0
 
+    def _trim_pool_deck_ring(ring: list[tuple[float, float]]) -> list[tuple[float, float]]:
+        return [(px + 0.82, py - 12.77) if py > 445.0 else (px, py) for px, py in ring]
+
     # Locate Pool Deck & Pool Water up front so coping/water level locks cleanly above concrete deck
     z_pool_deck: float | None = None
     for feat in sports_features:
@@ -1342,6 +1345,7 @@ def build_ground_features_object(
             for rings in geojson_polygon_rings_to_blender(feat["geometry"]):
                 clipped = clip_polygon_bbox(rings[0], min_x, min_y, max_x, max_y)
                 if clipped:
+                    clipped = _trim_pool_deck_ring(clipped)
                     max_z, _ = _grid_sample_ring_elevations(clipped, terrain, steps=7)
                     z_pool_deck = max_z + 0.32
                     flat_pad_heights[HERO_POOL_DECK_ID] = z_pool_deck
@@ -1355,6 +1359,8 @@ def build_ground_features_object(
                 clipped_outer = clip_polygon_bbox(rings[0], min_x, min_y, max_x, max_y)
                 if not clipped_outer:
                     continue
+                if fid == HERO_POOL_DECK_ID:
+                    clipped_outer = _trim_pool_deck_ring(clipped_outer)
                 if signed_area_2d(clipped_outer) < 0:
                     clipped_outer.reverse()
                 max_z, min_edge_z = _grid_sample_ring_elevations(clipped_outer, terrain, steps=7)
@@ -1748,7 +1754,17 @@ def build_roads_object(
                 nq0 = (n_start[0] + t0 * (n_end[0] - n_start[0]), n_start[1] + t0 * (n_end[1] - n_start[1]))
                 nq1 = (n_start[0] + t1 * (n_end[0] - n_start[0]), n_start[1] + t1 * (n_end[1] - n_start[1]))
                 col_rgba = c_curb_black if (dash_idx % 2 == 0) else c_curb_yellow
-                _emit_curb_quad(q0, nq0, q1, nq1, col_rgba)
+                mx, my = 0.5 * (q0[0] + q1[0]), 0.5 * (q0[1] + q1[1])
+                mu, mv = campus_frame.xy_to_uv(mx, my)
+                in_ab2_courtyard_curb = (
+                    (8.0 <= mu <= 13.0 and -35.0 <= mv <= -23.5)
+                    or (8.0 <= mu <= 12.2 and 1.5 <= mv <= 34.0)
+                    or (14.5 <= mu <= 87.5 and 56.0 <= mv <= 72.5)
+                    or (-270.0 <= mx <= -214.0 and 252.0 <= my <= 385.0)
+                    or (-215.0 <= mx <= -140.0 and 312.0 <= my <= 366.0)
+                )
+                if not in_ab2_courtyard_curb:
+                    _emit_curb_quad(q0, nq0, q1, nq1, col_rgba)
                 covered += step
                 rem -= step
                 if rem <= 1e-4:
@@ -3732,6 +3748,7 @@ def main() -> None:
         "overrides": overrides,
         "raw_osm": raw_osm,
         "mat_body": mat_building_body,
+        "mat_road_network": mat_road_network,
         "mat_hero_accents": mat_hero_accents,
         "mat_glass_lit": mat_window_glass_lit,
         "mat_glass_dark": mat_window_glass_dark,

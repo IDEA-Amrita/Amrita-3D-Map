@@ -1,7 +1,10 @@
-"""Raised, roofed footbridges with stair flights at both ends (`overrides.json` -> `footbridges`).
+"""Raised, covered dark-green steel footbridges with stair flights (`overrides.json` -> `footbridges`).
 
-The AB-2 / IT Canteen shortcut follows the owner's sketch: stairs up from the AB-2 side, a high
-covered deck on piers over the road, then a turn and stairs down facing the canteen, clear of the road.
+Matches the real AB-2 <-> IT Canteen footbridge photography:
+  - Terracotta-red brick bottom entrance steps transitioning into open-riser green steel stairs.
+  - Dark forest-green steel frame, diagonal side truss struts, rails, and slender H-post piers.
+  - Arched corrugated dark-grey metal canopy roof with pale steel soffit & smooth light-grey tile deck.
+  - Horizontal 1st-floor side catwalk branching east from AB-2's stair landing into AB-2's colonnade.
 """
 
 from __future__ import annotations
@@ -12,22 +15,22 @@ from typing import Any
 import bmesh
 import bpy
 
+import campus_frame
 import footbridges
-from hero_models.geom_helpers import add_box_vc, add_quad_vc, add_tri_vc, srgb_hex_to_linear_rgba
+from hero_models.geom_helpers import add_box_vc, add_quad_vc, srgb_hex_to_linear_rgba
 
-DECK_THICKNESS_M = 0.35
-RAIL_HEIGHTS_M = (0.55, 1.1)
-RAIL_DEPTH_M = 0.12
+DECK_THICKNESS_M = 0.28
+RAIL_HEIGHTS_M = (0.55, 1.08)
+RAIL_DEPTH_M = 0.10
 STEP_RUN_M = 0.55
-ROOF_POST_SPACING_M = 5.0
-ROOF_HEIGHT_M = 2.6
-ROOF_RISE_M = 0.85
+ROOF_POST_SPACING_M = 4.6
+ROOF_HEIGHT_M = 2.50
+ROOF_ARCH_M = 0.62
 PIER_SPACING_M = 11.5
-# Piers are kept off the road that the raised span crosses: (distance along the bridge, from, to)
-PIER_FREE_M: tuple[tuple[float, float], ...] = ((38.0, 47.5),)
 
 
 def build_hero(context: dict[str, Any]) -> None:
+    """Build all covered/open footbridges declared in overrides.json."""
     for bridge in footbridges.load_footbridges(context["overrides"]):
         _BridgeBuilder(context, bridge).build()
 
@@ -41,62 +44,92 @@ class _BridgeBuilder:
         self.col = self.bm.loops.layers.color.new("Color")
         cx, cy, _, _ = bridge.point_at(0.5)
         self.offset = (cx, cy, bridge.deck_height(0.5, self.terrain.sample))
-        self.deck = srgb_hex_to_linear_rgba("#BBA78F")
-        self.edge = srgb_hex_to_linear_rgba("#8E8578")
-        self.steel = srgb_hex_to_linear_rgba("#C3C9CD")
-        self.concrete = srgb_hex_to_linear_rgba("#CDC6B8")
-        self.tile = srgb_hex_to_linear_rgba("#CC7F5E")
-        self.fascia = srgb_hex_to_linear_rgba("#EDE7D8")
 
-    # -- primitives ---------------------------------------------------------
+        self.deck = srgb_hex_to_linear_rgba("#C2C2BC")
+        self.tile_step = srgb_hex_to_linear_rgba("#CCCCC6")
+        self.edge = srgb_hex_to_linear_rgba("#90928E")
+        self.green = srgb_hex_to_linear_rgba("#2F6B48")
+        self.green_dark = srgb_hex_to_linear_rgba("#224E34")
+        self.metal_roof = srgb_hex_to_linear_rgba("#858D92")
+        self.metal_soffit = srgb_hex_to_linear_rgba("#A2A8AC")
+        self.brick = srgb_hex_to_linear_rgba("#9C4A3B")
+        self.brick_top = srgb_hex_to_linear_rgba("#AD5A49")
+        self.bin_green = srgb_hex_to_linear_rgba("#2C7A3F")
+        self.bin_dark = srgb_hex_to_linear_rgba("#1C4727")
+
     def quad(self, pts: list[tuple[float, float, float]], rgba) -> None:
         ox, oy, oz = self.offset
         verts = [self.bm.verts.new((x - ox, y - oy, z - oz)) for x, y, z in pts]
         add_quad_vc(self.bm, self.col, verts[0], verts[1], verts[2], verts[3], rgba)
 
-    def tri(self, pts: list[tuple[float, float, float]], rgba) -> None:
-        ox, oy, oz = self.offset
-        verts = [self.bm.verts.new((x - ox, y - oy, z - oz)) for x, y, z in pts]
-        add_tri_vc(self.bm, self.col, (verts[0], verts[1], verts[2]), rgba)
-
     def post(self, x: float, y: float, z0: float, z1: float, half: float, rgba, rot: float = 0.0) -> None:
         add_box_vc(self.bm, self.col, x, y, z0, z1, half, half, rgba, rot_rad=rot, offset_xyz=self.offset)
+
+    def strut(
+        self,
+        ax: float, ay: float, az: float,
+        bx: float, by: float, bz: float,
+        w: float, rgba,
+    ) -> None:
+        """Thin angled steel strut bar between two 3D points."""
+        dx, dy = bx - ax, by - ay
+        hlen = max(1e-4, math.hypot(dx, dy))
+        nx, ny = -dy / hlen * w, dx / hlen * w
+        hw = w
+        self.quad([(ax + nx, ay + ny, az - hw), (bx + nx, by + ny, bz - hw), (bx + nx, by + ny, bz + hw), (ax + nx, ay + ny, az + hw)], rgba)
+        self.quad([(bx - nx, by - ny, bz - hw), (ax - nx, ay - ny, az - hw), (ax - nx, ay - ny, az + hw), (bx - nx, by - ny, bz + hw)], rgba)
+        self.quad([(ax - nx, ay - ny, az + hw), (ax + nx, ay + ny, az + hw), (bx + nx, by + ny, bz + hw), (bx - nx, by - ny, bz + hw)], rgba)
+        self.quad([(ax + nx, ay + ny, az - hw), (ax - nx, ay - ny, az - hw), (bx - nx, by - ny, bz - hw), (bx + nx, by + ny, bz - hw)], rgba)
 
     @staticmethod
     def sides(p: tuple[float, float], tx: float, ty: float, half: float):
         """(right edge, left edge) points either side of the centre line."""
         return (p[0] + ty * half, p[1] - tx * half), (p[0] - ty * half, p[1] + tx * half)
 
-    def slab(self, ea, eb, za: float, zb: float) -> None:
-        """Deck or stringer slab between two (right, left) edge pairs with sloping top and underside."""
+    def slab(self, ea, eb, za: float, zb: float, side_rgba=None) -> None:
+        """Deck or stringer slab between two (right, left) edge pairs."""
         (r0, l0), (r1, l1) = ea, eb
         ba, bb = za - DECK_THICKNESS_M, zb - DECK_THICKNESS_M
+        sr = side_rgba if side_rgba is not None else self.green_dark
         self.quad([(*r0, za), (*r1, zb), (*l1, zb), (*l0, za)], self.deck)
-        self.quad([(*l0, ba), (*l1, bb), (*r1, bb), (*r0, ba)], self.edge)
-        self.quad([(*r0, ba), (*r1, bb), (*r1, zb), (*r0, za)], self.edge)
-        self.quad([(*l1, bb), (*l0, ba), (*l0, za), (*l1, zb)], self.edge)
+        self.quad([(*l0, ba), (*l1, bb), (*r1, bb), (*r0, ba)], self.green_dark)
+        self.quad([(*r0, ba), (*r1, bb), (*r1, zb), (*r0, za)], sr)
+        self.quad([(*l1, bb), (*l0, ba), (*l0, za), (*l1, zb)], sr)
 
-    def railings(self, ea, eb, za: float, zb: float) -> None:
-        for p0, p1 in zip(ea, eb):
-            for h in RAIL_HEIGHTS_M:
-                lo0, lo1 = za + h - RAIL_DEPTH_M, zb + h - RAIL_DEPTH_M
-                self.quad([(*p0, lo0), (*p1, lo1), (*p1, zb + h), (*p0, za + h)], self.steel)
-                self.quad([(*p1, lo1), (*p0, lo0), (*p0, za + h), (*p1, zb + h)], self.steel)
-            posts = max(1, int(math.dist(p0, p1) // 2.4))
-            for i in range(posts + 1):
-                f = i / posts
-                z = za + (zb - za) * f
-                self.post(p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f,
-                          z - 0.05, z + RAIL_HEIGHTS_M[-1], 0.06, self.steel)
+    def _rail_span(self, p0, p1, za: float, zb: float) -> None:
+        for h in RAIL_HEIGHTS_M:
+            lo0, lo1 = za + h - RAIL_DEPTH_M, zb + h - RAIL_DEPTH_M
+            self.quad([(*p0, lo0), (*p1, lo1), (*p1, zb + h), (*p0, za + h)], self.green)
+            self.quad([(*p1, lo1), (*p0, lo0), (*p0, za + h), (*p1, zb + h)], self.green)
+        posts = max(1, int(math.dist(p0, p1) // 2.2))
+        for i in range(posts + 1):
+            f = i / posts
+            z = za + (zb - za) * f
+            self.post(p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f,
+                      z - 0.05, z + RAIL_HEIGHTS_M[-1], 0.055, self.green)
 
-    # -- spans --------------------------------------------------------------
-    def stairs(self, a, b, za: float, zb: float) -> None:
-        """Flight of block steps from a to b over a sloping stringer."""
+    def railings(self, ea, eb, za: float, zb: float, right_gap: tuple[float, float] | None = None) -> None:
+        for side_idx, (p0, p1) in enumerate(zip(ea, eb)):
+            if side_idx == 0 and right_gap is not None:
+                g0, g1 = max(0.05, right_gap[0]), min(0.95, right_gap[1])
+                if g0 < g1:
+                    q0 = (p0[0] + (p1[0] - p0[0]) * g0, p0[1] + (p1[1] - p0[1]) * g0)
+                    q1 = (p0[0] + (p1[0] - p0[0]) * g1, p0[1] + (p1[1] - p0[1]) * g1)
+                    self._rail_span(p0, q0, za, za + (zb - za) * g0)
+                    self._rail_span(q1, p1, za + (zb - za) * g1, zb)
+                    continue
+            self._rail_span(p0, p1, za, zb)
+
+    def stairs(
+        self, a, b, za: float, zb: float, brick_head_m: float = 0.0, right_gap: tuple[float, float] | None = None,
+    ) -> None:
+        """Flight of steps from a to b with optional terracotta-brick lower flight & green steel rails."""
         length = math.dist(a, b)
         tx, ty = (b[0] - a[0]) / length, (b[1] - a[1]) / length
         count = max(2, int(round(length / STEP_RUN_M)))
         ea, eb = self.sides(a, tx, ty, self.half), self.sides(b, tx, ty, self.half)
-        self.slab(ea, eb, za - 0.12, zb - 0.12)
+        self.slab(ea, eb, za - 0.10, zb - 0.10, side_rgba=self.green)
+        brick_steps = int(round(brick_head_m / STEP_RUN_M)) if brick_head_m > 0 else 0
         for i in range(count):
             f0, f1 = i / count, (i + 1) / count
             p0 = (a[0] + (b[0] - a[0]) * f0, a[1] + (b[1] - a[1]) * f0)
@@ -104,69 +137,119 @@ class _BridgeBuilder:
             z = za + (zb - za) * (f1 if zb > za else f0)
             r0, l0 = self.sides(p0, tx, ty, self.half - 0.08)
             r1, l1 = self.sides(p1, tx, ty, self.half - 0.08)
-            self.quad([(*r0, z), (*r1, z), (*l1, z), (*l0, z)], self.deck if i % 2 else self.concrete)
+            is_brick = i < brick_steps
+            tread_col = self.brick_top if is_brick else self.tile_step
+            riser_col = self.brick if is_brick else self.edge
+            self.quad([(*r0, z), (*r1, z), (*l1, z), (*l0, z)], tread_col)
             low = z - abs(zb - za) / count
             edge_r, edge_l = (r0, l0) if zb > za else (r1, l1)
             if zb > za:
-                self.quad([(*edge_l, low), (*edge_r, low), (*edge_r, z), (*edge_l, z)], self.edge)
+                self.quad([(*edge_l, low), (*edge_r, low), (*edge_r, z), (*edge_l, z)], riser_col)
             else:
-                self.quad([(*edge_r, low), (*edge_l, low), (*edge_l, z), (*edge_r, z)], self.edge)
-        self.railings(ea, eb, za, zb)
+                self.quad([(*edge_r, low), (*edge_l, low), (*edge_l, z), (*edge_r, z)], riser_col)
+        self.railings(ea, eb, za, zb, right_gap=right_gap)
         mid = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
-        self.pier(mid, tx, ty, (za + zb) / 2.0 - DECK_THICKNESS_M - 0.1)
+        self.pier(mid, tx, ty, (za + zb) / 2.0 - DECK_THICKNESS_M - 0.08)
+
+    def ab2_side_catwalk(self, level: float, z_start: float) -> None:
+        """Horizontal 1st-floor green steel walkway linking AB-2 stair landing east into AB-2 colonnade."""
+        a, b = self.bridge.points[0], self.bridge.points[1]
+        z_target = z_start + 3.65
+        frac = max(0.25, min(0.75, (z_target - z_start) / max(0.5, level - z_start)))
+        sx = a[0] + (b[0] - a[0]) * frac
+        sy = a[1] + (b[1] - a[1]) * frac
+        # Run east along +u into AB-2 EAST_CORRIDOR west face (u = 2.5)
+        su, sv = campus_frame.xy_to_uv(sx, sy)
+        ex, ey = campus_frame.uv_to_xy(2.6, sv)
+        dx, dy = ex - sx, ey - sy
+        slen = math.hypot(dx, dy)
+        if slen < 1.2:
+            return
+        tx, ty = dx / slen, dy / slen
+        ea = self.sides((sx, sy), tx, ty, 0.90)
+        eb = self.sides((ex, ey), tx, ty, 0.90)
+        self.slab(ea, eb, z_target, z_target, side_rgba=self.green)
+        self.railings(ea, eb, z_target, z_target)
 
     def level_span(self, index: int, z: float) -> None:
         """Flat deck from points[index] to the next point, mitred into its neighbours at turns."""
         ea = self.bridge.vertex_sides(index, self.half)
         eb = self.bridge.vertex_sides(index + 1, self.half)
-        self.slab(ea, eb, z, z)
+        self.slab(ea, eb, z, z, side_rgba=self.green)
         self.railings(ea, eb, z, z)
         if self.bridge.roof:
-            self.roof(index, z)
+            self.arched_roof(index, z)
 
-    def roof(self, index: int, z: float) -> None:
-        """Pitched tile canopy on slim posts; gabled at both ends of the raised span, mitred at turns."""
+    def arched_roof(self, index: int, z: float) -> None:
+        """Arched corrugated metal canopy on dark-green steel posts & diagonal V-trusses."""
         a, b = self.bridge.points[index], self.bridge.points[index + 1]
         length = math.dist(a, b)
         tx, ty = (b[0] - a[0]) / length, (b[1] - a[1]) / length
         first, last = index == 1, index + 1 == len(self.bridge.points) - 2
         bays = max(1, int(round(length / ROOF_POST_SPACING_M)))
         eave = z + ROOF_HEIGHT_M
-        for i in range(0 if first else 1, bays + 1):
+
+        post_stations: list[tuple[tuple[float, float], tuple[float, float]]] = []
+        for i in range(bays + 1):
             f = i / bays
             p = (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
             if i in (0, bays):
                 sides = self.bridge.vertex_sides(index + (i == bays), self.half - 0.05)
             else:
                 sides = self.sides(p, tx, ty, self.half - 0.05)
-            for side in sides:
-                self.post(*side, z, eave, 0.1, self.fascia, rot=math.atan2(ty, tx))
-        eave_half = self.half + 0.55
+            post_stations.append(sides)
+            if i > 0 or first:
+                for side in sides:
+                    self.post(*side, z, eave, 0.075, self.green, rot=math.atan2(ty, tx))
+                # Overhead transverse green steel tie beam
+                self.strut(*sides[0], eave - 0.06, *sides[1], eave - 0.06, 0.06, self.green)
+
+        # Diagonal side truss braces matching IRL Photo 2 interior
+        for (r0, l0), (r1, l1) in zip(post_stations[:-1], post_stations[1:]):
+            rm = (0.5 * (r0[0] + r1[0]), 0.5 * (r0[1] + r1[1]))
+            lm = (0.5 * (l0[0] + l1[0]), 0.5 * (l0[1] + l1[1]))
+            self.strut(*r0, z + 0.10, *rm, eave - 0.08, 0.045, self.green)
+            self.strut(*rm, eave - 0.08, *r1, z + 0.10, 0.045, self.green)
+            self.strut(*l0, z + 0.10, *lm, eave - 0.08, 0.045, self.green)
+            self.strut(*lm, eave - 0.08, *l1, z + 0.10, 0.045, self.green)
+
+        # Curved 3-panel barrel-vault metal roof canopy + inner soffit
+        eave_half = self.half + 0.42
+        crown_half = self.half * 0.48
         if first:
-            a = (a[0] - tx * 0.5, a[1] - ty * 0.5)
+            a = (a[0] - tx * 0.45, a[1] - ty * 0.45)
             r0, l0 = self.sides(a, tx, ty, eave_half)
+            rc0, lc0 = self.sides(a, tx, ty, crown_half)
         else:
             r0, l0 = self.bridge.vertex_sides(index, eave_half)
+            rc0, lc0 = self.bridge.vertex_sides(index, crown_half)
         if last:
-            b = (b[0] + tx * 0.5, b[1] + ty * 0.5)
+            b = (b[0] + tx * 0.45, b[1] + ty * 0.45)
             r1, l1 = self.sides(b, tx, ty, eave_half)
+            rc1, lc1 = self.sides(b, tx, ty, crown_half)
         else:
             r1, l1 = self.bridge.vertex_sides(index + 1, eave_half)
-        ridge0, ridge1 = (*a, eave + ROOF_RISE_M), (*b, eave + ROOF_RISE_M)
-        self.quad([(*r0, eave), (*r1, eave), ridge1, ridge0], self.tile)
-        self.quad([(*l1, eave), (*l0, eave), ridge0, ridge1], self.tile)
-        self.quad([(*l0, eave), (*l1, eave), (*r1, eave), (*r0, eave)], self.fascia)
-        if first:
-            self.tri([(*l0, eave), (*r0, eave), ridge0], self.fascia)
-        if last:
-            self.tri([(*r1, eave), (*l1, eave), ridge1], self.fascia)
+            rc1, lc1 = self.bridge.vertex_sides(index + 1, crown_half)
+
+        z_arch = eave + ROOF_ARCH_M
+        panels = (
+            ((r0, eave), (r1, eave), (rc1, z_arch), (rc0, z_arch)),
+            ((rc0, z_arch), (rc1, z_arch), (lc1, z_arch), (lc0, z_arch)),
+            ((lc0, z_arch), (lc1, z_arch), (l1, eave), (l0, eave)),
+        )
+        for (p0, z0), (p1, z1), (p2, z2), (p3, z3) in panels:
+            self.quad([(*p0, z0), (*p1, z1), (*p2, z2), (*p3, z3)], self.metal_roof)
+            self.quad([(*p3, z3 - 0.05), (*p2, z2 - 0.05), (*p1, z1 - 0.05), (*p0, z0 - 0.05)], self.metal_soffit)
 
     def pier(self, p: tuple[float, float], tx: float, ty: float, z_top: float) -> None:
-        z_ground = self.terrain.sample(*p) - 1.2
-        if z_top - z_ground < 1.8:
+        z_ground = self.terrain.sample(*p) - 1.0
+        if z_top - z_ground < 1.6:
             return
-        add_box_vc(self.bm, self.col, p[0], p[1], z_ground, z_top, 0.3, self.half * 0.78, self.concrete,
-                   rot_rad=math.atan2(ty, tx), offset_xyz=self.offset)
+        rot = math.atan2(ty, tx)
+        r_pt, l_pt = self.sides(p, tx, ty, self.half * 0.78)
+        self.post(*r_pt, z_ground, z_top, 0.14, self.green, rot=rot)
+        self.post(*l_pt, z_ground, z_top, 0.14, self.green, rot=rot)
+        self.strut(*r_pt, z_top - 0.22, *l_pt, z_top - 0.22, 0.14, self.green_dark)
 
     def raised_piers(self, level: float) -> None:
         fractions = self.bridge.vertex_fractions()
@@ -174,23 +257,41 @@ class _BridgeBuilder:
         bays = max(1, int(math.ceil((end - start) / PIER_SPACING_M)))
         for i in range(bays + 1):
             s = start + (end - start) * i / bays
-            for lo, hi in PIER_FREE_M:
-                if lo < s < hi:
-                    s = lo if s - lo < hi - s else hi
             x, y, tx, ty = self.bridge.point_at(s / self.bridge.length)
             self.pier((x, y), tx, ty, level - DECK_THICKNESS_M)
 
-    # -- assembly -----------------------------------------------------------
+    def _add_trash_bin(self, x: float, y: float) -> None:
+        z = self.terrain.sample(x, y)
+        add_box_vc(self.bm, self.col, x, y, z, z + 0.78, 0.24, 0.24, self.bin_green, self.bin_dark, offset_xyz=self.offset)
+        add_box_vc(self.bm, self.col, x, y, z + 0.78, z + 1.02, 0.24, 0.24, self.bin_green, self.bin_green, offset_xyz=self.offset)
+
     def build(self) -> None:
         bridge, points = self.bridge, self.bridge.points
         level = bridge.deck_level(self.terrain.sample)
         z_start = bridge.deck_height(0.0, self.terrain.sample)
         z_end = bridge.deck_height(1.0, self.terrain.sample)
-        self.stairs(points[0], points[1], z_start, level)
+        has_catwalk = bridge.id == "footbridge/ab2-it-canteen"
+        cat_frac = max(0.25, min(0.75, 3.65 / max(0.5, level - z_start)))
+        cat_gap = (cat_frac - 0.09, cat_frac + 0.09) if has_catwalk else None
+        self.stairs(points[0], points[1], z_start, level, brick_head_m=3.2, right_gap=cat_gap)
+        if has_catwalk:
+            self.ab2_side_catwalk(level, z_start)
+            # Straight east-west stone ground apron linking red brick step base into AB-2 colonnade
+            ax, ay = points[0]
+            bx, by = campus_frame.uv_to_xy(2.6, campus_frame.xy_to_uv(ax, ay)[1])
+            slen = max(1.0, math.hypot(bx - ax, by - ay))
+            tx, ty = (bx - ax) / slen, (by - ay) / slen
+            ea = self.sides((ax, ay), tx, ty, 1.15)
+            eb = self.sides((bx, by), tx, ty, 1.15)
+            za = self.terrain.sample(ax, ay) + 0.14
+            zb = self.terrain.sample(bx, by) + 0.14
+            self.quad([(*ea[0], za), (*eb[0], zb), (*eb[1], zb), (*ea[1], za)], self.edge)
         for index in range(1, len(points) - 2):
             self.level_span(index, level)
         self.stairs(points[-2], points[-1], level, z_end)
         self.raised_piers(level)
+        # Green hooded trash bin beside canteen stair foot (IRL Photo 4)
+        self._add_trash_bin(points[-1][0] - 0.5, points[-1][1] - 1.6)
         self._register(level)
 
     def _register(self, level: float) -> None:
@@ -217,7 +318,7 @@ class _BridgeBuilder:
             "meshName": mesh_name,
             "kind": "bridge",
             "name": bridge.name,
-            "subtitle": "Covered high-level shortcut with stairs",
+            "subtitle": "Covered green steel bridge with stairs",
             "isNamed": True,
             "category": "landmark",
             "floors": 1,

@@ -263,6 +263,27 @@ def build_merged_roads_and_lamps() -> tuple[Path, Path]:
         if half_w >= MAIN_ROAD_MIN_HALF_W:
             main_bufs.append(buf)
 
+    # Seamless Swimming Pool forecourt + widened side-parking loop around the triangular palm island
+    pool_plaza_ring = [
+        (-203.8, 363.2),
+        (-203.2, 355.0),
+        (-200.8, 345.0),
+        (-198.2, 333.5),
+        (-194.8, 324.0),
+        (-190.2, 319.0),
+        (-183.5, 316.8),
+        (-177.2, 318.8),
+        (-171.8, 324.8),
+        (-164.5, 336.5),
+        (-157.5, 348.5),
+        (-148.5, 358.8),
+        (-153.5, 365.5),
+        (-181.5, 365.0),
+    ]
+    pool_plaza_poly = Polygon(pool_plaza_ring).buffer(1.8, join_style=1).buffer(-1.8, join_style=1).intersection(clip_box)
+    if not pool_plaza_poly.is_empty:
+        all_bufs.append(pool_plaza_poly)
+
     # Keep streetlamps clear of railway tracks and included Overture buildings
     for rpts in rail_lines:
         if len(rpts) >= 2:
@@ -313,6 +334,16 @@ def build_merged_roads_and_lamps() -> tuple[Path, Path]:
             if hole:
                 sign = _ring_outward_sign(hole, merged_main)
                 curb_rings.append({"pts": hole, "outSign": sign})
+
+    # Keep streetlamps clear of widened AB-2 / Central Library avenue, courtyard paver mouths, and IT Canteen yard
+    for u0, u1, v0, v1 in (
+        (14.0, 88.0, 54.0, 73.5),   # Gap 3 divided boulevard
+        (8.5, 13.5, -34.5, -24.0),  # Gap 1 paver mouth
+        (8.0, 12.5, 11.5, 33.5),    # Gap 2 paver mouth
+    ):
+        obstacle_polys.append(Polygon(campus_frame.ring_to_xy(campus_frame.rect_uv(u0, u1, v0, v1))))
+    obstacle_polys.append(box(-312.0, 232.0, -258.0, 282.0))
+    obstacle_polys.append(box(-248.0, 312.0, -142.0, 376.0))
 
     # Sample streetlamps along outer main-road curb edges
     obstacle_union = unary_union(obstacle_polys).buffer(0) if obstacle_polys else None

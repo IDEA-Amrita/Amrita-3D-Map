@@ -222,18 +222,7 @@ def append_pool_complex_hero(
         sy = say + py_perp * smid
         add_box_vc(bm, col_layer, sx, sy, z_deck - 0.08, z_deck + 0.08, 2.55, shw, strip_col, strip_col, rot_rad=long_ang)
 
-    # 2. Toddler / Warm-up Pool cleanly on wide south-east pool deck apron (-173.5, 371.5), non-overlapping curb bars + water
-    t_cx = pcx - ca * (half_len + 8.4) + px_perp * 6.2
-    t_cy = pcy - sa * (half_len + 8.4) + py_perp * 6.2
-    add_box_vc(bm, col_layer, t_cx, t_cy, z_deck - 0.02, z_deck + 0.14, 2.74, 4.84, c_toddler, c_toddler, rot_rad=long_ang)
-    for end_sign in (-1.0, 1.0):
-        cx_bar = t_cx + end_sign * ca * 3.025
-        cy_bar = t_cy + end_sign * sa * 3.025
-        add_box_vc(bm, col_layer, cx_bar, cy_bar, z_deck - 0.02, z_deck + 0.26, 0.27, 5.4, c_white, c_white, rot_rad=long_ang)
-    for side_sign in (-1.0, 1.0):
-        cx_bar = t_cx + side_sign * px_perp * 5.125
-        cy_bar = t_cy + side_sign * py_perp * 5.125
-        add_box_vc(bm, col_layer, cx_bar, cy_bar, z_deck - 0.02, z_deck + 0.26, 2.74, 0.27, c_white, c_white, rot_rad=long_ang)
+    # 2. (Kiddie/warm-up pool intentionally omitted; north apron pulled back cleanly to match perimeter wall)
 
     # 3. 14 Blue-topped competition starting blocks (7 lanes at North wall + 7 at South wall)
     for end_s in (-1.0, 1.0):
@@ -263,23 +252,7 @@ def append_pool_complex_hero(
                 bm, col_layer, sx, sy, z_deck - 0.2, z_deck + 0.49 + tier * 0.45,
                 1.1, 0.48, c_stair, c_stair, rot_rad=long_ang,
             )
-
-    # 5. Pool-House Changing Pavilion along wide North deck apron (white walls + overhanging terracotta gable roof)
-    pav_cx = pcx + ca * (half_len + 13.5)
-    pav_cy = pcy + sa * (half_len + 13.5)
-    add_box_vc(bm, col_layer, pav_cx, pav_cy, z_deck - 0.2, z_deck + 3.4, 3.2, 19.5, c_cream, c_white, rot_rad=long_ang)
-    add_box_vc(
-        bm, col_layer, pav_cx - ca * 3.5, pav_cy - sa * 3.5, z_deck + 2.95, z_deck + 3.35,
-        1.1, 19.8, c_white, c_tile, rot_rad=long_ang, emit_bottom=True,
-    )
-    add_gabled_roof_vc(
-        bm, col_layer, pav_cx, pav_cy, z_deck + 3.35, z_deck + 5.15,
-        4.4, 20.3, c_tile, c_white, rot_rad=long_ang, ridge_along_x=False, soffit_rgba=c_white,
-    )
-    for px_off in (-14.0, -7.0, 0.0, 7.0, 14.0):
-        cx_p = pav_cx - ca * 4.2 + px_perp * px_off
-        cy_p = pav_cy - sa * 4.2 + py_perp * px_off
-        add_box_vc(bm, col_layer, cx_p, cy_p, z_deck - 0.1, z_deck + 3.0, 0.22, 0.22, c_dark, c_white, rot_rad=long_ang)
+    # South Entrance Pavilion, Zigzag Canopy, Open Steel-Truss Shed Roof & Forecourt are built by `pipeline/heroes/swimming_pool.py`.
 
 
 def append_octagonal_pavilion_hero(

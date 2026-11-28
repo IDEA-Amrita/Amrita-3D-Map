@@ -141,6 +141,8 @@ BUILTIN_ALIASES: dict[str, str] = {
     "amriteshwari": "way/380925370",
     "canteen": "way/546394562",
     "maincanteen": "way/546394562",
+    "itcanteen": "way/1080744354",
+    "itcanteenzone": "way/1080744354",
     "shrine": "way/531394576",
     "maingate": "hero/main-gate",
     "securityoffice": "hero/security-office",
@@ -206,6 +208,24 @@ def _resolve_target(target: str) -> tuple[str, tuple[float, float, float, float,
         return (
             "Amrita Main Gate, Security Office & Parking Zone",
             (-86.0, 48.0, -426.0, -300.0, -8.0, 12.0),
+        )
+
+    if q_norm == "ab2gaps":
+        return (
+            "AB-2 Courtyards & Library Backside Avenue (Gaps 1-3)",
+            (-250.0, -120.0, 120.0, 265.0, 5.0, 24.0),
+        )
+
+    if q_norm in {"itcanteen", "itcanteenzone"}:
+        return (
+            "IT Canteen, AB-2 Footbridge & AB-3 Approach",
+            (-322.0, -210.0, 214.0, 388.0, 6.0, 24.0),
+        )
+
+    if q_norm in {"poolab3", "swimmingpool", "poolbridge"}:
+        return (
+            "Swimming Pool Complex & AB-3 Small Bridge Passage",
+            (-258.0, -144.0, 314.0, 458.0, 10.0, 28.0),
         )
 
     canonical_id = BUILTIN_ALIASES.get(q_norm)
@@ -398,6 +418,64 @@ def main() -> None:
         front_path,
         lens=front_lens,
     )
+
+    if _norm(args.target) == "ab2gaps":
+        import campus_frame  # noqa: E402
+        corridor_views = (
+            ("ab2_gaps_g1.png", campus_frame.uv_to_xy(26.0, -29.2), 18.5, campus_frame.uv_to_xy(-14.0, -29.2), 8.2, 28.0),
+            ("ab2_gaps_g2.png", campus_frame.uv_to_xy(20.0, 14.0), 24.0, campus_frame.uv_to_xy(-14.0, 24.5), 9.0, 28.0),
+            ("ab2_gaps_g3.png", campus_frame.uv_to_xy(93.0, 64.1), 15.5, campus_frame.uv_to_xy(38.0, 64.1), 10.2, 28.0),
+        )
+        for fname, (ex, ey), ez_off, (tx, ty), tz_off, clens in corridor_views:
+            # Anchor z against campus datum (~7m terrace)
+            cloc = (ex, ey, ez_off)
+            ctgt = (tx, ty, tz_off)
+            crot = (mathutils.Vector(ctgt) - mathutils.Vector(cloc)).to_track_quat("-Z", "Y").to_euler()
+            _render_with_cam(
+                scene,
+                f"QA_Cam_{fname}",
+                "PERSP",
+                cloc,
+                (crot.x, crot.y, crot.z),
+                out_dir / fname,
+                lens=clens,
+            )
+
+    if _norm(args.target) in {"itcanteen", "itcanteenzone"}:
+        zone_views = (
+            (f"{slug}_bridge.png", (-246.0, 204.0, 32.0), (-238.0, 244.0, 11.5), 26.0),
+            (f"{slug}_canteen_front.png", (-254.0, 266.0, 17.5), (-302.0, 257.0, 12.2), 26.0),
+            (f"{slug}_ab3_path.png", (-254.0, 250.0, 19.5), (-234.0, 355.0, 14.0), 28.0),
+        )
+        for fname, cloc, ctgt, clens in zone_views:
+            crot = (mathutils.Vector(ctgt) - mathutils.Vector(cloc)).to_track_quat("-Z", "Y").to_euler()
+            _render_with_cam(
+                scene,
+                f"QA_Cam_{fname}",
+                "PERSP",
+                cloc,
+                (crot.x, crot.y, crot.z),
+                out_dir / fname,
+                lens=clens,
+            )
+
+    if _norm(args.target) in {"poolab3", "swimmingpool", "poolbridge"}:
+        pool_views = (
+            (f"{slug}_facade.png", (-180.0, 332.0, 21.5), (-182.5, 376.0, 18.5), 26.0),
+            (f"{slug}_bridge.png", (-243.0, 365.5, 17.8), (-218.0, 365.0, 15.8), 26.0),
+            (f"{slug}_pergola.png", (-198.0, 355.0, 18.2), (-222.0, 366.5, 15.6), 26.0),
+        )
+        for fname, cloc, ctgt, clens in pool_views:
+            crot = (mathutils.Vector(ctgt) - mathutils.Vector(cloc)).to_track_quat("-Z", "Y").to_euler()
+            _render_with_cam(
+                scene,
+                f"QA_Cam_{fname}",
+                "PERSP",
+                cloc,
+                (crot.x, crot.y, crot.z),
+                out_dir / fname,
+                lens=clens,
+            )
 
     print(
         f"Rendered '{label}' (span={span_x:.1f}x{span_y:.1f}x{span_z:.1f}m, trees={tree_cnt}, engine={scene.render.engine}):\n"
