@@ -63,6 +63,44 @@ AB1_PORTE_Y0 = AB1_CENTRAL_FRONT_Y  # attaches to the tower's projecting central
 AB1_PORTE_Y1 = -285.3
 AB1_PORTE_WHITE_Y = -277.0  # top view: grey terrace behind, white roof slab in front of this line
 
+# Porte-cochere ground grade (user's marked view, 2026-11-29): the drive under the canopy is level, and the
+# approach in front of it (towards the fountain) is a gentle ramp. Natural ground falls ~8% N->S and ~5% W->E
+# here, so `TerrainSurface.sample` blends the terrain with `porch_grade`: level at PORCH_LEVEL_XY's height on the
+# pad, a straight ramp down to natural ground at PORCH_RAMP_END_Y, and a soft fade either side.
+# The fade ends before the tower front (y = -268.4) so AB-1's footprint (and plinth) keep their heights.
+PORCH_PAD_X = (236.3, 257.3)
+PORCH_PAD_Y = (-285.8, -270.2)  # (front edge, back edge)
+PORCH_BACK_FADE_Y = -268.6
+PORCH_RAMP_END_Y = -300.0
+PORCH_SIDE_BLEND_M = 7.0
+PORCH_LEVEL_XY = (246.8, -278.0)  # pad level = natural height under the middle of the canopy
+PORCH_GRADE_BBOX = (
+    PORCH_PAD_X[0] - PORCH_SIDE_BLEND_M, PORCH_RAMP_END_Y, PORCH_PAD_X[1] + PORCH_SIDE_BLEND_M, PORCH_BACK_FADE_Y,
+)
+
+
+def porch_grade(x: float, y: float, level: float, natural_end: float) -> tuple[float, float]:
+    """(weight, target height) for the porch grade at (x, y) (see PORCH_* above).
+
+    `level` is the pad height and `natural_end` the natural ground at (x, PORCH_RAMP_END_Y). On the ramp the target
+    is a straight line from the pad edge down to that natural height, so the slope is even (no steep foot).
+    """
+    if y >= PORCH_BACK_FADE_Y or y <= PORCH_RAMP_END_Y:
+        return 0.0, 0.0
+    front, back = PORCH_PAD_Y
+    target = level
+    wy = 1.0
+    if y > back:
+        wy = (PORCH_BACK_FADE_Y - y) / (PORCH_BACK_FADE_Y - back)
+    elif y < front:
+        target = level + (natural_end - level) * (front - y) / (front - PORCH_RAMP_END_Y)
+    dx = max(PORCH_PAD_X[0] - x, 0.0, x - PORCH_PAD_X[1])
+    if dx >= PORCH_SIDE_BLEND_M:
+        return 0.0, 0.0
+    t = dx / PORCH_SIDE_BLEND_M
+    return (1.0 - t * t * (3.0 - 2.0 * t)) * wy, target
+
+
 # Lotus fountain roundabout centre (Google + Esri agree to ~0.6 m)
 AB1_FOUNTAIN_CX = 249.5
 AB1_FOUNTAIN_CY = -302.7
