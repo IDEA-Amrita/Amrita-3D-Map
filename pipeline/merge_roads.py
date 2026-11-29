@@ -36,6 +36,7 @@ ROAD_HALF_WIDTH_M: dict[str, float] = {
 MAIN_ROAD_MIN_HALF_W = 2.0
 LAMP_STEP_M = 28.0
 LAMP_MIN_SEPARATION_M = 25.0
+AVENUE_LAMP_MIN_SEPARATION_M = 10.0  # avenue lamps (heroes/avenue_roads.py) sit closer, on both kerbs
 
 
 def _latlon_to_blender_xy(lat: float, lon: float) -> tuple[float, float]:
@@ -377,6 +378,34 @@ def build_merged_roads_and_lamps() -> tuple[Path, Path]:
                         lamps_out.append([round(lx, 1), round(lz, 1), round(-ly, 1), round(rot_y, 2)])
                 next_at += LAMP_STEP_M
             acc += seg_len
+
+    # Lit avenue (Main Gate -> AB-1 -> Main Canteen): extra lamps on both kerbs, see heroes/avenue_roads.py
+    from heroes import avenue_roads
+
+    # The avenue gets its own regular both-kerb pattern, so drop the generic one-sided lamps along it first
+    keep = [
+        i for i, (lx, ly) in enumerate(placed_xy)
+        if avenue_roads.distance_to_avenue(lx, ly) > avenue_roads.LAMP_OFFSET_M + 2.0
+    ]
+    placed_xy = [placed_xy[i] for i in keep]
+    lamps_out = [lamps_out[i] for i in keep]
+    avenue_sep_sq = AVENUE_LAMP_MIN_SEPARATION_M ** 2
+    for lx, ly, out_nx, out_ny in avenue_roads.avenue_lamp_candidates():
+        if not (
+            terrain.min_x + 28.0 <= lx <= terrain.max_x - 28.0
+            and terrain.min_y + 28.0 <= ly <= terrain.max_y - 28.0
+            and terrain_utils.is_point_in_campus(lx, ly, boundary_ring, rail_lines, pad_m=12.0, rail_margin_m=6.0)
+        ):
+            continue
+        pt_geom = Point(lx, ly)
+        if all_road_guard.contains(pt_geom) or (obstacle_union is not None and obstacle_union.contains(pt_geom)):
+            continue
+        if any((lx - ox) ** 2 + (ly - oy) ** 2 < avenue_sep_sq for ox, oy in placed_xy):
+            continue
+        placed_xy.append((lx, ly))
+        lz = terrain.sample(lx, ly)
+        rot_y = math.atan2(-out_nx, out_ny)
+        lamps_out.append([round(lx, 1), round(lz, 1), round(-ly, 1), round(rot_y, 2)])
 
     config.ROADS_MERGED_PATH.parent.mkdir(parents=True, exist_ok=True)
     with config.ROADS_MERGED_PATH.open("w", encoding="utf-8") as fh:

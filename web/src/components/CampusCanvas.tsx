@@ -11,6 +11,7 @@ import InstancedStreetlamps from "./InstancedStreetlamps";
 import InstancedTrees from "./InstancedTrees";
 import LandmarkLabels from "./LandmarkLabels";
 import NightLights from "./NightLights";
+import TennisFloodlights from "./TennisFloodlights";
 import PolygonTracerLayer from "./PolygonTracerLayer";
 import RouteRibbon from "./RouteRibbon";
 import SatelliteOverlay from "./SatelliteOverlay";
@@ -306,6 +307,7 @@ export default function CampusCanvas({
           nightFactor={lighting.nightFactor}
         />
         <NightLights nightFactor={lighting.nightFactor} />
+        <TennisFloodlights nightFactor={lighting.nightFactor} />
         <LandmarkLabels
           buildings={buildings}
           selectedId={selectedId}
