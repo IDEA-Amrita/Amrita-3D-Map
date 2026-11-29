@@ -50,23 +50,89 @@ function buildStreetlampGeometries(): {
   };
 }
 
+// Lamp head in the lamp's local frame (see buildStreetlampGeometries): arm reaches +z over the kerb.
+const HEAD_LOCAL = new THREE.Vector3(0, 5.5, 1.2);
+const POOL_RADIUS = 7.5;
+const HALO_SIZE = 4.6;
+
+function makeGlowTexture(stops: Array<[number, string]>): THREE.CanvasTexture {
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    for (const [at, color] of stops) {
+      g.addColorStop(at, color);
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export default function InstancedStreetlamps({
   lampsData,
   nightFactor,
 }: InstancedStreetlampsProps) {
   const poleRef = useRef<THREE.InstancedMesh | null>(null);
   const headRef = useRef<THREE.InstancedMesh | null>(null);
+  const poolRef = useRef<THREE.InstancedMesh | null>(null);
 
   const geometries = useMemo(() => buildStreetlampGeometries(), []);
+  const glow = useMemo(() => {
+    const pool = new THREE.PlaneGeometry(POOL_RADIUS * 2, POOL_RADIUS * 2);
+    pool.rotateX(-Math.PI / 2);
+    return {
+      pool,
+      poolTex: makeGlowTexture([
+        [0, "rgba(255,214,150,0.95)"],
+        [0.45, "rgba(255,190,110,0.5)"],
+        [1, "rgba(255,170,90,0)"],
+      ]),
+      haloTex: makeGlowTexture([
+        [0, "rgba(255,250,235,1)"],
+        [0.2, "rgba(255,220,160,0.8)"],
+        [0.55, "rgba(255,190,110,0.2)"],
+        [1, "rgba(255,180,100,0)"],
+      ]),
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
       geometries.pole.dispose();
       geometries.head.dispose();
+      glow.pool.dispose();
+      glow.poolTex.dispose();
+      glow.haloTex.dispose();
     };
-  }, [geometries]);
+  }, [geometries, glow]);
 
   const lamps = useMemo(() => lampsData?.lamps ?? [], [lampsData]);
+
+  // World positions of the lamp heads (halo sprites) and of the lit ground under them (light pools)
+  const glowPoints = useMemo(() => {
+    const heads = new Float32Array(lamps.length * 3);
+    const pools: Array<[number, number, number]> = [];
+    const v = new THREE.Vector3();
+    for (let i = 0; i < lamps.length; i++) {
+      const [x, y, z, rotY] = lamps[i];
+      v.copy(HEAD_LOCAL).applyAxisAngle(THREE.Object3D.DEFAULT_UP, rotY);
+      heads[i * 3] = x + v.x;
+      heads[i * 3 + 1] = y + v.y;
+      heads[i * 3 + 2] = z + v.z;
+      pools.push([x + v.x * 1.6, y + 0.22, z + v.z * 1.6]);
+    }
+    const headGeom = new THREE.BufferGeometry();
+    headGeom.setAttribute("position", new THREE.BufferAttribute(heads, 3));
+    return { headGeom, pools };
+  }, [lamps]);
+
+  useEffect(() => () => glowPoints.headGeom.dispose(), [glowPoints]);
 
   useLayoutEffect(() => {
     const poleMesh = poleRef.current;
@@ -86,7 +152,18 @@ export default function InstancedStreetlamps({
     }
     poleMesh.instanceMatrix.needsUpdate = true;
     headMesh.instanceMatrix.needsUpdate = true;
-  }, [lamps]);
+
+    const poolMesh = poolRef.current;
+    if (poolMesh) {
+      dummy.rotation.set(0, 0, 0);
+      glowPoints.pools.forEach(([px, py, pz], i) => {
+        dummy.position.set(px, py, pz);
+        dummy.updateMatrix();
+        poolMesh.setMatrixAt(i, dummy.matrix);
+      });
+      poolMesh.instanceMatrix.needsUpdate = true;
+    }
+  }, [lamps, glowPoints]);
 
   if (lamps.length === 0) {
     return null;
@@ -115,6 +192,37 @@ export default function InstancedStreetlamps({
           roughness={0.35}
         />
       </instancedMesh>
+      {/* Night glow: warm light pools on the road and soft halos round the heads (two draw calls in all) */}
+      <instancedMesh
+        ref={poolRef}
+        args={[glow.pool, undefined, lamps.length]}
+        frustumCulled={false}
+        visible={lit}
+        renderOrder={2}
+      >
+        <meshBasicMaterial
+          map={glow.poolTex}
+          transparent
+          opacity={0.75 * nightFactor}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+          polygonOffset
+          polygonOffsetFactor={-4}
+          toneMapped={false}
+        />
+      </instancedMesh>
+      <points geometry={glowPoints.headGeom} frustumCulled={false} visible={lit} renderOrder={3}>
+        <pointsMaterial
+          map={glow.haloTex}
+          size={HALO_SIZE}
+          sizeAttenuation
+          transparent
+          opacity={0.9 * nightFactor}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+          toneMapped={false}
+        />
+      </points>
     </group>
   );
 }

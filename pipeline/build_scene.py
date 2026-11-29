@@ -77,7 +77,7 @@ EXTEND_MOUNTAIN_M = (60.0, 140.0, 240.0, 380.0, 540.0, 740.0, 980.0, 1250.0)
 GARDEN_PALM_SHADE, GARDEN_TREE_SHADE = 5, 4  # light greens in the web viewer's tree palettes
 TARGET_TREE_COUNT = 2800
 MIN_TREE_COUNT = 2520
-MAX_TREE_COUNT = 2950  # headroom above the scatter target for hand-placed site trees (e.g. tennis courts)
+MAX_TREE_COUNT = 3150  # headroom above the scatter target for hand-placed site trees (tennis courts, avenue)
 
 # Amrita South Indian institutional maquette palette (sRGB hex, sampled from reference photos)
 PALETTE: dict[str, str] = {
@@ -396,7 +396,23 @@ class TerrainSurface:
         self.max_z = float(np.max(self.zs))
 
     def sample(self, x: float, y: float) -> float:
-        """Sample exact height on the triangulated terrain surface at Blender (x, y)."""
+        """Sample exact height on the triangulated terrain surface at Blender (x, y), with local grading."""
+        z = self._sample_graded_grid(x, y)
+        cx = min(max(x, self.min_x), self.max_x)
+        cy = min(max(y, self.min_y), self.max_y)
+        gx0, gy0, gx1, gy1 = ab1_hero.PORCH_GRADE_BBOX
+        if gx0 < cx < gx1 and gy0 < cy < gy1:
+            level = getattr(self, "_ab1_porch_level", None)
+            if level is None:
+                level = self._ab1_porch_level = self._sample_graded_grid(*ab1_hero.PORCH_LEVEL_XY)
+            natural_end = self._sample_graded_grid(cx, ab1_hero.PORCH_RAMP_END_Y)
+            w, target = ab1_hero.porch_grade(cx, cy, level, natural_end)
+            if w > 0.0:
+                z += w * (target - z)
+        return z
+
+    def _sample_graded_grid(self, x: float, y: float) -> float:
+        """Grid height (triangle-interpolated) plus the campus_frame rise offsets."""
         cx = min(max(x, self.min_x), self.max_x)
         cy = min(max(y, self.min_y), self.max_y)
         nx, ny = len(self.xs), len(self.ys)
@@ -1023,8 +1039,11 @@ def build_terrain_object(
         top_verts.append(row_verts)
         vert_colors.append(row_cols)
 
+    fine_cells = _fine_terrain_cells(terrain)
     for r in range(ny - 1):
         for c in range(nx - 1):
+            if (r, c) in fine_cells:
+                continue
             v00, v10 = top_verts[r][c], top_verts[r][c + 1]
             v01, v11 = top_verts[r + 1][c], top_verts[r + 1][c + 1]
             c00, c10 = vert_colors[r][c], vert_colors[r][c + 1]
@@ -1045,6 +1064,7 @@ def build_terrain_object(
             f2.loops[2][col_layer] = c01
 
     _append_rise_patch(bm, col_layer, terrain, vert_colors)
+    _append_fine_cells(bm, col_layer, terrain, vert_colors, fine_cells)
 
     skirt_z = terrain.min_z - TERRAIN_SKIRT_DEPTH_M
 
@@ -1068,6 +1088,66 @@ def build_terrain_object(
 
     bm.normal_update()
     return create_mesh_object("TERRAIN_Campus", bm, [mat_ground, mat_skirt]), green_entries
+
+
+FINE_TERRAIN_STEP_M = 2.5
+
+
+def _fine_terrain_cells(terrain: TerrainSurface) -> set[tuple[int, int]]:
+    """Coarse terrain cells (row, col) overlapping local grading too fine for the ~30 m grid (AB-1 porch pad)."""
+    gx0, gy0, gx1, gy1 = ab1_hero.PORCH_GRADE_BBOX
+    cells: set[tuple[int, int]] = set()
+    for r in range(len(terrain.ys) - 1):
+        if terrain.ys[r + 1] < gy0 or terrain.ys[r] > gy1:
+            continue
+        for c in range(len(terrain.xs) - 1):
+            if terrain.xs[c + 1] < gx0 or terrain.xs[c] > gx1:
+                continue
+            cells.add((r, c))
+    return cells
+
+
+def _append_fine_cells(
+    bm: bmesh.types.BMesh,
+    col_layer: Any,
+    terrain: TerrainSurface,
+    vert_colors: list[list[tuple[float, float, float, float]]],
+    cells: set[tuple[int, int]],
+) -> None:
+    """Re-mesh the given coarse cells as a fine grid that follows `terrain.sample` (so local grading shows).
+
+    Boundary vertices lie on the coarse cell edges, where the graded height equals the coarse surface, so the
+    patch meets the neighbouring coarse triangles without gaps.
+    """
+    for r, c in sorted(cells):
+        x0, x1 = float(terrain.xs[c]), float(terrain.xs[c + 1])
+        y0, y1 = float(terrain.ys[r]), float(terrain.ys[r + 1])
+        n_u = max(1, int(math.ceil((x1 - x0) / FINE_TERRAIN_STEP_M)))
+        n_v = max(1, int(math.ceil((y1 - y0) / FINE_TERRAIN_STEP_M)))
+        c00, c10 = vert_colors[r][c], vert_colors[r][c + 1]
+        c01, c11 = vert_colors[r + 1][c], vert_colors[r + 1][c + 1]
+        grid: list[list[tuple[bmesh.types.BMVert, tuple[float, float, float, float]]]] = []
+        for j in range(n_v + 1):
+            fy = j / n_v
+            row = []
+            for i in range(n_u + 1):
+                fx = i / n_u
+                x, y = x0 + (x1 - x0) * fx, y0 + (y1 - y0) * fy
+                col = tuple(
+                    (c00[k] * (1 - fx) + c10[k] * fx) * (1 - fy) + (c01[k] * (1 - fx) + c11[k] * fx) * fy
+                    for k in range(3)
+                ) + (1.0,)
+                row.append((bm.verts.new((x, y, terrain.sample(x, y))), col))
+            grid.append(row)
+        for j in range(n_v):
+            for i in range(n_u):
+                q = (grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i])
+                for tri in ((0, 1, 2), (0, 2, 3)):
+                    face = bm.faces.new(tuple(q[k][0] for k in tri))
+                    face.smooth = True
+                    face.material_index = 0
+                    for loop, k in zip(face.loops, tri):
+                        loop[col_layer] = q[k][1]
 
 
 def _append_rise_patch(
@@ -3553,6 +3633,16 @@ def generate_trees_data(
     for ti, (fx, fy, ftype, fscale) in enumerate(hero_tennis.get_tennis_feature_trees(existing_xy)):
         gx, gy, gz = blender_to_gltf_xyz(fx, fy, terrain.sample(fx, fy))
         placed.append([round(gx, 1), round(gy, 1), round(gz, 1), fscale, round((ti * 1.37) % 6.28, 2), ftype, ti % 4])
+        spatial_hash.setdefault((int(math.floor(fx / cell_size)), int(math.floor(fy / cell_size))), []).append((fx, fy))
+
+    # 5. Avenue trees on both verges of the lit Main Gate -> AB-1 -> Main Canteen road (heroes/avenue_roads.py)
+    from heroes import avenue_roads as hero_avenue
+
+    for ti, (fx, fy, ftype, fscale) in enumerate(hero_avenue.avenue_tree_candidates()):
+        if not _is_clear(fx, fy, min_tree_spacing=4.5, avoid_courtyards=True):
+            continue
+        gx, gy, gz = blender_to_gltf_xyz(fx, fy, terrain.sample(fx, fy))
+        placed.append([round(gx, 1), round(gy, 1), round(gz, 1), fscale, round((ti * 2.11) % 6.28, 2), ftype, ti % 4])
         spatial_hash.setdefault((int(math.floor(fx / cell_size)), int(math.floor(fy / cell_size))), []).append((fx, fy))
 
     return placed[:MAX_TREE_COUNT]
