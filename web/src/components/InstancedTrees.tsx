@@ -7,13 +7,13 @@ import type { TreePlacement, TreesData } from "@/types/campus";
 
 interface InstancedTreesProps {
   treesData: TreesData | null;
-  /** Fewer triangles per tree and no tree shadows, for touch devices. Every tree is still drawn. */
+  /** Fewer shadow updates on touch devices while preserving full silhouette. */
   simple?: boolean;
 }
 
-// Shades 0-3 are the campus-wide greens; 4 and 5 are the lighter planting of the AB-1 garden
-const PALM_SHADES = ["#3E663A", "#497141", "#355934", "#557A46", "#69A63C", "#82BC46"];
-const CANOPY_SHADES = ["#2F5534", "#3E623B", "#4B693D", "#2A4A30", "#5B9038", "#79AE40"];
+// Sunlit architectural diorama palette matching the meadow & foothill slopes
+const PALM_SHADES = ["#5D964B", "#6FA857", "#77AD5C", "#82B862", "#95C46B", "#9ED174"];
+const CANOPY_SHADES = ["#6FA857", "#82B862", "#5D964B", "#95C46B", "#77AD5C", "#9ED174"];
 
 function toFlatNonIndexed(geom: THREE.BufferGeometry): THREE.BufferGeometry {
   const nonIdx = geom.index ? geom.toNonIndexed() : geom;
@@ -24,56 +24,55 @@ function toFlatNonIndexed(geom: THREE.BufferGeometry): THREE.BufferGeometry {
   return nonIdx;
 }
 
-function buildPalmGeometries(simple: boolean): {
+function makeDiamondFrondBlade(length: number, width: number, archDrop: number): THREE.BufferGeometry {
+  const halfW = width * 0.5;
+  const midZ = length * 0.45;
+  const midY = 0.24;
+  // 2 triangles forming a gently arched diamond palm frond extending along +Z
+  const positions = new Float32Array([
+    0, 0, 0,
+    -halfW, midY, midZ,
+    halfW, midY, midZ,
+
+    -halfW, midY, midZ,
+    0, -archDrop, length,
+    halfW, midY, midZ,
+  ]);
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geom.computeVertexNormals();
+  return geom;
+}
+
+function buildPalmGeometries(): {
   trunk: THREE.BufferGeometry;
   crown: THREE.BufferGeometry;
 } {
-  // Slightly curved palm trunk (~8.2m tall)
+  // Thin 2-segment slightly curved 3-sided open trunk (12 tris total)
   const trunkParts: THREE.BufferGeometry[] = [];
-  const segSpecs: Array<[number, number, number, number, number, number]> = simple
-    ? [
-        [0.25, 0.19, 4.0, 0.1, 2.0, 0.0],
-        [0.19, 0.13, 4.2, 0.35, 6.0, -0.1],
-      ]
-    : [
-        [0.25, 0.21, 2.8, 0.06, 1.3, 0.0],
-        [0.21, 0.17, 2.8, 0.22, 4.0, -0.05],
-        [0.17, 0.13, 2.8, 0.42, 6.6, -0.14],
-      ];
-  for (let i = 0; i < segSpecs.length; i++) {
-    const [rB, rT, h, x, y, tiltZ] = segSpecs[i];
-    const g = new THREE.CylinderGeometry(rT, rB, h, simple ? 4 : 6, 1, simple);
+  const segSpecs: Array<[number, number, number, number, number, number]> = [
+    [0.24, 0.18, 4.1, 0.08, 2.0, -0.02],
+    [0.18, 0.12, 4.2, 0.36, 6.0, -0.11],
+  ];
+  for (const [rB, rT, h, x, y, tiltZ] of segSpecs) {
+    const g = new THREE.CylinderGeometry(rT, rB, h, 3, 1, true);
     g.rotateZ(tiltZ);
     g.translate(x, y, 0);
     trunkParts.push(toFlatNonIndexed(g));
     g.dispose();
   }
 
-  // Arched palm fronds radiating from top of trunk
+  // 5 simple radiating arched palm frond cards (10 tris total -> 22 tris/palm)
   const crownParts: THREE.BufferGeometry[] = [];
-  const frondCount = simple ? 4 : 7;
+  const frondCount = 5;
   for (let i = 0; i < frondCount; i++) {
-    const ang = (Math.PI * 2 * i) / frondCount + (i % 2) * 0.14;
-    const inner = new THREE.BoxGeometry(0.42, 0.08, 1.55);
-    inner.translate(0, 0, 0.85);
-    inner.rotateX(-0.24);
-
-    const outer = new THREE.BoxGeometry(0.28, 0.06, 1.25);
-    outer.translate(0, -0.04, 2.05);
-    outer.rotateX(0.32);
-
-    for (const part of [inner, outer]) {
-      part.rotateY(ang);
-      part.translate(0.50, 7.95, 0);
-      crownParts.push(toFlatNonIndexed(part));
-      part.dispose();
-    }
+    const ang = (Math.PI * 2 * i) / frondCount + (i % 2) * 0.18;
+    const blade = makeDiamondFrondBlade(2.75, 1.05, 0.85);
+    blade.rotateX(-0.08 + (i % 2) * 0.08);
+    blade.rotateY(ang);
+    blade.translate(0.52, 8.05, 0);
+    crownParts.push(blade);
   }
-
-  const head = new THREE.IcosahedronGeometry(0.38, 0);
-  head.translate(0.50, 7.75, 0);
-  crownParts.push(toFlatNonIndexed(head));
-  head.dispose();
 
   return {
     trunk: mergeGeometries(trunkParts, false),
@@ -81,51 +80,36 @@ function buildPalmGeometries(simple: boolean): {
   };
 }
 
-function buildCanopyGeometries(simple: boolean): {
+function buildCanopyGeometries(): {
   trunk: THREE.BufferGeometry;
   crown: THREE.BufferGeometry;
 } {
-  const t = new THREE.CylinderGeometry(0.18, 0.30, 3.0, simple ? 4 : 5, 1, false);
+  // Open 3-sided slim trunk (6 tris) + crisp 5-sided faceted diorama dome (10 tris) = 16 tris/tree
+  const t = new THREE.CylinderGeometry(0.16, 0.28, 3.0, 3, 1, true);
   t.translate(0, 1.35, 0);
   const trunk = toFlatNonIndexed(t);
   t.dispose();
 
-  const lobes: Array<[number, number, number, number, number]> = simple
-    ? [
-        [2.05, 0.0, 4.35, 0.0, 0.88],
-        [1.52, 0.8, 3.75, 0.45, 0.9],
-      ]
-    : [
-        [2.05, 0.0, 4.35, 0.0, 0.88],
-        [1.52, 1.0, 3.65, 0.56, 0.92],
-        [1.45, -0.92, 3.72, -0.62, 0.90],
-      ];
-  const crownParts: THREE.BufferGeometry[] = [];
-  for (const [radius, x, y, z, sy] of lobes) {
-    const g = new THREE.IcosahedronGeometry(radius, 0);
-    g.scale(1.0, sy, 1.0);
-    g.translate(x, y, z);
-    crownParts.push(toFlatNonIndexed(g));
-    g.dispose();
-  }
+  const canopy = new THREE.SphereGeometry(3.65, 5, 2);
+  canopy.scale(1.12, 0.86, 1.06);
+  canopy.translate(0, 4.9, 0);
+  const crown = toFlatNonIndexed(canopy);
+  canopy.dispose();
 
-  return {
-    trunk,
-    crown: mergeGeometries(crownParts, false),
-  };
+  return { trunk, crown };
 }
 
-export default function InstancedTrees({ treesData, simple = false }: InstancedTreesProps) {
+export default function InstancedTrees({ treesData }: InstancedTreesProps) {
   const palmTrunkRef = useRef<THREE.InstancedMesh | null>(null);
   const palmCrownRef = useRef<THREE.InstancedMesh | null>(null);
   const canopyTrunkRef = useRef<THREE.InstancedMesh | null>(null);
   const canopyCrownRef = useRef<THREE.InstancedMesh | null>(null);
 
   const geometries = useMemo(() => {
-    const palm = buildPalmGeometries(simple);
-    const canopy = buildCanopyGeometries(simple);
+    const palm = buildPalmGeometries();
+    const canopy = buildCanopyGeometries();
     return { palm, canopy };
-  }, [simple]);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -198,7 +182,7 @@ export default function InstancedTrees({ treesData, simple = false }: InstancedT
             args={[geometries.palm.trunk, undefined, palms.length]}
             frustumCulled={false}
           >
-            <meshStandardMaterial color="#7E6449" roughness={0.92} />
+            <meshStandardMaterial color="#876E54" roughness={0.92} />
           </instancedMesh>
           <instancedMesh
             ref={palmCrownRef}
@@ -206,7 +190,7 @@ export default function InstancedTrees({ treesData, simple = false }: InstancedT
             castShadow={false}
             frustumCulled={false}
           >
-            <meshStandardMaterial color="#ffffff" roughness={0.82} />
+            <meshStandardMaterial color="#ffffff" roughness={0.82} side={THREE.DoubleSide} />
           </instancedMesh>
         </>
       )}
@@ -218,7 +202,7 @@ export default function InstancedTrees({ treesData, simple = false }: InstancedT
             args={[geometries.canopy.trunk, undefined, canopies.length]}
             frustumCulled={false}
           >
-            <meshStandardMaterial color="#6B513B" roughness={0.92} />
+            <meshStandardMaterial color="#785E47" roughness={0.92} />
           </instancedMesh>
           <instancedMesh
             ref={canopyCrownRef}
@@ -226,7 +210,7 @@ export default function InstancedTrees({ treesData, simple = false }: InstancedT
             castShadow={false}
             frustumCulled={false}
           >
-            <meshStandardMaterial color="#ffffff" roughness={0.86} />
+            <meshStandardMaterial color="#ffffff" roughness={0.85} />
           </instancedMesh>
         </>
       )}

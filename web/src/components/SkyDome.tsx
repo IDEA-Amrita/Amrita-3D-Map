@@ -50,7 +50,7 @@ export default function SkyDome({ horizonColor, topColor }: SkyDomeProps) {
 
   return (
     <mesh renderOrder={-10} frustumCulled={false}>
-      <sphereGeometry args={[2900, 24, 16]} />
+      <sphereGeometry args={[5200, 16, 12]} />
       <shaderMaterial
         ref={matRef}
         uniforms={uniforms}

@@ -18,12 +18,12 @@ export const TIME_PRESETS: Array<{
   label: string;
   minutes: number | null;
 }> = [
-  { id: "sunrise", label: "Sunrise", minutes: 6 * 60 + 25 },
-  { id: "midday", label: "Midday", minutes: 10 * 60 + 30 },
-  { id: "golden", label: "Golden hour", minutes: 17 * 60 + 35 },
-  { id: "night", label: "Night", minutes: 21 * 60 },
-  { id: "live", label: "Now", minutes: null },
-];
+    { id: "sunrise", label: "Sunrise", minutes: 6 * 60 + 25 },
+    { id: "midday", label: "Midday", minutes: 10 * 60 + 30 },
+    { id: "golden", label: "Golden hour", minutes: 17 * 60 + 35 },
+    { id: "night", label: "Night", minutes: 21 * 60 },
+    { id: "live", label: "Now", minutes: null },
+  ];
 
 export interface SolarLightingState {
   minutesIst: number;
@@ -47,6 +47,10 @@ export interface SolarLightingState {
   fillIntensity: number;
   envIntensity: number;
   toneMappingExposure: number;
+  cloudColor: string;
+  dropShadowColor: string;
+  dropShadowOpacity: number;
+  contactShadowOpacity: number;
 }
 
 function clamp01(v: number): number {
@@ -130,29 +134,34 @@ export function computeSolarLighting(
     mixNum(rawSunZ, -180, moonBlend),
   ];
 
-  const dayHorizon = mixHex("#CDE4F9", "#F2C9A2", goldenFactor * 0.72);
+  const dayHorizon = mixHex("#E4EEF6", "#F4CEA8", goldenFactor * 0.72);
   const skyHorizonColor = mixHex(dayHorizon, "#12233B", nightFactor);
 
-  const dayTop = mixHex("#6DA8E3", "#5E83B8", goldenFactor * 0.55);
+  const dayTop = mixHex("#9FC5E8", "#6589BC", goldenFactor * 0.55);
   const skyTopColor = mixHex(dayTop, "#070F1D", nightFactor);
 
-  const daySunColor = mixHex("#FFF8EB", "#FFA85C", goldenFactor * 0.85);
+  const daySunColor = mixHex("#FFF9EE", "#FFAA5E", goldenFactor * 0.85);
   const sunColor = mixHex(daySunColor, "#84A9E0", nightFactor);
   const sunIntensity =
-    2.1 * dayFactor +
-    1.0 * goldenFactor * (1 - nightFactor) +
-    0.42 * nightFactor;
+    2.08 * dayFactor +
+    1.05 * goldenFactor * (1 - nightFactor) +
+    0.45 * nightFactor;
 
   const hemiSky = mixHex(
-    mixHex("#CFE8FF", "#F5CAA0", goldenFactor * 0.55),
-    "#233A56",
+    mixHex("#E6F2FF", "#F5CCA2", goldenFactor * 0.55),
+    "#263E5C",
     nightFactor,
   );
-  const hemiGround = mixHex("#699C5D", "#1A2330", nightFactor);
-  const hemiIntensity = mixNum(1.12, 0.55, nightFactor);
+  const hemiGround = mixHex(mixHex("#8BB274", "#988464", goldenFactor * 0.5), "#1D2838", nightFactor);
+  const hemiIntensity = mixNum(1.32, 0.58, nightFactor);
 
-  const fillColor = mixHex("#BDE0FF", "#395980", nightFactor);
-  const fillIntensity = mixNum(0.32, 0.25, nightFactor);
+  const fillColor = mixHex("#CDE7FF", "#3B5C85", nightFactor);
+  const fillIntensity = mixNum(0.42, 0.26, nightFactor);
+
+  const cloudColor = mixHex(mixHex("#FFFFFF", "#FFE1C2", goldenFactor * 0.78), "#6C84A6", nightFactor);
+  const dropShadowColor = mixHex("#18242E", "#050A14", nightFactor);
+  const dropShadowOpacity = mixNum(0.28 - 0.05 * goldenFactor, 0.14, nightFactor);
+  const contactShadowOpacity = mixNum(0.22 - 0.04 * goldenFactor, 0.08, nightFactor);
 
   return {
     minutesIst,
@@ -164,8 +173,8 @@ export function computeSolarLighting(
     skyHorizonColor,
     skyTopColor,
     fogColor: skyHorizonColor,
-    fogNear: Math.round(mixNum(950, 750, nightFactor)),
-    fogFar: Math.round(mixNum(3400, 2600, nightFactor)),
+    fogNear: Math.round(mixNum(1500, 1120, nightFactor)),
+    fogFar: Math.round(mixNum(5200, 3900, nightFactor)),
     sunPosition,
     sunColor,
     sunIntensity,
@@ -174,7 +183,11 @@ export function computeSolarLighting(
     hemiIntensity,
     fillColor,
     fillIntensity,
-    envIntensity: mixNum(0.42, 0.12, nightFactor),
+    envIntensity: mixNum(0.46, 0.14, nightFactor),
     toneMappingExposure: mixNum(1.06, 1.14, nightFactor),
+    cloudColor,
+    dropShadowColor,
+    dropShadowOpacity,
+    contactShadowOpacity,
   };
 }

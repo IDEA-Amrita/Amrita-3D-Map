@@ -1,15 +1,17 @@
 "use client";
 
-import { Component, Suspense, useEffect, type ReactNode } from "react";
+import { Component, Suspense, useEffect, type ReactNode, type RefObject } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, useProgress } from "@react-three/drei";
 import * as THREE from "three";
 import CampusModel from "./CampusModel";
 import CameraRig, { DEFAULT_CAMERA_POSITION } from "./CameraRig";
 import { DevPerfProbe, type DevPerfStats } from "./DevPerfMonitor";
+import DioramaStudioBase from "./DioramaStudioBase";
 import InstancedStreetlamps from "./InstancedStreetlamps";
 import InstancedTrees from "./InstancedTrees";
 import LandmarkLabels from "./LandmarkLabels";
+import type { CameraNavInput } from "./MapNavigationControls";
 import NightLights from "./NightLights";
 import TennisFloodlights from "./TennisFloodlights";
 import PolygonTracerLayer from "./PolygonTracerLayer";
@@ -25,6 +27,7 @@ import type {
   InspectableFeature,
   OverturePoi,
   RouteResult,
+  SlabBoundsXZ,
   StreetlampsData,
   TerrainBounds,
   TreesData,
@@ -50,6 +53,9 @@ interface CampusCanvasProps {
   treesData: TreesData | null;
   lampsData: StreetlampsData | null;
   terrainBounds?: TerrainBounds;
+  extendedBounds?: SlabBoundsXZ;
+  navInputRef?: RefObject<CameraNavInput>;
+  compassNeedleRef?: RefObject<HTMLDivElement | null>;
   lighting: SolarLightingState;
   fogEnabled: boolean;
   shadowsEnabled?: boolean;
@@ -133,6 +139,9 @@ export default function CampusCanvas({
   treesData,
   lampsData,
   terrainBounds,
+  extendedBounds,
+  navInputRef,
+  compassNeedleRef,
   lighting,
   fogEnabled,
   shadowsEnabled = false,
@@ -188,7 +197,7 @@ export default function CampusCanvas({
           position: DEFAULT_CAMERA_POSITION,
           fov: 42,
           near: 2,
-          far: 4500,
+          far: 9000,
         }}
         gl={{
           antialias: true,
@@ -302,6 +311,12 @@ export default function CampusCanvas({
         )}
 
         <InstancedTrees treesData={treesData} simple={profile.simpleTrees} />
+        <DioramaStudioBase
+          buildings={buildings}
+          terrainBounds={terrainBounds}
+          extendedBounds={extendedBounds}
+          lighting={lighting}
+        />
         <InstancedStreetlamps
           lampsData={lampsData}
           nightFactor={lighting.nightFactor}
@@ -326,6 +341,9 @@ export default function CampusCanvas({
           tourBuilding={tourBuilding}
           customFocusTarget={customFocusTarget}
           terrainBounds={terrainBounds}
+          extendedBounds={extendedBounds}
+          navInputRef={navInputRef}
+          compassNeedleRef={compassNeedleRef}
           debugMode={debugMode}
           topDownNonce={topDownNonce}
           focusNonce={focusNonce}

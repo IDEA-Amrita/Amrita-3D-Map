@@ -292,6 +292,12 @@ export function AboutModal({
             <strong>Data:</strong> OpenStreetMap contributors & Open-Meteo Elevation
           </p>
           <p>
+            <strong>Navigation:</strong> Drag to pan, Right-drag or{" "}
+            <code>Shift+Drag</code> to rotate, <code>Arrows</code> /{" "}
+            <code>WASD</code> to move, <code>Q</code>/<code>E</code> rotate,{" "}
+            <code>+</code>/<code>-</code> zoom
+          </p>
+          <p>
             <strong>Shortcuts:</strong> <code>Ctrl+K</code> or <code>/</code> to search,{" "}
             <code>?debug=1</code> for OSM Cartography Inspector
           </p>

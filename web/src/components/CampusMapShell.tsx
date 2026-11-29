@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { TOUR_STOPS } from "@/data/tourStops";
 import { buildAdjacency, findWalkingRoute } from "@/lib/pathfinding";
 import {
@@ -22,6 +22,11 @@ import DebugInspectorOverlay from "./DebugInspectorOverlay";
 import { DevPerfBadge, type DevPerfStats } from "./DevPerfMonitor";
 import DirectionsPanel from "./DirectionsPanel";
 import LoadingOverlay from "./LoadingOverlay";
+import MapNavigationControls, {
+  createCameraNavInput,
+  type CameraNavInput,
+  type ContinuousNavField,
+} from "./MapNavigationControls";
 import SearchBar from "./SearchBar";
 import TimeOfDayControl from "./TimeOfDayControl";
 import TourOverlay from "./TourOverlay";
@@ -87,6 +92,34 @@ export default function CampusMapShell() {
   const [directionsOpen, setDirectionsOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const navInputRef = useRef<CameraNavInput>(createCameraNavInput());
+  const compassNeedleRef = useRef<HTMLDivElement | null>(null);
+
+  const handleNavHoldStart = useCallback((field: ContinuousNavField, value: number) => {
+    navInputRef.current[field] = value;
+  }, []);
+
+  const handleNavHoldEnd = useCallback((field: ContinuousNavField, value: number) => {
+    if (navInputRef.current[field] === value) {
+      navInputRef.current[field] = 0;
+    }
+  }, []);
+
+  const handleNavClearAll = useCallback(() => {
+    const inp = navInputRef.current;
+    inp.panForward = 0;
+    inp.panRight = 0;
+    inp.rotateLeft = 0;
+    inp.zoomDelta = 0;
+  }, []);
+
+  const handleNavStepZoom = useCallback((delta: number) => {
+    navInputRef.current.stepZoomTotal += delta;
+  }, []);
+
+  const handleNavAlignNorth = useCallback(() => {
+    navInputRef.current.alignNorthNonce += 1;
+  }, []);
   const [fromId, setFromId] = useState<string | null>(null);
   const [toId, setToId] = useState<string | null>(null);
 
@@ -436,6 +469,9 @@ export default function CampusMapShell() {
         treesData={treesData}
         lampsData={lampsData}
         terrainBounds={meta?.terrainBounds}
+        extendedBounds={meta?.extendedBounds}
+        navInputRef={navInputRef}
+        compassNeedleRef={compassNeedleRef}
         lighting={lighting}
         fogEnabled={fogEnabled}
         shadowsEnabled={shadowsEnabled}
@@ -631,6 +667,17 @@ export default function CampusMapShell() {
         activeJumpId={activeJumpId}
         isNight={lighting.isNight}
         onJump={handleQuickJump}
+      />
+
+      <MapNavigationControls
+        compassNeedleRef={compassNeedleRef}
+        isNight={lighting.isNight}
+        hideOnMobile={hasBottomCardMobile || listOpen}
+        onHoldStart={handleNavHoldStart}
+        onHoldEnd={handleNavHoldEnd}
+        onClearAll={handleNavClearAll}
+        onStepZoom={handleNavStepZoom}
+        onAlignNorth={handleNavAlignNorth}
       />
 
       {aboutOpen && (

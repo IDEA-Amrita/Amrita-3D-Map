@@ -38,6 +38,7 @@ export interface BuildingMeta {
   places?: BuildingPlace[];
   floors: number;
   heightM: number;
+  baseY?: number;
   center: [number, number, number];
   boundingRadius: number;
   nearestNodeId?: number;
@@ -59,6 +60,7 @@ export interface InspectableFeature {
   places?: BuildingPlace[];
   floors: number;
   heightM: number;
+  baseY?: number;
   center: [number, number, number];
   boundingRadius: number;
   latLon: [number, number];
@@ -126,6 +128,14 @@ export interface TerrainBounds {
   maxZ: number;
   minY: number;
   maxY: number;
+  skirtBaseY?: number;
+}
+
+export interface SlabBoundsXZ {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
 }
 
 export interface CampusMeta {
@@ -134,6 +144,7 @@ export interface CampusMeta {
   elevationDatumM: number;
   overtureRelease?: string;
   terrainBounds: TerrainBounds;
+  extendedBounds?: SlabBoundsXZ;
   counts: {
     buildings: number;
     namedBuildings: number;

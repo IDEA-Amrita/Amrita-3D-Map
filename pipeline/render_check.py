@@ -14,8 +14,8 @@ import bmesh
 import bpy
 import mathutils
 
-PALM_SHADES = ("#3E663A", "#497141", "#355934", "#557A46")
-CANOPY_SHADES = ("#2F5534", "#3E623B", "#4B693D", "#2A4A30")
+PALM_SHADES = ("#5D964B", "#6FA857", "#77AD5C", "#82B862")
+CANOPY_SHADES = ("#6FA857", "#82B862", "#5D964B", "#95C46B")
 
 
 def _hex_to_lin_rgba(hex_str: str) -> tuple[float, float, float, float]:
@@ -91,9 +91,9 @@ def _spawn_preview_trees(scene: bpy.types.Scene, cx: float, cy: float, max_dist:
             ccol = canopy_cols[shade_idx]
             ca, sa = math.cos(float(rot_y)), math.sin(float(rot_y))
             for rad, lx, lz, ly, sy in (
-                (2.05, 0.0, 4.35, 0.0, 0.88),
-                (1.52, 1.0, 3.65, 0.56, 0.92),
-                (1.45, -0.92, 3.72, -0.62, 0.90),
+                (3.15, 0.0, 4.75, 0.0, 0.88),
+                (2.05, 1.15, 3.85, 0.65, 0.92),
+                (1.95, -1.05, 3.92, -0.70, 0.90),
             ):
                 wx = bx + (lx * ca - ly * sa) * sc_f
                 wy = by + (lx * sa + ly * ca) * sc_f
@@ -196,11 +196,15 @@ def _resolve_target(target: str) -> tuple[str, tuple[float, float, float, float,
     q_norm = _norm(target)
 
     if q_norm == "overview":
+        eb = meta.get("extendedBounds") or {}
         tb = meta.get("terrainBounds") or {}
-        if tb:
-            min_x, max_x = float(tb.get("minX", -440.0)), float(tb.get("maxX", 460.0))
-            min_y, max_y = -float(tb.get("maxZ", 420.0)), -float(tb.get("minZ", -480.0))
-            min_z, max_z = float(tb.get("minY", -12.0)), min(60.0, float(tb.get("maxY", 45.0)))
+        if eb or tb:
+            min_x = float(eb.get("minX", tb.get("minX", -440.0)))
+            max_x = float(eb.get("maxX", tb.get("maxX", 460.0)))
+            min_y = -float(eb.get("maxZ", tb.get("maxZ", 420.0)))
+            max_y = -float(eb.get("minZ", tb.get("minZ", -480.0)))
+            min_z = float(tb.get("skirtBaseY", tb.get("minY", -25.0)))
+            max_z = float(tb.get("maxY", 260.0))
             return ("Campus Overview", (min_x, max_x, min_y, max_y, min_z, max_z))
         return ("Campus Overview", (-440.0, 460.0, -420.0, 480.0, -10.0, 40.0))
 
@@ -372,26 +376,30 @@ def main() -> None:
     _setup_lighting_and_engine(scene, args.engine, args.width, args.height)
 
     is_overview = _norm(args.target) == "overview"
-    tree_dist = 1400.0 if is_overview else max(160.0, radius * 2.6)
+    tree_dist = 3200.0 if is_overview else max(160.0, radius * 2.6)
     tree_cnt = _spawn_preview_trees(scene, cx, cy, tree_dist)
 
     top_path = out_dir / f"{slug}_top.png"
     front_path = out_dir / f"{slug}_front.png"
-    ortho_scale = max(span_x, span_y) * (1.05 if is_overview else 1.65)
+    ortho_scale = (
+        max(span_x, span_y * (args.width / max(1, args.height))) * 1.08
+        if is_overview
+        else max(span_x, span_y) * 1.65
+    )
     _render_with_cam(
         scene,
         "QA_Cam_Top",
         "ORTHO",
-        (cx, cy, max_z + 320.0),
+        (cx, cy, max_z + 520.0),
         (0.0, 0.0, 0.0),
         top_path,
         ortho_scale=ortho_scale,
     )
 
     if is_overview:
-        front_loc = (cx + 120.0, min_y - 360.0, 290.0)
-        front_target = (cx, cy + 40.0, 10.0)
-        front_lens = 28.0
+        front_loc = (max_x + 360.0, min_y - 540.0, max_z + 390.0)
+        front_target = (-120.0, 180.0, 25.0)
+        front_lens = 26.0
     elif _norm(args.target) in {"mainground", "mainsportsground", "playground"} or args.target.lower() == "way/528938316":
         d = max(72.0, radius * 1.95)
         front_loc = (cx - d * 0.42, cy - d * 0.92, max_z + d * 0.40)
