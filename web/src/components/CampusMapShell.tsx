@@ -469,7 +469,6 @@ export default function CampusMapShell() {
         treesData={treesData}
         lampsData={lampsData}
         terrainBounds={meta?.terrainBounds}
-        extendedBounds={meta?.extendedBounds}
         navInputRef={navInputRef}
         compassNeedleRef={compassNeedleRef}
         lighting={lighting}

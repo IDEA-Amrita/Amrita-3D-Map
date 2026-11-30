@@ -6,12 +6,12 @@ import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { CameraNavInput } from "./MapNavigationControls";
 import type { TourStop } from "@/data/tourStops";
-import type { BuildingMeta, RouteResult, SlabBoundsXZ, TerrainBounds } from "@/types/campus";
+import type { BuildingMeta, RouteResult, TerrainBounds } from "@/types/campus";
 
 type OrbitControlsHandle = ComponentRef<typeof OrbitControls>;
 
-export const DEFAULT_CAMERA_POSITION: [number, number, number] = [1080, 760, 1140];
-const DEFAULT_CAMERA_TARGET: [number, number, number] = [-90, 18, -110];
+export const DEFAULT_CAMERA_POSITION: [number, number, number] = [260, 290, 380];
+const DEFAULT_CAMERA_TARGET: [number, number, number] = [-80, 5, -40];
 
 interface CustomFocusTarget {
   center: [number, number, number];
@@ -26,7 +26,6 @@ interface CameraRigProps {
   tourBuilding: BuildingMeta | null;
   customFocusTarget?: CustomFocusTarget | null;
   terrainBounds?: TerrainBounds;
-  extendedBounds?: SlabBoundsXZ;
   navInputRef?: RefObject<CameraNavInput>;
   compassNeedleRef?: RefObject<HTMLDivElement | null>;
   debugMode?: boolean;
@@ -44,7 +43,6 @@ export default function CameraRig({
   tourBuilding,
   customFocusTarget,
   terrainBounds,
-  extendedBounds,
   navInputRef,
   compassNeedleRef,
   debugMode = false,
@@ -74,7 +72,6 @@ export default function CameraRig({
     minY: -22,
     maxY: 132,
   };
-  const panBounds = extendedBounds ?? bounds;
 
   // Set initial camera overview target once controls mount
   useEffect(() => {
@@ -285,13 +282,13 @@ export default function CameraRig({
     }
     const tx = THREE.MathUtils.clamp(
       controls.target.x,
-      panBounds.minX + 180,
-      panBounds.maxX - 180,
+      bounds.minX + 100,
+      bounds.maxX - 100,
     );
     const tz = THREE.MathUtils.clamp(
       controls.target.z,
-      panBounds.minZ + 180,
-      panBounds.maxZ - 180,
+      bounds.minZ + 100,
+      bounds.maxZ - 100,
     );
     const ty = THREE.MathUtils.clamp(controls.target.y, -5, 85);
     const target = new THREE.Vector3(tx, ty, tz);
@@ -310,7 +307,7 @@ export default function CameraRig({
     goalTargetRef.current = target;
     goalPosRef.current = pos;
     isFlyingRef.current = true;
-  }, [topDownNonce, panBounds.minX, panBounds.maxX, panBounds.minZ, panBounds.maxZ]);
+  }, [topDownNonce, bounds.minX, bounds.maxX, bounds.minZ, bounds.maxZ]);
 
   // Keyboard navigation (Arrows / WASD pan, Q / E rotate, +/- zoom, Shift+Drag trackpad rotate)
   useEffect(() => {
@@ -461,8 +458,8 @@ export default function CameraRig({
         const dx = (fx * nf + rx * nr) * speed * dt;
         const dz = (fz * nf + rz * nr) * speed * dt;
 
-        const nextTx = THREE.MathUtils.clamp(controls.target.x + dx, panBounds.minX + 180, panBounds.maxX - 180);
-        const nextTz = THREE.MathUtils.clamp(controls.target.z + dz, panBounds.minZ + 180, panBounds.maxZ - 180);
+        const nextTx = THREE.MathUtils.clamp(controls.target.x + dx, bounds.minX + 100, bounds.maxX - 100);
+        const nextTz = THREE.MathUtils.clamp(controls.target.z + dz, bounds.minZ + 100, bounds.maxZ - 100);
         const appliedDx = nextTx - controls.target.x;
         const appliedDz = nextTz - controls.target.z;
         controls.target.x = nextTx;
@@ -485,7 +482,7 @@ export default function CameraRig({
         const off = cam.position.clone().sub(controls.target);
         const curLen = off.length();
         const factor = Math.exp(-zoomIn * 1.35 * dt - stepZoom * 0.22);
-        const nextLen = THREE.MathUtils.clamp(curLen * factor, 18, 3100);
+        const nextLen = THREE.MathUtils.clamp(curLen * factor, 18, 1150);
         if (curLen > 0.01) {
           off.multiplyScalar(nextLen / curLen);
           cam.position.copy(controls.target).add(off);
@@ -508,16 +505,16 @@ export default function CameraRig({
       }
     }
 
-    // Keep pan target within expanded slab bounds and above terrain datum
+    // Keep pan target within campus bounds and above terrain datum
     controls.target.x = THREE.MathUtils.clamp(
       controls.target.x,
-      panBounds.minX + 180,
-      panBounds.maxX - 180,
+      bounds.minX + 100,
+      bounds.maxX - 100,
     );
     controls.target.z = THREE.MathUtils.clamp(
       controls.target.z,
-      panBounds.minZ + 180,
-      panBounds.maxZ - 180,
+      bounds.minZ + 100,
+      bounds.maxZ - 100,
     );
     controls.target.y = THREE.MathUtils.clamp(controls.target.y, -5, 85);
 
@@ -561,7 +558,7 @@ export default function CameraRig({
       minPolarAngle={debugMode ? 0.02 : 0.2}
       maxPolarAngle={Math.PI / 2 - 0.14}
       minDistance={18}
-      maxDistance={3100}
+      maxDistance={1150}
       onStart={() => {
         isFlyingRef.current = false;
       }}

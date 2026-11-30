@@ -179,14 +179,12 @@ def build_merged_roads_and_lamps() -> tuple[Path, Path]:
     exclude_ids = {str(x) for x in (overrides.get("exclude_ids") or [])}
 
     terrain = CoreTerrainSampler(elevation, raw_osm)
-    APPROACH_ROAD_IDS = {"way/128964701", "way/85242110", "way/1179956460"}
     clip_box = box(
-        max(terrain.min_x + 2.0, -688.0),
-        max(terrain.min_y + 2.0, -449.0),
-        min(terrain.max_x - 2.0, 742.0),
-        min(terrain.max_y - 2.0, 603.0),
+        terrain.min_x + 2.0,
+        terrain.min_y + 2.0,
+        terrain.max_x - 2.0,
+        terrain.max_y - 2.0,
     )
-    slab_clip_box = box(-1418.0, -938.0, 1258.0, 1438.0)
 
     campus_ctx = terrain_utils.extract_campus_boundary_and_rail(raw_osm)
     boundary_ring = campus_ctx["boundary_ring"]
@@ -233,17 +231,6 @@ def build_merged_roads_and_lamps() -> tuple[Path, Path]:
             subtype = str(props.get("subtype", "path"))
             half_w = ROAD_HALF_WIDTH_M.get(subtype, 1.1)
             pts = [_latlon_to_blender_xy(pt[1], pt[0]) for pt in coords]
-            if fid in APPROACH_ROAD_IDS:
-                clipped = LineString(pts).intersection(slab_clip_box)
-                if clipped.is_empty:
-                    continue
-                buf = clipped.buffer(max(half_w, 3.2), cap_style=2, join_style=1, quad_segs=4).intersection(slab_clip_box)
-                if not buf.is_empty:
-                    all_bufs.append(buf)
-                core_clipped = LineString(pts).intersection(road_clip_geom)
-                if not core_clipped.is_empty and half_w >= MAIN_ROAD_MIN_HALF_W:
-                    main_bufs.append(core_clipped.buffer(half_w, cap_style=1, join_style=1, quad_segs=6))
-                continue
             clipped = LineString(pts).intersection(road_clip_geom)
             if clipped.is_empty:
                 continue
