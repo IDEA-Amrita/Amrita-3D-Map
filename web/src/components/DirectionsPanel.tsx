@@ -2,60 +2,75 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowUp,
   ArrowUpDown,
+  ArrowUpLeft,
+  ArrowUpRight,
+  CircleDot,
   Clock,
+  CornerUpLeft,
+  CornerUpRight,
+  Flag,
+  LocateFixed,
   Maximize2,
   Route,
+  Share2,
   TrendingUp,
   X,
 } from "lucide-react";
+import type { DirectionStep, StepKind } from "@/lib/directions";
+import { formatMeters, formatWalkMinutes } from "@/lib/geo";
 import { searchBuildings } from "@/lib/search";
-import {
-  CATEGORY_META,
-  type BuildingMeta,
-  type RouteResult,
-} from "@/types/campus";
+import { FOCUS_RING, PANEL_SHADOW, PRIMARY_BTN, mutedText, outlineBtn, panelCls, subtleBorder } from "@/lib/ui";
+import { MY_LOCATION_TOKEN } from "@/lib/urlState";
+import { CATEGORY_META, type BuildingMeta, type RouteResult } from "@/types/campus";
 
 interface DirectionsPanelProps {
   buildings: BuildingMeta[];
   fromBuilding: BuildingMeta | null;
   toBuilding: BuildingMeta | null;
   route: RouteResult | null;
+  steps: DirectionStep[];
   isNight: boolean;
+  geolocationSupported: boolean;
   onSelectFrom: (building: BuildingMeta | null) => void;
   onSelectTo: (building: BuildingMeta | null) => void;
+  onUseMyLocation: () => void;
   onSwap: () => void;
   onFrameRoute: () => void;
+  onShareRoute: () => void;
   onClearRoute: () => void;
   onClose: () => void;
 }
 
 type ActiveField = "from" | "to" | null;
 
-function formatDistance(meters: number): string {
-  if (meters >= 1000) {
-    return `${(meters / 1000).toFixed(2)} km`;
-  }
-  return `${Math.round(meters)} m`;
-}
-
-function formatDuration(seconds: number, minutes: number): string {
-  if (seconds < 45) {
-    return "< 1 min";
-  }
-  return `${minutes} min`;
-}
+const STEP_ICONS: Record<StepKind, typeof ArrowUp> = {
+  start: CircleDot,
+  straight: ArrowUp,
+  "slight-left": ArrowUpLeft,
+  "slight-right": ArrowUpRight,
+  left: CornerUpLeft,
+  right: CornerUpRight,
+  "sharp-left": CornerUpLeft,
+  "sharp-right": CornerUpRight,
+  arrive: Flag,
+};
 
 export default function DirectionsPanel({
   buildings,
   fromBuilding,
   toBuilding,
   route,
+  steps,
   isNight,
+  geolocationSupported,
   onSelectFrom,
   onSelectTo,
+  onUseMyLocation,
   onSwap,
   onFrameRoute,
+  onShareRoute,
   onClearRoute,
   onClose,
 }: DirectionsPanelProps) {
@@ -63,6 +78,14 @@ export default function DirectionsPanel({
   const [activeField, setActiveField] = useState<ActiveField>(null);
   const [fieldQuery, setFieldQuery] = useState("");
   const [highlightedIdx, setHighlightedIdx] = useState(0);
+  // Phones start with the step list folded so the route on the map stays visible.
+  const [stepsOpen, setStepsOpen] = useState(
+    () => typeof window === "undefined" || !window.matchMedia("(max-width: 767px)").matches,
+  );
+  const muted = mutedText(isNight);
+  const border = subtleBorder(isNight);
+
+  const showMyLocation = activeField === "from" && geolocationSupported && !fieldQuery.trim();
 
   const results = useMemo(() => {
     if (!activeField) {
@@ -71,12 +94,11 @@ export default function DirectionsPanel({
     return searchBuildings(buildings, fieldQuery, "all", 10);
   }, [buildings, activeField, fieldQuery]);
 
+  const optionCount = results.length + (showMyLocation ? 1 : 0);
+
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setActiveField(null);
       }
     };
@@ -84,8 +106,7 @@ export default function DirectionsPanel({
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, []);
 
-  const activeIdx =
-    results.length === 0 ? -1 : Math.min(highlightedIdx, results.length - 1);
+  const activeIdx = optionCount === 0 ? -1 : Math.min(highlightedIdx, optionCount - 1);
 
   const commitPick = (building: BuildingMeta) => {
     if (activeField === "from") {
@@ -97,308 +118,244 @@ export default function DirectionsPanel({
     setFieldQuery("");
   };
 
+  const commitIndex = (idx: number) => {
+    if (showMyLocation && idx === 0) {
+      onUseMyLocation();
+      setActiveField(null);
+      setFieldQuery("");
+      return;
+    }
+    const b = results[idx - (showMyLocation ? 1 : 0)];
+    if (b) {
+      commitPick(b);
+    }
+  };
+
   const handleFieldKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "ArrowDown" && results.length > 0) {
+    if (e.key === "ArrowDown" && optionCount > 0) {
       e.preventDefault();
-      setHighlightedIdx((prev) => (prev + 1) % results.length);
-    } else if (e.key === "ArrowUp" && results.length > 0) {
+      setHighlightedIdx((prev) => (prev + 1) % optionCount);
+    } else if (e.key === "ArrowUp" && optionCount > 0) {
       e.preventDefault();
-      setHighlightedIdx((prev) =>
-        prev <= 0 ? results.length - 1 : prev - 1,
-      );
+      setHighlightedIdx((prev) => (prev <= 0 ? optionCount - 1 : prev - 1));
     } else if (e.key === "Enter" && activeIdx >= 0) {
       e.preventDefault();
-      commitPick(results[activeIdx]);
+      commitIndex(activeIdx);
     } else if (e.key === "Escape") {
       setActiveField(null);
       setFieldQuery("");
     }
   };
 
+  const iconBtn = `flex h-11 w-11 items-center justify-center rounded-xl border transition-all duration-150 active:scale-[0.97] sm:h-10 sm:w-10 ${outlineBtn(isNight)} ${FOCUS_RING}`;
+  const fieldShell = `relative flex items-center rounded-xl border ${isNight ? "border-slate-300/15 bg-slate-800/75" : "border-slate-900/12 bg-white/85"}`;
+  const inputCls = `h-12 w-full bg-transparent px-2.5 text-base focus:outline-none sm:h-11 sm:text-[0.9375rem] ${
+    isNight ? "text-slate-100 placeholder:text-slate-400" : "text-slate-900 placeholder:text-slate-500"
+  }`;
+
+  const renderField = (field: "from" | "to") => {
+    const building = field === "from" ? fromBuilding : toBuilding;
+    const isMe = building?.id === MY_LOCATION_TOKEN;
+    return (
+      <div
+        className={`${fieldShell} ${
+          field === "from"
+            ? "focus-within:border-[#0F766E]/60 focus-within:ring-2 focus-within:ring-[#0F766E]/20"
+            : "focus-within:border-[#D97706]/60 focus-within:ring-2 focus-within:ring-[#D97706]/20"
+        }`}
+      >
+        {isMe ? (
+          <LocateFixed className="ml-3 h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
+        ) : (
+          <span className={`ml-3.5 h-3 w-3 shrink-0 rounded-full ${field === "from" ? "bg-[#0F766E]" : "bg-[#D97706]"}`} aria-hidden="true" />
+        )}
+        <input
+          type="text"
+          role="combobox"
+          aria-expanded={activeField === field}
+          aria-controls="directions-picker"
+          aria-label={field === "from" ? "Starting point" : "Destination"}
+          value={activeField === field ? fieldQuery : (building?.name ?? "")}
+          placeholder={field === "from" ? "Choose a starting point…" : "Choose a destination…"}
+          autoComplete="off"
+          onFocus={() => {
+            setActiveField(field);
+            setFieldQuery("");
+            setHighlightedIdx(0);
+          }}
+          onChange={(e) => {
+            setFieldQuery(e.target.value);
+            setHighlightedIdx(0);
+          }}
+          onKeyDown={handleFieldKeyDown}
+          className={inputCls}
+        />
+        {building && (
+          <button
+            type="button"
+            aria-label={field === "from" ? "Clear starting point" : "Clear destination"}
+            onClick={() => {
+              (field === "from" ? onSelectFrom : onSelectTo)(null);
+              setFieldQuery("");
+            }}
+            className={`mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${FOCUS_RING} ${
+              isNight ? "text-slate-300 hover:bg-slate-700" : "text-slate-600 hover:bg-slate-900/8"
+            }`}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div
       ref={containerRef}
-      className="animate-panel-in fixed top-3 left-3 right-3 z-20 flex flex-col gap-2 sm:right-auto sm:w-[368px]"
+      className="animate-panel-in fixed top-3 left-3 right-3 z-30 flex flex-col gap-2 md:right-auto md:w-[400px]"
     >
-      <div
-        className={`rounded-2xl border p-3.5 shadow-[0_14px_34px_-10px_rgba(15,23,42,0.24)] backdrop-blur-md ${
-          isNight
-            ? "border-slate-300/15 bg-slate-900/90 text-slate-100"
-            : "border-slate-900/12 bg-[#FAFBF9]/92 text-slate-900"
-        }`}
+      <section
+        aria-label="Walking directions"
+        className={`flex max-h-[calc(100dvh-1.5rem)] flex-col rounded-2xl border p-3.5 backdrop-blur-md ${PANEL_SHADOW} ${panelCls(isNight)}`}
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold tracking-tight">
-            Walking directions
-          </h2>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              aria-label="Swap start and destination"
-              onClick={onSwap}
-              className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-all duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[#1D5C63] ${
-                isNight
-                  ? "border-slate-300/15 bg-slate-800/75 text-slate-300 hover:bg-slate-700 hover:text-white"
-                  : "border-slate-900/10 bg-white/75 text-slate-600 hover:bg-white hover:text-slate-950"
-              }`}
-            >
-              <ArrowUpDown className="h-3.5 w-3.5" />
+          <h2 className="text-base font-semibold tracking-tight">Walking directions</h2>
+          <div className="flex items-center gap-1.5">
+            <button type="button" aria-label="Swap start and destination" onClick={onSwap} className={iconBtn}>
+              <ArrowUpDown className="h-4 w-4" />
             </button>
-            <button
-              type="button"
-              aria-label="Close directions"
-              onClick={onClose}
-              className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-all duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[#1D5C63] ${
-                isNight
-                  ? "border-slate-300/15 bg-slate-800/75 text-slate-300 hover:bg-slate-700 hover:text-white"
-                  : "border-slate-900/10 bg-white/75 text-slate-600 hover:bg-white hover:text-slate-950"
-              }`}
-            >
+            <button type="button" aria-label="Close directions" onClick={onClose} className={iconBtn}>
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        {/* From & To inputs */}
         <div className="mt-2.5 flex flex-col gap-2">
-          {/* From input */}
-          <div
-            className={`relative flex items-center rounded-xl border focus-within:border-[#0F766E]/60 focus-within:ring-2 focus-within:ring-[#0F766E]/15 ${
-              isNight
-                ? "border-slate-300/15 bg-slate-800/75"
-                : "border-slate-900/12 bg-white/80"
-            }`}
-          >
-            <span
-              className="ml-3 h-2.5 w-2.5 shrink-0 rounded-full bg-[#0F766E]"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              aria-label="Starting building"
-              value={activeField === "from" ? fieldQuery : (fromBuilding?.name ?? "")}
-              placeholder={
-                fromBuilding ? fromBuilding.name : "Choose starting building..."
-              }
-              onFocus={() => {
-                setActiveField("from");
-                setFieldQuery("");
-                setHighlightedIdx(0);
-              }}
-              onChange={(e) => {
-                setFieldQuery(e.target.value);
-                setHighlightedIdx(0);
-              }}
-              onKeyDown={handleFieldKeyDown}
-              className={`h-10 w-full bg-transparent px-2.5 text-sm focus:outline-none ${
-                isNight
-                  ? "text-slate-100 placeholder:text-slate-400"
-                  : "text-slate-900 placeholder:text-slate-500"
-              }`}
-            />
-            {fromBuilding && (
-              <button
-                type="button"
-                aria-label="Clear starting building"
-                onClick={() => {
-                  onSelectFrom(null);
-                  setFieldQuery("");
-                }}
-                className={`mr-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-                  isNight
-                    ? "text-slate-400 hover:bg-slate-700 hover:text-white"
-                    : "text-slate-500 hover:bg-slate-900/8 hover:text-slate-800"
-                }`}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-
-          {/* To input */}
-          <div
-            className={`relative flex items-center rounded-xl border focus-within:border-[#D97706]/60 focus-within:ring-2 focus-within:ring-[#D97706]/15 ${
-              isNight
-                ? "border-slate-300/15 bg-slate-800/75"
-                : "border-slate-900/12 bg-white/80"
-            }`}
-          >
-            <span
-              className="ml-3 h-2.5 w-2.5 shrink-0 rounded-full bg-[#D97706]"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              aria-label="Destination building"
-              value={activeField === "to" ? fieldQuery : (toBuilding?.name ?? "")}
-              placeholder={
-                toBuilding ? toBuilding.name : "Choose destination building..."
-              }
-              onFocus={() => {
-                setActiveField("to");
-                setFieldQuery("");
-                setHighlightedIdx(0);
-              }}
-              onChange={(e) => {
-                setFieldQuery(e.target.value);
-                setHighlightedIdx(0);
-              }}
-              onKeyDown={handleFieldKeyDown}
-              className={`h-10 w-full bg-transparent px-2.5 text-sm focus:outline-none ${
-                isNight
-                  ? "text-slate-100 placeholder:text-slate-400"
-                  : "text-slate-900 placeholder:text-slate-500"
-              }`}
-            />
-            {toBuilding && (
-              <button
-                type="button"
-                aria-label="Clear destination building"
-                onClick={() => {
-                  onSelectTo(null);
-                  setFieldQuery("");
-                }}
-                className={`mr-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-                  isNight
-                    ? "text-slate-400 hover:bg-slate-700 hover:text-white"
-                    : "text-slate-500 hover:bg-slate-900/8 hover:text-slate-800"
-                }`}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+          {renderField("from")}
+          {renderField("to")}
         </div>
 
-        {/* Route summary or helper prompt */}
         {route ? (
-          <div
-            className={`mt-3 border-t pt-3 ${
-              isNight ? "border-slate-300/10" : "border-slate-900/8"
-            }`}
-          >
-            <div className="grid grid-cols-3 gap-2">
-              <div
-                className={`rounded-xl border px-2.5 py-2 ${
-                  isNight
-                    ? "border-slate-300/12 bg-slate-800/70"
-                    : "border-slate-900/8 bg-white/70"
-                }`}
-              >
-                <div
-                  className={`flex items-center gap-1 text-[11px] font-medium ${
-                    isNight ? "text-slate-400" : "text-slate-500"
-                  }`}
-                >
-                  <Clock className="h-3 w-3 text-[#14B8A6]" />
-                  <span>Walk</span>
+          <div className={`mt-3 flex min-h-0 flex-col border-t pt-3 ${border}`}>
+            <div className="grid grid-cols-3 gap-2" aria-live="polite">
+              {[
+                { Icon: Clock, label: "Walk", value: formatWalkMinutes(route.estimatedSeconds), tint: "text-[#14B8A6]" },
+                { Icon: Route, label: "Distance", value: formatMeters(route.distanceM), tint: "" },
+                { Icon: TrendingUp, label: "Climb", value: `+${Math.round(route.elevationGainM)} m`, tint: "text-[#F59E0B]" },
+              ].map(({ Icon, label, value, tint }) => (
+                <div key={label} className={`rounded-xl border px-2.5 py-2 ${border} ${isNight ? "bg-slate-800/60" : "bg-white/70"}`}>
+                  <div className={`flex items-center gap-1 text-xs font-medium ${muted}`}>
+                    <Icon className={`h-3.5 w-3.5 ${tint}`} aria-hidden="true" />
+                    {label}
+                  </div>
+                  <div className="mt-0.5 text-base font-semibold tabular-nums">{value}</div>
                 </div>
-                <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
-                  {formatDuration(route.estimatedSeconds, route.estimatedMinutes)}
-                </div>
-              </div>
-
-              <div
-                className={`rounded-xl border px-2.5 py-2 ${
-                  isNight
-                    ? "border-slate-300/12 bg-slate-800/70"
-                    : "border-slate-900/8 bg-white/70"
-                }`}
-              >
-                <div
-                  className={`flex items-center gap-1 text-[11px] font-medium ${
-                    isNight ? "text-slate-400" : "text-slate-500"
-                  }`}
-                >
-                  <Route className="h-3 w-3 opacity-80" />
-                  <span>Distance</span>
-                </div>
-                <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
-                  {formatDistance(route.distanceM)}
-                </div>
-              </div>
-
-              <div
-                className={`rounded-xl border px-2.5 py-2 ${
-                  isNight
-                    ? "border-slate-300/12 bg-slate-800/70"
-                    : "border-slate-900/8 bg-white/70"
-                }`}
-              >
-                <div
-                  className={`flex items-center gap-1 text-[11px] font-medium ${
-                    isNight ? "text-slate-400" : "text-slate-500"
-                  }`}
-                >
-                  <TrendingUp className="h-3 w-3 text-[#F59E0B]" />
-                  <span>Climb</span>
-                </div>
-                <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
-                  +{Math.round(route.elevationGainM)} m
-                </div>
-              </div>
+              ))}
             </div>
 
-            <div className="mt-2.5 flex items-center justify-between gap-2">
+            {steps.length > 0 && (
+              <div className="mt-3 flex min-h-0 flex-col">
+                <button
+                  type="button"
+                  aria-expanded={stepsOpen}
+                  aria-controls="direction-steps"
+                  onClick={() => setStepsOpen((v) => !v)}
+                  className={`flex min-h-10 items-center justify-between rounded-lg px-1 text-xs font-semibold uppercase tracking-wide ${muted} ${FOCUS_RING}`}
+                >
+                  <span>Step by step ({steps.length})</span>
+                  <span aria-hidden="true">{stepsOpen ? "Hide" : "Show"}</span>
+                </button>
+                {stepsOpen && (
+                  <ol id="direction-steps" className="mt-1 max-h-[34dvh] space-y-0.5 overflow-y-auto overscroll-contain pr-1 sm:max-h-[40dvh]">
+                    {steps.map((s, i) => {
+                      const Icon = STEP_ICONS[s.kind];
+                      return (
+                        <li key={`${i}-${s.kind}`} className="flex items-start gap-2.5 rounded-lg px-1 py-1.5 text-sm leading-snug">
+                          <span
+                            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
+                              s.kind === "arrive"
+                                ? "bg-[#D97706] text-white"
+                                : s.kind === "start"
+                                  ? "bg-[#0F766E] text-white"
+                                  : isNight
+                                    ? "bg-slate-800 text-teal-300"
+                                    : "bg-[#1D5C63]/10 text-[#1D5C63]"
+                            }`}
+                            aria-hidden="true"
+                          >
+                            <Icon className="h-3.5 w-3.5" />
+                          </span>
+                          <span className="pt-1">{s.text}</span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+              </div>
+            )}
+
+            <div className="mt-3 flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={onClearRoute}
-                className={`h-8 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
-                  isNight
-                    ? "border-slate-300/15 bg-slate-800/75 text-slate-300 hover:bg-slate-700 hover:text-white"
-                    : "border-slate-900/12 bg-white/75 text-slate-700 hover:bg-white hover:text-slate-950"
-                }`}
+                className={`h-11 rounded-xl border px-3 text-[0.8125rem] font-medium sm:h-10 ${outlineBtn(isNight)} ${FOCUS_RING}`}
               >
                 Clear
               </button>
               <button
                 type="button"
-                onClick={onFrameRoute}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#1D5C63] px-3 text-xs font-medium text-white transition-all duration-150 hover:bg-[#174B51] active:scale-[0.97]"
+                onClick={onShareRoute}
+                className={`inline-flex h-11 items-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium sm:h-10 ${outlineBtn(isNight)} ${FOCUS_RING}`}
               >
-                <Maximize2 className="h-3.5 w-3.5" />
-                <span>Frame route</span>
+                <Share2 className="h-4 w-4" />
+                Share
+              </button>
+              <button
+                type="button"
+                onClick={onFrameRoute}
+                className={`ml-auto inline-flex h-11 items-center gap-1.5 rounded-xl px-3.5 text-[0.8125rem] font-semibold transition-all duration-150 active:scale-[0.97] sm:h-10 ${PRIMARY_BTN}`}
+              >
+                <Maximize2 className="h-4 w-4" />
+                Show whole route
               </button>
             </div>
           </div>
         ) : (
-          <p
-            className={`mt-2.5 text-xs ${
-              isNight ? "text-slate-400" : "text-slate-600"
-            }`}
-          >
+          <p className={`mt-2.5 text-sm ${muted}`}>
             {fromBuilding && toBuilding && fromBuilding.id === toBuilding.id
-              ? "Choose two different buildings to compute a route."
-              : "Pick two buildings above or click them on the 3D map."}
+              ? "Choose two different places to get a route."
+              : "Pick a start and destination above, or tap buildings on the 3D map."}
           </p>
         )}
-      </div>
+      </section>
 
-      {/* Picker dropdown */}
       {activeField && (
         <div
+          id="directions-picker"
           role="listbox"
-          aria-label={
-            activeField === "from"
-              ? "Starting building options"
-              : "Destination building options"
-          }
-          className={`animate-panel-in max-h-[min(300px,46vh)] overflow-y-auto rounded-xl border p-1.5 shadow-[0_14px_34px_-10px_rgba(15,23,42,0.26)] backdrop-blur-md ${
-            isNight
-              ? "border-slate-300/15 bg-slate-900/95"
-              : "border-slate-900/12 bg-[#FAFBF9]/95"
-          }`}
+          aria-label={activeField === "from" ? "Starting point options" : "Destination options"}
+          className={`animate-panel-in max-h-[min(320px,46dvh)] overflow-y-auto overscroll-contain rounded-2xl border p-1.5 backdrop-blur-md ${PANEL_SHADOW} ${panelCls(isNight)}`}
         >
-          {results.length === 0 ? (
-            <div
-              className={`px-3 py-4 text-center text-xs ${
-                isNight ? "text-slate-400" : "text-slate-600"
+          {showMyLocation && (
+            <button
+              type="button"
+              role="option"
+              aria-selected={activeIdx === 0}
+              onMouseEnter={() => setHighlightedIdx(0)}
+              onClick={() => commitIndex(0)}
+              className={`flex min-h-12 w-full items-center gap-2.5 rounded-xl px-2.5 text-left sm:min-h-11 ${
+                activeIdx === 0 ? (isNight ? "bg-teal-400/15" : "bg-[#1D5C63]/10") : isNight ? "hover:bg-slate-800" : "hover:bg-slate-900/5"
               }`}
             >
-              No matching campus buildings found.
-            </div>
+              <LocateFixed className="h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
+              <span className="text-[0.9375rem] font-medium">Your location</span>
+            </button>
+          )}
+          {results.length === 0 && !showMyLocation ? (
+            <div className={`px-3 py-4 text-center text-sm ${muted}`}>No matching places found.</div>
           ) : (
-            results.map((b, idx) => {
+            results.map((b, i) => {
+              const idx = i + (showMyLocation ? 1 : 0);
               const cat = CATEGORY_META[b.category];
               const isHighlighted = idx === activeIdx;
               return (
@@ -409,32 +366,21 @@ export default function DirectionsPanel({
                   aria-selected={isHighlighted}
                   onMouseEnter={() => setHighlightedIdx(idx)}
                   onClick={() => commitPick(b)}
-                  className={`flex w-full items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                  className={`flex min-h-12 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors sm:min-h-11 ${
                     isHighlighted
                       ? isNight
                         ? "bg-teal-400/15 text-white"
                         : "bg-[#1D5C63]/10 text-slate-950"
                       : isNight
-                        ? "text-slate-200 hover:bg-slate-800"
-                        : "text-slate-800 hover:bg-slate-900/5"
+                        ? "text-slate-100 hover:bg-slate-800"
+                        : "text-slate-900 hover:bg-slate-900/5"
                   }`}
                 >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
-                      style={{ backgroundColor: cat.dotColor }}
-                    />
-                    <span className="truncate text-sm font-medium">
-                      {b.name}
-                    </span>
-                  </div>
-                  <span
-                    className={`shrink-0 font-mono text-[11px] ${
-                      isNight ? "text-slate-400" : "text-slate-500"
-                    }`}
-                  >
-                    {cat.label}
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <span className="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/10" style={{ backgroundColor: cat.dotColor }} aria-hidden="true" />
+                    <span className="truncate text-[0.9375rem] font-medium">{b.name}</span>
                   </span>
+                  <span className={`shrink-0 text-xs ${muted}`}>{cat.label}</span>
                 </button>
               );
             })

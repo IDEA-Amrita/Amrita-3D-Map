@@ -10,12 +10,15 @@ interface RouteRibbonProps {
 }
 
 const RIBBON_Y_OFFSET = 0.6;
+const DRAW_IN_SECONDS = 1.4;
 const MARKER_COUNT = 3;
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
 
 export default function RouteRibbon({ route }: RouteRibbonProps) {
   const markerRefs = useRef<Array<THREE.Mesh | null>>([]);
   const haloMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const endRef = useRef<THREE.Mesh | null>(null);
+  const drawStartRef = useRef<number | null>(null);
 
   const built = useMemo(() => {
     const pts: THREE.Vector3[] = [];
@@ -50,6 +53,11 @@ export default function RouteRibbon({ route }: RouteRibbonProps) {
     };
   }, [route]);
 
+  // Restart the draw-in animation whenever a new route is built.
+  useEffect(() => {
+    drawStartRef.current = null;
+  }, [built]);
+
   useEffect(() => {
     return () => {
       if (!built) {
@@ -73,6 +81,22 @@ export default function RouteRibbon({ route }: RouteRibbonProps) {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const elapsed = state.clock.elapsedTime;
+
+    // Draw the route in from start to destination (instant with reduced motion).
+    if (drawStartRef.current === null) {
+      drawStartRef.current = elapsed;
+    }
+    const drawT = reducedMotion ? 1 : Math.min(1, (elapsed - drawStartRef.current) / DRAW_IN_SECONDS);
+    const eased = 1 - Math.pow(1 - drawT, 3);
+    for (const geom of [built.coreGeom, built.haloGeom]) {
+      const total = geom.index ? geom.index.count : geom.attributes.position.count;
+      const visible = Math.max(0, Math.floor((total * eased) / 6) * 6);
+      geom.setDrawRange(0, visible);
+    }
+    if (endRef.current) {
+      endRef.current.visible = drawT >= 1;
+    }
+
     const speed = Math.max(0.06, Math.min(0.22, 22 / Math.max(route.distanceM, 60)));
 
     for (let i = 0; i < MARKER_COUNT; i++) {
@@ -80,6 +104,7 @@ export default function RouteRibbon({ route }: RouteRibbonProps) {
       if (!mesh) {
         continue;
       }
+      mesh.visible = drawT >= 1;
       const baseT = (i + 0.5) / MARKER_COUNT;
       const t = reducedMotion ? baseT : (elapsed * speed + i / MARKER_COUNT) % 1;
       const pos = built.curve.getPointAt(t);
@@ -158,6 +183,7 @@ export default function RouteRibbon({ route }: RouteRibbonProps) {
 
       {/* Destination beacon */}
       <mesh
+        ref={endRef}
         geometry={built.endGeom}
         position={[built.endPos.x, built.endPos.y + 2.4, built.endPos.z]}
         renderOrder={3}

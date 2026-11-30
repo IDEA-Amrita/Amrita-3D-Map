@@ -1,31 +1,75 @@
-import type { BuildingMeta, FilterCategory } from "@/types/campus";
+import type { BuildingCategory, BuildingMeta, FilterCategory } from "@/types/campus";
 
-const STOPWORDS = new Set(["of", "and", "for", "the", "in", "at", "to"]);
+const STOPWORDS = new Set(["of", "and", "for", "the", "in", "at", "to", "a", "an"]);
 
+/** Nicknames and abbreviations students actually type. Matched against the building name. */
 const KNOWN_ALIAS_RULES: Array<[RegExp, string[]]> = [
-  [/academic block\s*1/i, ["ab1", "ab-1", "soe", "engineering"]],
-  [/academic block\s*2/i, ["ab2", "ab-2"]],
-  [/academic block\s*3/i, ["ab3", "ab-3", "computing", "cse", "ai", "isl", "law"]],
-  [/academic block\s*4/i, ["ab4", "ab-4"]],
-  [/school of business/i, ["asb", "mba", "business"]],
-  [/corporate and industry relations/i, ["cir", "placement", "placements"]],
-  [/pandal/i, ["pandal", "convocation"]],
+  [/academic block\s*1/i, ["ab1", "ab-1", "ab 1", "soe", "engineering", "school of engineering", "block 1"]],
+  [/academic block\s*2/i, ["ab2", "ab-2", "ab 2", "block 2"]],
+  [/academic block\s*3/i, ["ab3", "ab-3", "ab 3", "computing", "cse", "ai", "isl", "law", "block 3"]],
+  [/academic block\s*4/i, ["ab4", "ab-4", "ab 4", "artificial intelligence", "block 4"]],
+  [/school of business/i, ["asb", "mba", "mba block", "business", "business school", "management"]],
+  [/corporate and industry relations/i, ["cir", "placement", "placements", "training and placement"]],
+  [/pandal/i, ["pandal", "convocation", "events"]],
   [/mba canteen/i, ["asb canteen", "mba canteen"]],
-  [/central library/i, ["cl", "lib", "library"]],
-  [/amriteshwari hall/i, ["hall", "auditorium", "amriteshwari"]],
-  [/automative|automotive/i, ["aartc", "automotive", "auto"]],
-  [/aroyga|arogya/i, ["arogya", "aroyga", "gym"]],
+  [/central library/i, ["cl", "lib", "library", "books", "reading room"]],
+  [/amriteshwari hall/i, ["hall", "auditorium", "amriteshwari", "seminar hall"]],
+  [/automative|automotive/i, ["aartc", "automotive", "auto", "vehicle lab"]],
+  [/aroyga|arogya/i, ["arogya", "aroyga", "gym", "fitness"]],
+  [/boys gym/i, ["gym", "fitness", "workout"]],
   [/dhanlaxmi/i, ["bank", "atm", "dlb"]],
   [/agastya|agasthya/i, ["agastya", "agasthya"]],
   [/gautama|gauthama/i, ["gautama", "gauthama"]],
-  [/maitheyi|maitreyi/i, ["maitreyi", "maitheyi"]],
+  [/maitheyi|maitreyi/i, ["maitreyi", "maitheyi", "girls hostel"]],
+  [/gargi/i, ["gargi", "girls hostel"]],
+  [/kashyapa/i, ["kashyapa", "first year hostel", "fresher hostel", "1st year hostel"]],
   [/yagnavalkya/i, ["yb", "yagnavalkya"]],
   [/nachiketas/i, ["nb", "nachiketas"]],
+  [/aerospace/i, ["aero", "aerospace", "aero labs", "wind tunnel", "hangar", "aircraft", "mig"]],
   [/fabrication/i, ["fab", "workshop"]],
-  [/guest house/i, ["gh", "guest"]],
+  [/lathe|mechanical workshop/i, ["workshop", "machine shop", "lathe", "mech workshop"]],
+  [/chemical labs/i, ["chem lab", "foundry", "chemical"]],
+  [/guest house/i, ["gh", "guest", "guest house", "visitors"]],
+  [/main gate/i, ["gate", "entrance", "main entrance", "security"]],
+  [/parking/i, ["parking", "car park", "bike parking"]],
+  [/it canteen/i, ["it canteen", "ab2 canteen"]],
+  [/main canteen/i, ["mc", "main canteen"]],
+  [/mess/i, ["mess", "dining"]],
 ];
 
+/** Intent words: typing these surfaces every building of a category (e.g. "eat" -> canteens). */
+const CATEGORY_SYNONYMS: Record<Exclude<BuildingCategory, "default">, string[]> = {
+  food: ["food", "canteen", "canteens", "cafeteria", "cafe", "mess", "eat", "lunch", "dinner", "breakfast", "snacks", "coffee", "tea", "juice"],
+  hostel: ["hostel", "hostels", "bhavan", "bhavanam", "dorm", "room", "stay"],
+  sports: ["sports", "sport", "gym", "play", "games", "court", "courts"],
+  academic: ["academic", "class", "classes", "lecture", "department", "dept", "lab", "labs", "block"],
+  admin: ["admin", "office", "administration"],
+  landmark: ["landmark", "landmarks"],
+};
+
+function normalize(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9\s-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function tokenize(text: string): string[] {
+  return normalize(text)
+    .split(/[\s-]+/)
+    .filter((t) => t.length > 0 && !STOPWORDS.has(t));
+}
+
+const aliasCache = new WeakMap<BuildingMeta, string[]>();
+
 export function getBuildingAliases(building: BuildingMeta): string[] {
+  const cached = aliasCache.get(building);
+  if (cached) {
+    return cached;
+  }
   const aliases = new Set<string>();
   const lowerName = building.name.toLowerCase();
 
@@ -37,12 +81,8 @@ export function getBuildingAliases(building: BuildingMeta): string[] {
     }
   }
 
-  // Build word-initial acronym (e.g., "Central Kitchen" -> "ck")
-  const tokens = lowerName
-    .replace(/[^a-z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter((t) => t.length > 0 && !STOPWORDS.has(t));
-
+  // Word-initial acronym (e.g., "Central Kitchen" -> "ck")
+  const tokens = tokenize(lowerName);
   if (tokens.length >= 2) {
     const acronym = tokens.map((t) => (/^\d+$/.test(t) ? t : t[0])).join("");
     if (acronym.length >= 2) {
@@ -51,19 +91,89 @@ export function getBuildingAliases(building: BuildingMeta): string[] {
   }
 
   for (const tag of building.tags) {
-    aliases.add(tag.toLowerCase());
+    aliases.add(normalize(tag));
   }
   for (const dept of building.departments) {
-    aliases.add(dept.toLowerCase());
+    aliases.add(normalize(dept));
   }
   for (const place of building.places ?? []) {
-    aliases.add(place.name.toLowerCase());
+    aliases.add(normalize(place.name));
   }
   if (building.subtitle) {
-    aliases.add(building.subtitle.toLowerCase());
+    aliases.add(normalize(building.subtitle));
   }
 
-  return Array.from(aliases);
+  const out = Array.from(aliases).filter(Boolean);
+  aliasCache.set(building, out);
+  return out;
+}
+
+/** Optimal string alignment distance (Damerau-Levenshtein with adjacent transpositions). */
+export function editDistance(a: string, b: string, max = 3): number {
+  if (a === b) {
+    return 0;
+  }
+  if (Math.abs(a.length - b.length) > max) {
+    return max + 1;
+  }
+  const rows = a.length + 1;
+  const cols = b.length + 1;
+  const d: number[][] = Array.from({ length: rows }, () => new Array<number>(cols).fill(0));
+  for (let i = 0; i < rows; i++) {
+    d[i][0] = i;
+  }
+  for (let j = 0; j < cols; j++) {
+    d[0][j] = j;
+  }
+  for (let i = 1; i < rows; i++) {
+    let rowMin = Infinity;
+    for (let j = 1; j < cols; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let v = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        v = Math.min(v, d[i - 2][j - 2] + 1);
+      }
+      d[i][j] = v;
+      rowMin = Math.min(rowMin, v);
+    }
+    if (rowMin > max) {
+      return max + 1;
+    }
+  }
+  return d[rows - 1][cols - 1];
+}
+
+function allowedEdits(token: string): number {
+  if (token.length <= 3) {
+    return 0;
+  }
+  return token.length <= 6 ? 1 : 2;
+}
+
+/** Typo-tolerant token match: every query token must be close to some candidate token. */
+function typoScore(queryTokens: string[], candidate: string): number {
+  const candTokens = tokenize(candidate);
+  if (candTokens.length === 0 || queryTokens.length === 0) {
+    return 0;
+  }
+  let total = 0;
+  for (const q of queryTokens) {
+    const allowed = allowedEdits(q);
+    let best = Infinity;
+    for (const c of candTokens) {
+      if (c.startsWith(q)) {
+        best = 0;
+        break;
+      }
+      const cut = c.length > q.length + 1 ? c.slice(0, q.length + 1) : c;
+      best = Math.min(best, editDistance(q, c, allowed), editDistance(q, cut, allowed));
+    }
+    if (best > allowed) {
+      return 0;
+    }
+    total += best;
+  }
+  return Math.max(45, 70 - total * 10);
 }
 
 function fuzzySubsequenceScore(query: string, target: string): number {
@@ -87,11 +197,20 @@ function fuzzySubsequenceScore(query: string, target: string): number {
   }
 
   const compactnessPenalty = Math.max(0, (target.length - query.length) * 0.2);
-  return Math.max(15, Math.min(60, Math.round(score - compactnessPenalty)));
+  return Math.max(15, Math.min(45, Math.round(score - compactnessPenalty)));
 }
 
-function scoreBuilding(building: BuildingMeta, normalizedQuery: string): number {
-  const nameLower = building.name.toLowerCase();
+function categoryIntent(normalizedQuery: string): BuildingCategory | null {
+  for (const [cat, words] of Object.entries(CATEGORY_SYNONYMS)) {
+    if (words.includes(normalizedQuery)) {
+      return cat as BuildingCategory;
+    }
+  }
+  return null;
+}
+
+function scoreBuilding(building: BuildingMeta, normalizedQuery: string, queryTokens: string[]): number {
+  const nameLower = normalize(building.name);
   const aliases = getBuildingAliases(building);
 
   let best = 0;
@@ -114,13 +233,22 @@ function scoreBuilding(building: BuildingMeta, normalizedQuery: string): number 
     best = Math.max(best, 84);
   }
 
-  if (building.category.toLowerCase().includes(normalizedQuery)) {
+  const intent = categoryIntent(normalizedQuery);
+  if (intent && building.category === intent) {
+    best = Math.max(best, 80);
+  } else if (building.category.toLowerCase().includes(normalizedQuery)) {
     best = Math.max(best, 66);
   }
 
   if (best === 0) {
-    const fuzzyName = fuzzySubsequenceScore(normalizedQuery, nameLower);
-    best = Math.max(best, fuzzyName);
+    best = Math.max(best, typoScore(queryTokens, building.name));
+    for (const alias of aliases) {
+      best = Math.max(best, typoScore(queryTokens, alias));
+    }
+  }
+
+  if (best === 0) {
+    best = Math.max(best, fuzzySubsequenceScore(normalizedQuery, nameLower));
     for (const alias of aliases) {
       best = Math.max(best, fuzzySubsequenceScore(normalizedQuery, alias));
     }
@@ -144,7 +272,7 @@ export function searchBuildings(
       ? buildings
       : buildings.filter((b) => b.category === category);
 
-  const normalized = query.trim().toLowerCase();
+  const normalized = normalize(query);
   if (!normalized) {
     return [...filtered]
       .sort((a, b) => {
@@ -156,9 +284,10 @@ export function searchBuildings(
       .slice(0, limit);
   }
 
+  const queryTokens = tokenize(normalized);
   const scored: Array<{ building: BuildingMeta; score: number }> = [];
   for (const building of filtered) {
-    const score = scoreBuilding(building, normalized);
+    const score = scoreBuilding(building, normalized, queryTokens);
     if (score > 0) {
       scored.push({ building, score });
     }
@@ -174,5 +303,42 @@ export function searchBuildings(
     return a.building.name.localeCompare(b.building.name);
   });
 
-  return scored.slice(0, limit).map((item) => item.building);
+  // When there is a strong match, drop weak fuzzy tail results that only add noise.
+  const top = scored[0]?.score ?? 0;
+  const floor = top >= 80 ? 40 : top >= 55 ? top - 12 : 0;
+  return scored
+    .filter((item) => item.score >= floor)
+    .slice(0, limit)
+    .map((item) => item.building);
+}
+
+/**
+ * "Did you mean" candidates for a query with no matches: the named places whose name or aliases are
+ * closest by edit distance, ignoring the category filter.
+ */
+export function suggestBuildings(buildings: BuildingMeta[], query: string, limit = 3): BuildingMeta[] {
+  const normalized = normalize(query);
+  if (normalized.length < 2) {
+    return [];
+  }
+  const qTokens = tokenize(normalized);
+  const ranked: Array<{ b: BuildingMeta; d: number }> = [];
+  for (const b of buildings) {
+    if (!b.isNamed) {
+      continue;
+    }
+    let best = Infinity;
+    for (const cand of [b.name, ...getBuildingAliases(b)]) {
+      for (const c of tokenize(cand)) {
+        for (const q of qTokens) {
+          best = Math.min(best, editDistance(q, c.slice(0, Math.max(q.length, c.length)), 4));
+        }
+      }
+    }
+    if (best <= Math.max(2, Math.ceil(normalized.length / 3))) {
+      ranked.push({ b, d: best });
+    }
+  }
+  ranked.sort((x, y) => x.d - y.d || x.b.name.localeCompare(y.b.name));
+  return ranked.slice(0, limit).map((r) => r.b);
 }
