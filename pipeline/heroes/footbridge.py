@@ -154,10 +154,13 @@ class _BridgeBuilder:
     def ab2_side_catwalk(self, level: float, z_start: float) -> None:
         """Horizontal 1st-floor green steel walkway linking AB-2 stair landing east into AB-2 colonnade."""
         a, b = self.bridge.points[0], self.bridge.points[1]
+        mlen = max(1e-4, math.dist(a, b))
+        mtx, mty = (b[0] - a[0]) / mlen, (b[1] - a[1]) / mlen
         z_target = z_start + 3.65
         frac = max(0.25, min(0.75, (z_target - z_start) / max(0.5, level - z_start)))
-        sx = a[0] + (b[0] - a[0]) * frac
-        sy = a[1] + (b[1] - a[1]) * frac
+        # Start cleanly at the right (east) outer edge of the main stair so railings never intersect
+        sx = a[0] + (b[0] - a[0]) * frac + mty * (self.half - 0.04)
+        sy = a[1] + (b[1] - a[1]) * frac - mtx * (self.half - 0.04)
         # Run east along +u into AB-2 EAST_CORRIDOR west face (u = 2.5)
         su, sv = campus_frame.xy_to_uv(sx, sy)
         ex, ey = campus_frame.uv_to_xy(2.6, sv)
@@ -273,25 +276,31 @@ class _BridgeBuilder:
         has_catwalk = bridge.id == "footbridge/ab2-it-canteen"
         cat_frac = max(0.25, min(0.75, 3.65 / max(0.5, level - z_start)))
         cat_gap = (cat_frac - 0.09, cat_frac + 0.09) if has_catwalk else None
-        self.stairs(points[0], points[1], z_start, level, brick_head_m=3.2, right_gap=cat_gap)
+        self.stairs(points[0], points[1], z_start, level, brick_head_m=1.65, right_gap=cat_gap)
         if has_catwalk:
             self.ab2_side_catwalk(level, z_start)
-            # Straight east-west stone ground apron linking red brick step base into AB-2 colonnade
-            ax, ay = points[0]
+            # Grounded stone landing pad strictly south of P0 (flush at f=0, zero step overlap) -> AB-2 colonnade
+            a0, b0 = points[0], points[1]
+            mlen = max(1e-4, math.dist(a0, b0))
+            mtx, mty = (b0[0] - a0[0]) / mlen, (b0[1] - a0[1]) / mlen
+            ax = a0[0] - mtx * 1.15
+            ay = a0[1] - mty * 1.15
             bx, by = campus_frame.uv_to_xy(2.6, campus_frame.xy_to_uv(ax, ay)[1])
             slen = max(1.0, math.hypot(bx - ax, by - ay))
             tx, ty = (bx - ax) / slen, (by - ay) / slen
-            ea = self.sides((ax, ay), tx, ty, 1.15)
+            pad_start = (ax - tx * 1.25, ay - ty * 1.25)
+            ea = self.sides(pad_start, tx, ty, 1.15)
             eb = self.sides((bx, by), tx, ty, 1.15)
-            za = self.terrain.sample(ax, ay) + 0.14
-            zb = self.terrain.sample(bx, by) + 0.14
-            self.quad([(*ea[0], za), (*eb[0], zb), (*eb[1], zb), (*ea[1], za)], self.edge)
+            za = z_start
+            zb = max(z_start - 0.05, self.terrain.sample(bx, by) + 0.14)
+            self.slab(ea, eb, za, zb, side_rgba=self.edge)
         for index in range(1, len(points) - 2):
             self.level_span(index, level)
-        self.stairs(points[-2], points[-1], level, z_end)
+        z_end_flush = max(z_end, self.terrain.sample(*points[-1]) + 0.25)
+        self.stairs(points[-2], points[-1], level, z_end_flush)
         self.raised_piers(level)
-        # Green hooded trash bin beside canteen stair foot (IRL Photo 4)
-        self._add_trash_bin(points[-1][0] - 0.5, points[-1][1] - 1.6)
+        # Green hooded trash bin beside canteen stair foot (clear of AB-3 path landing)
+        self._add_trash_bin(points[-1][0] - 0.6, points[-1][1] - 1.95)
         self._register(level)
 
     def _register(self, level: float) -> None:

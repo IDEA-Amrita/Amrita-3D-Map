@@ -105,7 +105,8 @@
     "overture/c9c97b2d-b78",
     "overture/eceeb6b9-115",
     "overture/f83e0027-dd0",
-    "overture/4b86a690-38f"
+    "overture/4b86a690-38f",
+    "way/546394558"
   ],
   "bridges": [
     {
@@ -263,14 +264,14 @@
       "id": "footbridge/ab2-it-canteen",
       "name": "AB-2 to IT Canteen Footbridge",
       "points": [
-        [10.904677, 76.898542],
+        [10.904643, 76.898546],
         [10.904789, 76.898528],
         [10.904954, 76.898508],
         [10.904951, 76.898483],
         [10.904928, 76.898290]
       ],
       "width": 2.4,
-      "clearance": 3.5,
+      "clearance": 2.8,
       "roof": true
     }
   ],
@@ -399,7 +400,18 @@
       "name": "AB-2 Footbridge Access Walk",
       "subtype": "footway",
       "render": false,
-      "points": [[10.9047652, 76.8987062], [10.904677, 76.898542]]
+      "points": [[10.9047652, 76.8987062], [10.904643, 76.898546]]
+    },
+    {
+      "id": "road/ab3-to-footbridge-link",
+      "name": "AB-3 Side Path to Footbridge & IT Canteen",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.9050203, 76.8983590],
+        [10.904968, 76.898332],
+        [10.904928, 76.898290]
+      ]
     },
     {
       "id": "road/it-canteen-walk",
@@ -452,6 +464,52 @@
         [10.901083, 76.902059],
         [10.901157, 76.902727],
         [10.901231, 76.903394]
+      ]
+    },
+    {
+      "id": "road/central-library-dropoff-link",
+      "name": "Central Library Front Drop-Off Loop",
+      "subtype": "residential",
+      "points": [
+        [10.904007, 76.899068],
+        [10.903968, 76.899104],
+        [10.903956, 76.899155],
+        [10.903972, 76.899208],
+        [10.904034, 76.899234]
+      ]
+    },
+    {
+      "id": "road/asb-front-link",
+      "name": "ASB Front Entrance Loop",
+      "subtype": "residential",
+      "points": [
+        [10.9042004, 76.9019179],
+        [10.904155, 76.901926],
+        [10.904112, 76.901944],
+        [10.904100, 76.902002],
+        [10.904116, 76.902078],
+        [10.904173, 76.902088],
+        [10.904223, 76.902089]
+      ]
+    },
+    {
+      "id": "road/mba-canteen-turnaround",
+      "name": "MBA Canteen Drop-Off Turnaround",
+      "subtype": "residential",
+      "points": [
+        [10.904466, 76.902335],
+        [10.904486, 76.902372],
+        [10.904505, 76.902388],
+        [10.904527, 76.902383]
+      ]
+    },
+    {
+      "id": "road/footway-531088211-link",
+      "name": "Campus Footway Connector",
+      "subtype": "footway",
+      "points": [
+        [10.9022567, 76.9019000],
+        [10.9022620, 76.9019580]
       ]
     }
   ],

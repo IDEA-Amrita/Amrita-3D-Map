@@ -343,7 +343,7 @@ def build_merged_roads_and_lamps() -> tuple[Path, Path]:
         (8.0, 12.5, 11.5, 33.5),    # Gap 2 paver mouth
     ):
         obstacle_polys.append(Polygon(campus_frame.ring_to_xy(campus_frame.rect_uv(u0, u1, v0, v1))))
-    obstacle_polys.append(box(-312.0, 232.0, -258.0, 282.0))
+    obstacle_polys.append(box(-312.0, 232.0, -238.0, 288.0))
     obstacle_polys.append(box(-248.0, 312.0, -142.0, 376.0))
 
     # Sample streetlamps along outer main-road curb edges

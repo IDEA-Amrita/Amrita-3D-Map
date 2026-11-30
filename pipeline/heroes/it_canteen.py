@@ -174,9 +174,15 @@ class _SiteBuilder:
         self.keep_clear_ring(yard_ring, margin=1.2)
 
         # 2. Granite-slab Y-fork paving ribbons (no overlapping curbs inside junctions!)
-        # Stem from way/380702781 to fork apex (33.5, -4.0)
-        stem_xy = [self.frame.to_xy(*uv) for uv in ((40.9, -4.0), (33.5, -4.0))]
+        # Stem from way/380702781 to fork apex (33.5, -4.0) + octagonal granite cap completely covering road terminal
+        stem_xy = [self.frame.to_xy(*uv) for uv in ((42.6, -4.0), (33.5, -4.0))]
         self.path_ribbon_xy(stem_xy, half_w=1.22, slab_lift=0.25, add_curbs=False)
+        cap_cx, cap_cy = -262.55, 263.57
+        cap_ring = [(cap_cx + 2.75 * math.cos(math.tau * k / 10), cap_cy + 2.75 * math.sin(math.tau * k / 10)) for k in range(10)]
+        vc_cap = self._v_xy(cap_cx, cap_cy, 0.245)
+        cap_v = [self._v_xy(px, py, 0.245) for px, py in cap_ring]
+        for k in range(10):
+            add_tri_vc(self.bm, self.col, (cap_v[k], cap_v[(k + 1) % 10], vc_cap), self._rgba(GRANITE_SLAB_HEX))
         # Central Y-fork triangular paving flare connecting stem cleanly into both arms
         flare_uv = [(34.2, -5.22), (34.2, -2.78), (29.8, -1.6), (30.6, -4.0), (29.6, -6.4)]
         self.draped_poly_uv(flare_uv, 0.25, GRANITE_SLAB_HEX)
@@ -191,13 +197,34 @@ class _SiteBuilder:
         foot_xy = (-252.5, 248.0)
         join_xy = self.frame.to_xy(27.8, -15.4)
         self.path_ribbon_xy([foot_xy, join_xy], half_w=1.15, slab_lift=0.25, add_curbs=False)
+        landing_ring = [
+            (foot_xy[0] - 1.8, foot_xy[1] - 1.4),
+            (foot_xy[0] + 1.8, foot_xy[1] - 1.4),
+            (foot_xy[0] + 1.8, foot_xy[1] + 1.4),
+            (foot_xy[0] - 1.8, foot_xy[1] + 1.4),
+        ]
+        vc_pad = self._v_xy(*foot_xy, 0.25)
+        pad_v = [self._v_xy(px, py, 0.25) for px, py in landing_ring]
+        for k in range(4):
+            add_tri_vc(self.bm, self.col, (pad_v[k], pad_v[(k + 1) % 4], vc_pad), self._rgba(GRANITE_SLAB_HEX))
         cdx, cdy = join_xy[0] - foot_xy[0], join_xy[1] - foot_xy[1]
         clen = max(1e-4, math.hypot(cdx, cdy))
-        cnx, cny = cdy / clen * 1.15, -cdx / clen * 1.15  # right (+south) vs left (-north) normal
+        # Left normal (-cdy, cdx) points SOUTH (-Y); right normal (cdy, -cdx) points NORTH (+Y)
+        nx_n, ny_n = cdy / clen * 1.15, -cdx / clen * 1.15
 
-        # Clean non-crossing curbs with an open T-mouth where the footbridge connector joins the south arm
-        outer_south_hi = [self.frame.to_xy(*uv) for uv in ((40.9, -5.22), (34.2, -5.22), (32.1, -10.8), (30.2, -14.2))] + [(foot_xy[0] - cnx, foot_xy[1] - cny)]
-        outer_south_lo = [(foot_xy[0] + cnx, foot_xy[1] + cny)] + [self.frame.to_xy(*uv) for uv in ((26.4, -17.0), (21.5, -17.6), (10.0, -15.8), (10.0, 12.0))]
+        # Clean non-crossing curbs hugging exact edges of foot_xy -> join_xy with zero triangular slivers
+        outer_south_hi = [
+            self.frame.to_xy(40.9, -5.22),
+            self.frame.to_xy(34.2, -5.22),
+            self.frame.to_xy(32.1, -10.8),
+            self.frame.to_xy(30.2, -14.2),
+            (join_xy[0] + nx_n, join_xy[1] + ny_n),
+            (foot_xy[0] - 1.6 + nx_n, foot_xy[1] + ny_n),
+        ]
+        outer_south_lo = [
+            (foot_xy[0] - nx_n, foot_xy[1] - ny_n),
+            (join_xy[0] - nx_n, join_xy[1] - ny_n),
+        ] + [self.frame.to_xy(*uv) for uv in ((26.4, -17.0), (21.5, -17.6), (10.0, -15.8), (10.0, 12.0))]
         outer_north_curb = [self.frame.to_xy(*uv) for uv in ((40.9, -2.78), (33.5, -2.78), (25.4, 4.6), (17.2, 8.8), (11.2, 10.0))]
         inner_triangle_curb = [self.frame.to_xy(*uv) for uv in ((30.4, -4.0), (23.4, 2.5), (16.2, 6.4), (12.4, 7.3), (12.4, -13.6), (21.4, -15.2), (26.8, -14.3), (29.5, -10.2))]
         self.curb_chain_xy(outer_south_hi, 0.25, 0.14, closed=False)
@@ -240,24 +267,34 @@ class _SiteBuilder:
 
     def build_ab3_corridor(self) -> None:
         """Build smooth filleted grey east curb, zebra crossing, parallel footpath, lamps & Ashoka row (Photo 7)."""
-        smooth_road = _fillet_polyline_xy(list(AB3_ROAD_XY), radius=5.2, arc_steps=5)
-        dense_road = _resample_xy(smooth_road, step_m=3.2)
+        smooth_road = _fillet_polyline_xy(list(AB3_ROAD_XY), radius=2.2, arc_steps=5)
+        dense_road = _resample_xy(smooth_road, step_m=3.0)
 
         # Split north-bound road stations monotonically so curbs/footpath never skip bend vertices or cross asphalt
         road_norms = [_miter_normal_xy(dense_road, i, closed=False) for i in range(len(dense_road))]
         bend_idx = min(range(len(dense_road)), key=lambda i: dense_road[i][1])
-        south_curb: list[tuple[float, float]] = []
+        # Exact outer SE curb hugging way/380702781 asphalt boundary from granite cap -> north corridor
+        bend_curb_exact = _resample_xy([
+            (-257.32, 262.46),
+            (-246.13, 256.20),
+            (-245.59, 255.97),
+            (-245.01, 255.89),
+            (-244.42, 255.95),
+            (-243.87, 256.15),
+            (-243.38, 256.48),
+            (-242.99, 256.92),
+            (-217.78, 293.28),
+        ], step_m=3.0)
+        south_curb: list[tuple[float, float]] = list(bend_curb_exact)
         north_curb: list[tuple[float, float]] = []
         foot_pts: list[tuple[float, float]] = []
         for idx, ((px, py), (nx, ny)) in enumerate(zip(dense_road, road_norms)):
-            if px < -256.5 and py < 266.0:
-                continue
-            cx, cy = px + nx * 2.42, py + ny * 2.42
+            cx, cy = px + nx * 2.46, py + ny * 2.46
             fx, fy = px + nx * 5.0, py + ny * 5.0
-            if py <= 363.2:
+            if 294.5 <= py <= 363.2:
                 south_curb.append((cx, cy))
-                if idx >= bend_idx and py <= 355.0:
-                    foot_pts.append((fx, fy))
+            if 273.5 <= py <= 355.0:
+                foot_pts.append((fx, fy))
             elif py >= 370.5:
                 north_curb.append((cx, cy))
 
@@ -266,9 +303,54 @@ class _SiteBuilder:
         if len(north_curb) >= 2:
             self.curb_chain_xy(north_curb, 0.22, 0.14, closed=False)
 
-        # Connect parallel granite footpath cleanly from south curb end up to pool-connector south edge (y ~ 351)
-        if len(foot_pts) >= 2:
-            self.path_ribbon_xy(foot_pts, half_w=0.88, slab_lift=0.24, curb_h=0.13, add_curbs=True)
+        # Split node at (-242.2, 253.4) sits well clear (>= 1.8m SE) of the road curb
+        split_xy = (-242.2, 253.4)
+        # Smooth approach from split_xy up into parallel foot_pts (maintaining clear green verge outside curb)
+        foot_chain = [split_xy, (-238.2, 257.5), (-234.5, 263.0), (-231.0, 268.6)] + foot_pts
+
+        # Branch 1: Connect parallel AB-3 granite footpath cleanly down into AB-2 footbridge landing (-252.5, 248.0)
+        bridge_walk = [(-252.5, 248.0), (-248.6, 249.4), (-245.2, 251.2)] + foot_chain
+        self.path_ribbon_xy(bridge_walk, half_w=0.95, slab_lift=0.25, add_curbs=False)
+
+        # Non-crossing outer East curb (from landing south-east edge -> foot_chain east edge)
+        fc_norms = [_miter_normal_xy(foot_chain, i, closed=False) for i in range(len(foot_chain))]
+        east_curb = [(-251.5, 247.1), (-248.2, 248.5), (-244.8, 250.3)] + [
+            (px + nx * 0.95, py + ny * 0.95) for (px, py), (nx, ny) in zip(foot_chain, fc_norms)
+        ]
+        self.curb_chain_xy(east_curb, 0.25, 0.13, closed=False)
+
+        # Branch 2: Connect split_xy smoothly west (strictly south of road curb) into IT Canteen octagonal apron
+        canteen_spur = [
+            split_xy,
+            (-245.2, 253.5),
+            (-249.5, 255.2),
+            (-254.0, 257.6),
+            (-258.5, 260.2),
+            (-262.55, 263.57),
+        ]
+        self.path_ribbon_xy(canteen_spur, half_w=0.95, slab_lift=0.25, add_curbs=False)
+
+        # Continuous west/road-side curb coming down foot_chain -> rounding into canteen_spur north edge -> granite cap
+        west_curb = [
+            (px - nx * 0.95, py - ny * 0.95) for (px, py), (nx, ny) in zip(foot_chain[:0:-1], fc_norms[:0:-1])
+        ] + [
+            (-242.6, 254.3),
+            (-245.5, 254.4),
+            (-249.8, 256.1),
+            (-254.4, 258.5),
+            (-258.9, 261.1),
+        ]
+        self.curb_chain_xy(west_curb, 0.25, 0.13, closed=False)
+
+        spur_south_curb = [
+            (-246.4, 252.5),
+            (-249.2, 254.3),
+            (-253.6, 256.7),
+            (-258.1, 259.4),
+            self.frame.to_xy(40.9, -5.22),
+        ]
+        self.curb_chain_xy(spur_south_curb, 0.25, 0.13, closed=False)
+        self.keep_clear_ring([(-265.0, 266.5), (-241.0, 256.5), (-241.0, 249.0), (-254.5, 245.5), (-265.0, 258.5)], margin=1.2)
 
         # White painted zebra crossing stripes just north-east of bottom curve
         zc_x, zc_y = -233.5, 274.8

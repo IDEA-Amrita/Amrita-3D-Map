@@ -122,8 +122,10 @@ export default function CampusMapShell() {
   const [fogEnabled, setFogEnabled] = useState<boolean>(false);
   const [shadowsEnabled, setShadowsEnabled] = useState<boolean>(false);
 
+  const [dataProgress, setDataProgress] = useState(0);
   const [loadProgress, setLoadProgress] = useState(0);
   const [modelReady, setModelReady] = useState(false);
+  const [loadingRevealed, setLoadingRevealed] = useState(false);
   const [devStats, setDevStats] = useState<DevPerfStats | null>(null);
 
   // Persisted per-device preferences
@@ -293,6 +295,7 @@ export default function CampusMapShell() {
         setWalkGraph(graphData);
         setTreesData(treesJson);
         setLampsData(lampsJson);
+        setDataProgress(100);
 
         // Apply ?b= / ?from=&to= / ?tour= deep links once the building list is known.
         const all = [...campusData.buildings, ...OUTDOOR_PLACES];
@@ -692,9 +695,13 @@ export default function CampusMapShell() {
         ? null
         : selectedId;
 
+  const combinedLoadingProgress = modelReady
+    ? 100
+    : Math.round(dataProgress * 0.2 + loadProgress * 0.8);
+  const sceneReady = modelReady && Boolean(meta);
   const showInfoCard = !activeTourStop && !directionsOpen && !debugMode && Boolean(selectedBuilding);
   const hideNavOnMobile = Boolean(activeTourStop) || showInfoCard || listOpen || directionsOpen;
-  const showOnboarding = helpOpen || (modelReady && !onboardingSeen && !debugMode);
+  const showOnboarding = helpOpen || (sceneReady && loadingRevealed && !onboardingSeen && !debugMode);
 
   // Polite live-region text so screen readers hear what the map just did.
   const announcement = activeTourStop && activeTour && tourIndex !== null
@@ -788,176 +795,181 @@ export default function CampusMapShell() {
         onDevStats={process.env.NODE_ENV === "development" ? setDevStats : undefined}
       />
 
-      <HudBar
-        isNight={isNight}
-        listOpen={listOpen}
-        tourActive={Boolean(activeTourStop)}
-        openMenu={openMenu}
-        locateStatus={locateStatus}
-        tours={TOURS}
-        settingsContent={settingsContent}
-        onToggleList={() => {
-          setOpenMenu(null);
-          setListOpen((v) => !v);
-        }}
-        onLocate={handleLocate}
-        onSetMenu={setOpenMenu}
-        onStartTour={handleStartTour}
-        onExitTour={handleExitTour}
-      />
+      <div
+        inert={!loadingRevealed ? true : undefined}
+        className={`transition-opacity duration-500 ${loadingRevealed ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      >
+        <HudBar
+          isNight={isNight}
+          listOpen={listOpen}
+          tourActive={Boolean(activeTourStop)}
+          openMenu={openMenu}
+          locateStatus={locateStatus}
+          tours={TOURS}
+          settingsContent={settingsContent}
+          onToggleList={() => {
+            setOpenMenu(null);
+            setListOpen((v) => !v);
+          }}
+          onLocate={handleLocate}
+          onSetMenu={setOpenMenu}
+          onStartTour={handleStartTour}
+          onExitTour={handleExitTour}
+        />
 
-      {!activeTourStop &&
-        (directionsOpen ? (
-          <DirectionsPanel
+        {!activeTourStop &&
+          (directionsOpen ? (
+            <DirectionsPanel
+              buildings={buildings}
+              fromBuilding={fromBuilding}
+              toBuilding={toBuilding}
+              route={activeRoute}
+              steps={directionSteps}
+              isNight={isNight}
+              geolocationSupported={locateStatus !== "denied" && locateStatus !== "outside" && locateStatus !== "unavailable"}
+              onSelectFrom={(b) => setFromId(b?.id ?? null)}
+              onSelectTo={(b) => setToId(b?.id ?? null)}
+              onUseMyLocation={handleUseMyLocation}
+              onSwap={() => {
+                setFromId(toId);
+                setToId(fromId);
+              }}
+              onFrameRoute={() => setRouteFocusNonce((n) => n + 1)}
+              onShareRoute={() =>
+                void doShare(
+                  buildSearch({ fromId, toId }, slugIndex, false),
+                  `Walking route to ${toBuilding?.name ?? "campus"}`,
+                )
+              }
+              onClearRoute={() => {
+                setFromId(null);
+                setToId(null);
+              }}
+              onClose={() => setDirectionsOpen(false)}
+            />
+          ) : (
+            <SearchBar
+              buildings={buildings}
+              query={searchQuery}
+              activeCategory={activeCategory}
+              isNight={isNight}
+              savedIds={savedIds}
+              recentIds={recentIds}
+              onQueryChange={setSearchQuery}
+              onCategoryChange={handleCategoryChange}
+              onSelectBuilding={handleSelectBuilding}
+              onOpenDirections={() => openDirections(selectedBuilding?.id ?? null)}
+              onClearRecent={() => setRecentIds([])}
+            />
+          ))}
+
+        {listOpen && !activeTourStop && (
+          <CampusListPanel
             buildings={buildings}
-            fromBuilding={fromBuilding}
-            toBuilding={toBuilding}
-            route={activeRoute}
-            steps={directionSteps}
-            isNight={isNight}
-            geolocationSupported={locateStatus !== "denied" && locateStatus !== "outside" && locateStatus !== "unavailable"}
-            onSelectFrom={(b) => setFromId(b?.id ?? null)}
-            onSelectTo={(b) => setToId(b?.id ?? null)}
-            onUseMyLocation={handleUseMyLocation}
-            onSwap={() => {
-              setFromId(toId);
-              setToId(fromId);
-            }}
-            onFrameRoute={() => setRouteFocusNonce((n) => n + 1)}
-            onShareRoute={() =>
-              void doShare(
-                buildSearch({ fromId, toId }, slugIndex, false),
-                `Walking route to ${toBuilding?.name ?? "campus"}`,
-              )
-            }
-            onClearRoute={() => {
-              setFromId(null);
-              setToId(null);
-            }}
-            onClose={() => setDirectionsOpen(false)}
-          />
-        ) : (
-          <SearchBar
-            buildings={buildings}
-            query={searchQuery}
+            selectedId={selectedId}
             activeCategory={activeCategory}
             isNight={isNight}
-            savedIds={savedIds}
-            recentIds={recentIds}
-            onQueryChange={setSearchQuery}
-            onCategoryChange={handleCategoryChange}
-            onSelectBuilding={handleSelectBuilding}
-            onOpenDirections={() => openDirections(selectedBuilding?.id ?? null)}
-            onClearRecent={() => setRecentIds([])}
+            onSelect={handleSelectBuilding}
+            onClose={() => setListOpen(false)}
           />
-        ))}
+        )}
 
-      {listOpen && !activeTourStop && (
-        <CampusListPanel
-          buildings={buildings}
-          selectedId={selectedId}
-          activeCategory={activeCategory}
+        {showInfoCard && selectedBuilding && (
+          <BuildingInfoCard
+            building={selectedBuilding}
+            details={selectedDetails}
+            walkInfo={walkInfo}
+            isSaved={savedIds.includes(selectedBuilding.id)}
+            isNight={isNight}
+            onClose={() => setSelectedId(null)}
+            onFocus={() => setFocusNonce((n) => n + 1)}
+            onRouteHere={() => openDirections(selectedBuilding.id)}
+            onShare={() => void doShare(buildSearch({ buildingId: selectedBuilding.id }, slugIndex, false), selectedBuilding.name)}
+            onToggleSave={() => {
+              const wasSaved = savedIds.includes(selectedBuilding.id);
+              setSavedIds(toggleSaved(savedIds, selectedBuilding.id));
+              showToast(wasSaved ? `Removed ${selectedBuilding.name} from saved` : `Saved ${selectedBuilding.name}`);
+            }}
+          />
+        )}
+
+        {debugMode && !activeTourStop && (
+          <DebugInspectorOverlay
+            selected={debugSelected}
+            origin={meta?.origin ?? DEFAULT_ORIGIN}
+            overtureRelease={meta?.overtureRelease}
+            unmatchedPoiCount={meta?.overturePois?.length ?? 0}
+            isNight={isNight}
+            satelliteEnabled={debugSatelliteEnabled}
+            satelliteOpacity={debugSatelliteOpacity}
+            satelliteStatus={debugSatelliteStatus}
+            ghostBuildings={debugGhostBuildings}
+            showPois={debugShowPois}
+            traceMode={debugTraceMode}
+            tracedPoints={tracedPoints}
+            onCloseFeature={() => setDebugSelected(null)}
+            onToggleSatellite={() => setDebugSatelliteEnabled((v) => !v)}
+            onSatelliteOpacityChange={setDebugSatelliteOpacity}
+            onToggleGhost={() => setDebugGhostBuildings((v) => !v)}
+            onTopDownView={() => setTopDownNonce((n) => n + 1)}
+            onTogglePois={() => setDebugShowPois((v) => !v)}
+            onToggleTrace={() => {
+              setDebugTraceMode((prev) => {
+                const next = !prev;
+                if (!next) {
+                  setTracedHoverPoint(null);
+                }
+                return next;
+              });
+            }}
+            onUndoTracePoint={() => setTracedPoints((prev) => prev.slice(0, -1))}
+            onClearTracePoints={() => setTracedPoints([])}
+          />
+        )}
+
+        {activeTour && activeTourStop && tourIndex !== null && (
+          <TourOverlay
+            tour={activeTour}
+            currentIndex={tourIndex}
+            isNight={isNight}
+            reducedMotion={reducedMotion}
+            onSelectIndex={handleTourIndex}
+            onExit={handleExitTour}
+          />
+        )}
+
+        <MapNavigationControls
+          compassNeedleRef={compassNeedleRef}
           isNight={isNight}
-          onSelect={handleSelectBuilding}
-          onClose={() => setListOpen(false)}
+          hideOnMobile={isMobile && hideNavOnMobile}
+          onHoldStart={handleNavHoldStart}
+          onHoldEnd={handleNavHoldEnd}
+          onClearAll={handleNavClearAll}
+          onStepZoom={handleNavStepZoom}
+          onAlignNorth={handleNavAlignNorth}
+          onResetView={handleResetView}
         />
-      )}
 
-      {showInfoCard && selectedBuilding && (
-        <BuildingInfoCard
-          building={selectedBuilding}
-          details={selectedDetails}
-          walkInfo={walkInfo}
-          isSaved={savedIds.includes(selectedBuilding.id)}
-          isNight={isNight}
-          onClose={() => setSelectedId(null)}
-          onFocus={() => setFocusNonce((n) => n + 1)}
-          onRouteHere={() => openDirections(selectedBuilding.id)}
-          onShare={() => void doShare(buildSearch({ buildingId: selectedBuilding.id }, slugIndex, false), selectedBuilding.name)}
-          onToggleSave={() => {
-            const wasSaved = savedIds.includes(selectedBuilding.id);
-            setSavedIds(toggleSaved(savedIds, selectedBuilding.id));
-            showToast(wasSaved ? `Removed ${selectedBuilding.name} from saved` : `Saved ${selectedBuilding.name}`);
-          }}
-        />
-      )}
+        {aboutOpen && (
+          <AboutModal
+            buildingCount={meta?.counts.namedBuildings ?? buildings.filter((b) => b.isNamed).length}
+            treeCount={treesData?.count ?? 0}
+            lampCount={lampsData?.count ?? 0}
+            isNight={isNight}
+            onClose={() => setAboutOpen(false)}
+          />
+        )}
 
-      {debugMode && !activeTourStop && (
-        <DebugInspectorOverlay
-          selected={debugSelected}
-          origin={meta?.origin ?? DEFAULT_ORIGIN}
-          overtureRelease={meta?.overtureRelease}
-          unmatchedPoiCount={meta?.overturePois?.length ?? 0}
-          isNight={isNight}
-          satelliteEnabled={debugSatelliteEnabled}
-          satelliteOpacity={debugSatelliteOpacity}
-          satelliteStatus={debugSatelliteStatus}
-          ghostBuildings={debugGhostBuildings}
-          showPois={debugShowPois}
-          traceMode={debugTraceMode}
-          tracedPoints={tracedPoints}
-          onCloseFeature={() => setDebugSelected(null)}
-          onToggleSatellite={() => setDebugSatelliteEnabled((v) => !v)}
-          onSatelliteOpacityChange={setDebugSatelliteOpacity}
-          onToggleGhost={() => setDebugGhostBuildings((v) => !v)}
-          onTopDownView={() => setTopDownNonce((n) => n + 1)}
-          onTogglePois={() => setDebugShowPois((v) => !v)}
-          onToggleTrace={() => {
-            setDebugTraceMode((prev) => {
-              const next = !prev;
-              if (!next) {
-                setTracedHoverPoint(null);
-              }
-              return next;
-            });
-          }}
-          onUndoTracePoint={() => setTracedPoints((prev) => prev.slice(0, -1))}
-          onClearTracePoints={() => setTracedPoints([])}
-        />
-      )}
+        {showOnboarding && <OnboardingHints isNight={isNight} onDismiss={dismissOnboarding} />}
 
-      {activeTour && activeTourStop && tourIndex !== null && (
-        <TourOverlay
-          tour={activeTour}
-          currentIndex={tourIndex}
-          isNight={isNight}
-          reducedMotion={reducedMotion}
-          onSelectIndex={handleTourIndex}
-          onExit={handleExitTour}
-        />
-      )}
+        <Toast toast={toast} isNight={isNight} onDone={clearToast} />
 
-      <MapNavigationControls
-        compassNeedleRef={compassNeedleRef}
-        isNight={isNight}
-        hideOnMobile={isMobile && hideNavOnMobile}
-        onHoldStart={handleNavHoldStart}
-        onHoldEnd={handleNavHoldEnd}
-        onClearAll={handleNavClearAll}
-        onStepZoom={handleNavStepZoom}
-        onAlignNorth={handleNavAlignNorth}
-        onResetView={handleResetView}
-      />
+        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {announcement}
+        </div>
 
-      {aboutOpen && (
-        <AboutModal
-          buildingCount={meta?.counts.namedBuildings ?? buildings.filter((b) => b.isNamed).length}
-          treeCount={treesData?.count ?? 0}
-          lampCount={lampsData?.count ?? 0}
-          isNight={isNight}
-          onClose={() => setAboutOpen(false)}
-        />
-      )}
-
-      {showOnboarding && <OnboardingHints isNight={isNight} onDismiss={dismissOnboarding} />}
-
-      <Toast toast={toast} isNight={isNight} onDone={clearToast} />
-
-      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {announcement}
+        {process.env.NODE_ENV === "development" && devStats && <DevPerfBadge stats={devStats} isNight={isNight} />}
       </div>
-
-      {process.env.NODE_ENV === "development" && devStats && <DevPerfBadge stats={devStats} isNight={isNight} />}
 
       {metaError && (
         <div
@@ -968,7 +980,12 @@ export default function CampusMapShell() {
         </div>
       )}
 
-      <LoadingOverlay progress={loadProgress} ready={modelReady} isNight={isNight} />
+      <LoadingOverlay
+        progress={combinedLoadingProgress}
+        ready={sceneReady}
+        isNight={isNight}
+        onRevealStart={() => setLoadingRevealed(true)}
+      />
     </main>
   );
 }
