@@ -17,6 +17,7 @@ import PolygonTracerLayer from "./PolygonTracerLayer";
 import RouteRibbon from "./RouteRibbon";
 import SatelliteOverlay from "./SatelliteOverlay";
 import SkyDome from "./SkyDome";
+import UserLocationMarker, { type UserLocation3D } from "./UserLocationMarker";
 import type { TourStop } from "@/data/tourStops";
 import { useRenderProfile } from "@/lib/deviceProfile";
 import type { SolarLightingState } from "@/lib/solar";
@@ -89,6 +90,7 @@ interface CampusCanvasProps {
   onProgress: (pct: number) => void;
   onReady: () => void;
   onDevStats?: (stats: DevPerfStats) => void;
+  userLocation?: UserLocation3D | null;
 }
 
 class EnvErrorBoundary extends Component<
@@ -174,6 +176,7 @@ export default function CampusCanvas({
   onProgress,
   onReady,
   onDevStats,
+  userLocation = null,
 }: CampusCanvasProps) {
   const profile = useRenderProfile();
 
@@ -323,6 +326,7 @@ export default function CampusCanvas({
           onSelect={onSelectLandmark}
         />
         {activeRoute && <RouteRibbon route={activeRoute} />}
+        {userLocation && <UserLocationMarker location={userLocation} />}
 
         <CameraRig
           selectedBuilding={selectedBuilding}

@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Navigation, Search, X } from "lucide-react";
-import { searchBuildings } from "@/lib/search";
+import { History, Navigation, Search, Star, TrendingUp, X } from "lucide-react";
+import { POPULAR_PLACES } from "@/data/places";
+import { searchBuildings, suggestBuildings } from "@/lib/search";
+import { FOCUS_RING, PANEL_SHADOW, mutedText, panelCls } from "@/lib/ui";
 import {
   CATEGORY_META,
   FILTER_PILLS,
@@ -15,30 +17,84 @@ interface SearchBarProps {
   query: string;
   activeCategory: FilterCategory;
   isNight: boolean;
+  savedIds: string[];
+  recentIds: string[];
   onQueryChange: (q: string) => void;
   onCategoryChange: (cat: FilterCategory) => void;
   onSelectBuilding: (building: BuildingMeta) => void;
   onOpenDirections: () => void;
+  onClearRecent: () => void;
 }
+
+interface Option {
+  key: string;
+  building: BuildingMeta;
+  label: string;
+  section: "saved" | "recent" | "popular" | "results";
+}
+
+const SECTION_META = {
+  saved: { title: "Saved", Icon: Star },
+  recent: { title: "Recent", Icon: History },
+  popular: { title: "Popular places", Icon: TrendingUp },
+  results: { title: "Results", Icon: Search },
+} as const;
 
 export default function SearchBar({
   buildings,
   query,
   activeCategory,
   isNight,
+  savedIds,
+  recentIds,
   onQueryChange,
   onCategoryChange,
   onSelectBuilding,
   onOpenDirections,
+  onClearRecent,
 }: SearchBarProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIdx, setHighlightedIdx] = useState(0);
+  const muted = mutedText(isNight);
 
-  const results = useMemo(
-    () => searchBuildings(buildings, query, activeCategory, 12),
-    [buildings, query, activeCategory],
+  const byId = useMemo(() => new Map(buildings.map((b) => [b.id, b])), [buildings]);
+  const hasQuery = query.trim().length > 0;
+
+  const options = useMemo<Option[]>(() => {
+    if (hasQuery) {
+      return searchBuildings(buildings, query, activeCategory, 12).map((b) => ({
+        key: `r-${b.id}`,
+        building: b,
+        label: b.name,
+        section: "results" as const,
+      }));
+    }
+    const inCategory = (b: BuildingMeta) => activeCategory === "all" || b.category === activeCategory;
+    const out: Option[] = [];
+    const seen = new Set<string>();
+    const add = (id: string, section: Option["section"], label?: string) => {
+      const b = byId.get(id);
+      if (!b || seen.has(id) || !inCategory(b)) {
+        return;
+      }
+      seen.add(id);
+      out.push({ key: `${section}-${id}`, building: b, label: label ?? b.name, section });
+    };
+    savedIds.forEach((id) => add(id, "saved"));
+    recentIds.forEach((id) => add(id, "recent"));
+    if (activeCategory === "all") {
+      POPULAR_PLACES.forEach((p) => add(p.id, "popular", p.label));
+    } else {
+      searchBuildings(buildings, "", activeCategory, 10).forEach((b) => add(b.id, "popular"));
+    }
+    return out;
+  }, [hasQuery, buildings, query, activeCategory, byId, savedIds, recentIds]);
+
+  const suggestions = useMemo(
+    () => (hasQuery && options.length === 0 ? suggestBuildings(buildings, query, 3) : []),
+    [hasQuery, options.length, buildings, query],
   );
 
   // Global keyboard shortcut: '/' or Cmd/Ctrl+K focuses search
@@ -71,10 +127,7 @@ export default function SearchBar({
   // Close results dropdown on outside pointer down
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setIsOpen(false);
       }
     };
@@ -82,8 +135,7 @@ export default function SearchBar({
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, []);
 
-  const activeIdx =
-    results.length === 0 ? -1 : Math.min(highlightedIdx, results.length - 1);
+  const activeIdx = options.length === 0 ? -1 : Math.min(highlightedIdx, options.length - 1);
 
   const commitSelection = (building: BuildingMeta) => {
     onSelectBuilding(building);
@@ -97,60 +149,52 @@ export default function SearchBar({
       if (!isOpen) {
         setIsOpen(true);
       }
-      if (results.length > 0) {
-        setHighlightedIdx((prev) => (prev + 1) % results.length);
+      if (options.length > 0) {
+        setHighlightedIdx((prev) => (prev + 1) % options.length);
       }
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      if (results.length > 0) {
-        setHighlightedIdx((prev) =>
-          prev <= 0 ? results.length - 1 : prev - 1,
-        );
+      if (options.length > 0) {
+        setHighlightedIdx((prev) => (prev <= 0 ? options.length - 1 : prev - 1));
       }
+    } else if (e.key === "Home" && isOpen && options.length > 0) {
+      setHighlightedIdx(0);
+    } else if (e.key === "End" && isOpen && options.length > 0) {
+      setHighlightedIdx(options.length - 1);
     } else if (e.key === "Enter" && isOpen && activeIdx >= 0) {
       e.preventDefault();
-      commitSelection(results[activeIdx]);
+      commitSelection(options[activeIdx].building);
     } else if (e.key === "Escape") {
       setIsOpen(false);
       inputRef.current?.blur();
     }
   };
 
+  const shell = `backdrop-blur-md ${PANEL_SHADOW} ${panelCls(isNight)}`;
+
   return (
     <div
       ref={containerRef}
-      className="fixed top-3 left-3 right-3 z-20 flex flex-col gap-2 sm:right-auto sm:w-[368px]"
+      className="fixed top-3 left-3 right-3 z-30 flex flex-col gap-2 md:right-auto md:w-[440px]"
     >
-      {/* Search input row + Directions trigger */}
       <div className="flex items-center gap-2">
         <div
-          className={`relative flex min-w-0 flex-1 items-center rounded-xl border shadow-[0_8px_24px_-8px_rgba(15,23,42,0.18)] backdrop-blur-md transition-[border-color,box-shadow] duration-150 focus-within:border-[#1D5C63]/55 focus-within:ring-2 focus-within:ring-[#1D5C63]/20 ${
-            isNight
-              ? "border-slate-300/15 bg-slate-900/86"
-              : "border-slate-900/12 bg-[#FAFBF9]/88"
-          }`}
+          className={`relative flex min-w-0 flex-1 items-center rounded-2xl border transition-[border-color,box-shadow] duration-150 focus-within:border-[#1D5C63]/55 focus-within:ring-2 focus-within:ring-[#1D5C63]/25 ${shell}`}
         >
-          <Search
-            className={`pointer-events-none ml-3.5 h-4 w-4 shrink-0 ${
-              isNight ? "text-slate-400" : "text-slate-500"
-            }`}
-            aria-hidden="true"
-          />
+          <Search className={`pointer-events-none ml-3.5 h-5 w-5 shrink-0 ${muted}`} aria-hidden="true" />
           <input
             ref={inputRef}
             type="search"
             role="combobox"
             value={query}
-            aria-label="Search campus buildings"
+            aria-label="Search campus buildings and places"
             aria-autocomplete="list"
             aria-expanded={isOpen}
             aria-controls="campus-search-results"
-            aria-activedescendant={
-              isOpen && activeIdx >= 0
-                ? `campus-result-${results[activeIdx].id}`
-                : undefined
-            }
-            placeholder="Search buildings, blocks, hostels..."
+            aria-activedescendant={isOpen && activeIdx >= 0 ? `campus-opt-${options[activeIdx].key}` : undefined}
+            placeholder="Search buildings, canteens, hostels…"
+            enterKeyHint="search"
+            autoComplete="off"
             onFocus={() => setIsOpen(true)}
             onChange={(e) => {
               onQueryChange(e.target.value);
@@ -158,10 +202,8 @@ export default function SearchBar({
               setIsOpen(true);
             }}
             onKeyDown={handleInputKeyDown}
-            className={`h-11 w-full bg-transparent px-3 text-sm focus:outline-none [&::-webkit-search-cancel-button]:hidden ${
-              isNight
-                ? "text-slate-100 placeholder:text-slate-400"
-                : "text-slate-900 placeholder:text-slate-500"
+            className={`h-12 w-full bg-transparent px-3 text-base focus:outline-none sm:h-11 sm:text-[0.9375rem] [&::-webkit-search-cancel-button]:hidden ${
+              isNight ? "text-slate-100 placeholder:text-slate-400" : "text-slate-900 placeholder:text-slate-500"
             }`}
           />
           {query ? (
@@ -173,20 +215,16 @@ export default function SearchBar({
                 setHighlightedIdx(0);
                 inputRef.current?.focus();
               }}
-              className={`mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-[#1D5C63] ${
-                isNight
-                  ? "text-slate-400 hover:bg-slate-800 hover:text-slate-100"
-                  : "text-slate-500 hover:bg-slate-900/8 hover:text-slate-800"
+              className={`mr-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${FOCUS_RING} ${
+                isNight ? "text-slate-300 hover:bg-slate-800" : "text-slate-600 hover:bg-slate-900/8"
               }`}
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-4 w-4" />
             </button>
           ) : (
             <kbd
-              className={`mr-2.5 hidden shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-medium sm:inline-block ${
-                isNight
-                  ? "border-slate-300/15 bg-slate-800 text-slate-300"
-                  : "border-slate-900/12 bg-slate-900/5 text-slate-600"
+              className={`mr-3 hidden shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-xs font-medium sm:inline-block ${
+                isNight ? "border-slate-300/15 bg-slate-800 text-slate-300" : "border-slate-900/12 bg-slate-900/5 text-slate-600"
               }`}
             >
               Ctrl K
@@ -201,27 +239,18 @@ export default function SearchBar({
             setIsOpen(false);
             onOpenDirections();
           }}
-          className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium shadow-[0_8px_24px_-8px_rgba(15,23,42,0.18)] backdrop-blur-md transition-all duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[#1D5C63] ${
-            isNight
-              ? "border-slate-300/15 bg-slate-900/86 text-slate-100 hover:bg-slate-800 hover:text-teal-300"
-              : "border-slate-900/12 bg-[#FAFBF9]/88 text-slate-800 hover:bg-white hover:text-[#1D5C63]"
-          }`}
+          className={`inline-flex h-12 shrink-0 items-center gap-1.5 rounded-2xl border px-3.5 text-[0.8125rem] font-semibold transition-all duration-150 active:scale-[0.97] sm:h-11 ${FOCUS_RING} ${shell}`}
         >
-          <Navigation
-            className={`h-3.5 w-3.5 ${isNight ? "text-teal-300" : "text-[#1D5C63]"}`}
-          />
+          <Navigation className={`h-4 w-4 ${isNight ? "text-teal-300" : "text-[#1D5C63]"}`} />
           <span className="hidden sm:inline">Directions</span>
         </button>
       </div>
 
-      {/* Category filter pills */}
-      <div
-        role="group"
-        aria-label="Filter buildings by category"
-        className="scrollbar-none flex items-center gap-1.5 overflow-x-auto pb-0.5"
-      >
+      {/* Category chips double as the colour legend for the map labels */}
+      <div role="group" aria-label="Filter by category" className="scrollbar-none flex items-center gap-1.5 overflow-x-auto pb-0.5">
         {FILTER_PILLS.map((pill) => {
           const active = activeCategory === pill.value;
+          const dot = pill.value === "all" ? null : CATEGORY_META[pill.value].dotColor;
           return (
             <button
               key={pill.value}
@@ -231,85 +260,109 @@ export default function SearchBar({
                 onCategoryChange(pill.value);
                 setHighlightedIdx(0);
               }}
-              className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-all duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[#1D5C63] ${
-                active
-                  ? "border-[#1D5C63] bg-[#1D5C63] text-white shadow-sm"
-                  : isNight
-                    ? "border-slate-300/15 bg-slate-900/80 text-slate-200 backdrop-blur-md hover:bg-slate-800"
-                    : "border-slate-900/12 bg-[#FAFBF9]/85 text-slate-700 backdrop-blur-md hover:bg-white"
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[0.8125rem] font-medium transition-all duration-150 active:scale-[0.97] ${FOCUS_RING} ${
+                active ? "border-[#1D5C63] bg-[#1D5C63] text-white shadow-sm" : `${panelCls(isNight)} backdrop-blur-md`
               }`}
             >
+              {dot && <span className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10" style={{ backgroundColor: dot }} aria-hidden="true" />}
               {pill.label}
             </button>
           );
         })}
       </div>
 
-      {/* Results dropdown */}
       {isOpen && (
         <div
           id="campus-search-results"
           role="listbox"
-          aria-label="Building search results"
-          className={`animate-panel-in max-h-[min(340px,52vh)] overflow-y-auto rounded-xl border p-1.5 shadow-[0_14px_34px_-10px_rgba(15,23,42,0.24)] backdrop-blur-md ${
-            isNight
-              ? "border-slate-300/15 bg-slate-900/94"
-              : "border-slate-900/12 bg-[#FAFBF9]/94"
-          }`}
+          aria-label={hasQuery ? "Search results" : "Suggested places"}
+          className={`animate-panel-in max-h-[min(420px,58dvh)] overflow-y-auto overscroll-contain rounded-2xl border p-1.5 ${shell}`}
         >
-          {results.length === 0 ? (
-            <div
-              className={`px-3 py-5 text-center text-xs ${
-                isNight ? "text-slate-400" : "text-slate-600"
-              }`}
-            >
-              No matching campus buildings found.
+          {options.length === 0 && hasQuery && (
+            <div className={`px-3 py-4 text-sm ${muted}`}>
+              <p>No places match “{query.trim()}”.</p>
+              {suggestions.length > 0 && (
+                <p className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <span>Did you mean</span>
+                  {suggestions.map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => {
+                        onQueryChange(b.name);
+                        commitSelection(b);
+                      }}
+                      className={`rounded-full border px-2.5 py-1 text-[0.8125rem] font-medium ${FOCUS_RING} ${
+                        isNight ? "border-teal-300/30 text-teal-200 hover:bg-slate-800" : "border-[#1D5C63]/30 text-[#1D5C63] hover:bg-[#1D5C63]/8"
+                      }`}
+                    >
+                      {b.name}
+                    </button>
+                  ))}
+                </p>
+              )}
             </div>
-          ) : (
-            results.map((b, idx) => {
-              const cat = CATEGORY_META[b.category];
-              const isHighlighted = idx === activeIdx;
-              return (
+          )}
+
+          {options.map((opt, idx) => {
+            const b = opt.building;
+            const cat = CATEGORY_META[b.category];
+            const isHighlighted = idx === activeIdx;
+            const header = !hasQuery && (idx === 0 || options[idx - 1].section !== opt.section) ? opt.section : null;
+            const SectionIcon = header ? SECTION_META[header].Icon : null;
+            return (
+              <div key={opt.key} role="presentation">
+                {header && SectionIcon && (
+                  <div className={`flex items-center justify-between px-2.5 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide ${muted}`} role="presentation">
+                    <span className="flex items-center gap-1.5">
+                      <SectionIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                      {SECTION_META[header].title}
+                    </span>
+                    {header === "recent" && (
+                      <button
+                        type="button"
+                        onClick={onClearRecent}
+                        className={`rounded-md px-1.5 py-0.5 text-xs font-medium normal-case tracking-normal underline-offset-2 hover:underline ${FOCUS_RING}`}
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                )}
                 <button
-                  key={b.id}
-                  id={`campus-result-${b.id}`}
+                  id={`campus-opt-${opt.key}`}
                   type="button"
                   role="option"
                   aria-selected={isHighlighted}
                   onMouseEnter={() => setHighlightedIdx(idx)}
                   onClick={() => commitSelection(b)}
-                  className={`flex w-full items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                  className={`flex min-h-12 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors sm:min-h-11 ${
                     isHighlighted
                       ? isNight
                         ? "bg-teal-400/15 text-white"
                         : "bg-[#1D5C63]/10 text-slate-950"
                       : isNight
-                        ? "text-slate-200 hover:bg-slate-800"
-                        : "text-slate-800 hover:bg-slate-900/5"
+                        ? "text-slate-100 hover:bg-slate-800"
+                        : "text-slate-900 hover:bg-slate-900/5"
                   }`}
                 >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
-                      style={{ backgroundColor: cat.dotColor }}
-                    />
-                    <span className="truncate text-sm font-medium">
-                      {b.name}
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <span className="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/10" style={{ backgroundColor: cat.dotColor }} aria-hidden="true" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-[0.9375rem] font-medium">{opt.label}</span>
+                      {b.subtitle && opt.section === "results" && (
+                        <span className={`block truncate text-xs ${muted}`}>{b.subtitle}</span>
+                      )}
                     </span>
-                  </div>
-                  <div
-                    className={`flex shrink-0 items-center gap-1.5 font-mono text-[11px] ${
-                      isNight ? "text-slate-400" : "text-slate-500"
-                    }`}
-                  >
-                    <span>{cat.label}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{b.floors}F</span>
-                  </div>
+                  </span>
+                  <span className={`shrink-0 text-xs ${muted}`}>
+                    {cat.label}
+                    {b.floors > 0 ? ` · ${b.floors}F` : ""}
+                  </span>
                 </button>
-              );
-            })
-          )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

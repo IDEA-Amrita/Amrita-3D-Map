@@ -54,3 +54,27 @@ body {
     animation: none;
   }
 }
+
+/* Text size setting (Settings → Text size). Every UI size is rem-based, so this scales the whole HUD. */
+html[data-text-scale="large"] {
+  font-size: 112.5%;
+}
+
+/* Keyboard shortcut chips inside dialogs */
+kbd {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.85em;
+  padding: 0.05em 0.35em;
+  border-radius: 0.3em;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
