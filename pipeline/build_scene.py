@@ -59,6 +59,7 @@ from hero_models import (  # noqa: E402
     cir_hero,
     campus_landmarks,
     it_canteen_hero,
+    main_canteen_hero,
     mba_canteen_hero,
     pandal_hero,
     library_hero,
@@ -2669,7 +2670,7 @@ def _append_amrita_building(
         )
 
     if fid == HERO_MAIN_CANTEEN_ID:
-        return campus_landmarks.append_octagonal_pavilion_hero(
+        return main_canteen_hero.build_main_canteen(
             bm=bm,
             col_layer=col_layer,
             win_lit_bm=win_lit_bm,
@@ -2677,7 +2678,6 @@ def _append_amrita_building(
             offset_xyz=offset_xyz,
             z_bottom=z_bottom,
             z_plinth=z_plinth,
-            z_top=z_top,
         )
 
     # AB-2 and the Central Library are modelled wing by wing instead of extruding their outlines
