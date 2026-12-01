@@ -528,7 +528,7 @@ export default function CampusModel({
           style={{ pointerEvents: "none" }}
         >
           <div
-            className={`pointer-events-none select-none whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-[11px] opacity-80 shadow-sm backdrop-blur-sm ${isNight
+            className={`pointer-events-none select-none whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-xs opacity-80 shadow-sm backdrop-blur-sm ${isNight
               ? "border-amber-400/25 bg-slate-950/82 text-amber-200"
               : "border-slate-900/15 bg-[#FAFBF9]/85 text-slate-800"
               }`}

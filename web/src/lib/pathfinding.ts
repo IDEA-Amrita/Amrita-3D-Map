@@ -99,7 +99,7 @@ function heuristicSeconds(a: WalkGraphNode, b: WalkGraphNode): number {
   return Math.max(tDist, tClimb);
 }
 
-function findNearestNodeId(
+export function findNearestNodeId(
   nodes: WalkGraphNode[],
   center: [number, number, number],
 ): number {

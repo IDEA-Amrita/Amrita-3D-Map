@@ -109,7 +109,7 @@ export default function LandmarkLabels({
                 e.stopPropagation();
                 onSelect(building);
               }}
-              className={`cursor-pointer select-none whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-tight shadow-sm backdrop-blur-sm transition-transform hover:scale-105 ${
+              className={`cursor-pointer select-none whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold tracking-tight shadow-sm backdrop-blur-sm transition-transform hover:scale-105 ${
                 isNight
                   ? "border-slate-300/20 bg-slate-900/86 text-slate-100 hover:bg-slate-800"
                   : "border-slate-900/12 bg-white/92 text-slate-900 hover:bg-white"

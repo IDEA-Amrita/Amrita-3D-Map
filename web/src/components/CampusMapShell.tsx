@@ -2,34 +2,42 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { TOUR_STOPS } from "@/data/tourStops";
-import { buildAdjacency, findWalkingRoute } from "@/lib/pathfinding";
+import { getBuildingDetails } from "@/data/buildingDetails";
+import { OUTDOOR_PLACES } from "@/data/places";
+import { TOURS, getTour } from "@/data/tourStops";
+import { buildDirectionSteps } from "@/lib/directions";
+import { DEFAULT_ORIGIN, formatMeters, formatWalkMinutes, isInsideBbox, latLonToLocal } from "@/lib/geo";
+import { buildAdjacency, findNearestNodeId, findWalkingRoute } from "@/lib/pathfinding";
+import { TIME_PRESETS, computeSolarLighting, getCurrentIstMinutes, type TimePreset } from "@/lib/solar";
 import {
-  TIME_PRESETS,
-  computeSolarLighting,
-  getCurrentIstMinutes,
-  type TimePreset,
-} from "@/lib/solar";
-import BuildingInfoCard from "./BuildingInfoCard";
-import {
-  AboutModal,
-  CampusListPanel,
-  QuickJumpBar,
-  TopRightBar,
-  type QuickJumpItem,
-} from "./CampusHudPanels";
+  ONBOARDING_KEY,
+  RECENT_KEY,
+  SAVED_KEY,
+  TEXT_SCALE_KEY,
+  pushRecent,
+  toggleSaved,
+  useStoredValue,
+} from "@/lib/storage";
+import { useIsMobile, useReducedMotion } from "@/lib/ui";
+import { MY_LOCATION_TOKEN, buildSearch, buildSlugIndex, parseUrlState, shareLink } from "@/lib/urlState";
+import BuildingInfoCard, { type WalkInfo } from "./BuildingInfoCard";
+import { AboutModal, CampusListPanel } from "./CampusHudPanels";
 import DebugInspectorOverlay from "./DebugInspectorOverlay";
 import { DevPerfBadge, type DevPerfStats } from "./DevPerfMonitor";
 import DirectionsPanel from "./DirectionsPanel";
+import HudBar, { type HudMenu, type LocateStatus } from "./HudBar";
 import LoadingOverlay from "./LoadingOverlay";
 import MapNavigationControls, {
   createCameraNavInput,
   type CameraNavInput,
   type ContinuousNavField,
 } from "./MapNavigationControls";
+import OnboardingHints from "./OnboardingHints";
 import SearchBar from "./SearchBar";
-import TimeOfDayControl from "./TimeOfDayControl";
+import SettingsMenu, { type TextScale } from "./SettingsMenu";
+import Toast, { type ToastMessage } from "./Toast";
 import TourOverlay from "./TourOverlay";
+import type { UserLocation3D } from "./UserLocationMarker";
 import type {
   BuildingMeta,
   CampusMeta,
@@ -41,6 +49,12 @@ import type {
 } from "@/types/campus";
 
 const CampusCanvas = dynamic(() => import("./CampusCanvas"), { ssr: false });
+
+const MAIN_GATE_ID = "hero/main-gate";
+const FALLBACK_BBOX: [number, number, number, number] = [10.8965, 76.8935, 10.9095, 76.9075];
+/** Accept fixes slightly outside the modelled bbox (GPS jitter at the gate / boundary roads). */
+const ON_CAMPUS_MARGIN_DEG = 0.0012;
+const EMPTY_IDS: string[] = [];
 
 function subscribeLocation(callback: () => void) {
   window.addEventListener("popstate", callback);
@@ -55,34 +69,34 @@ function getDebugModeServerSnapshot() {
   return false;
 }
 
+interface GeoFix {
+  lat: number;
+  lon: number;
+  accuracy: number;
+}
+
 export default function CampusMapShell() {
-  const debugMode = useSyncExternalStore(
-    subscribeLocation,
-    getDebugModeSnapshot,
-    getDebugModeServerSnapshot,
-  );
+  const debugMode = useSyncExternalStore(subscribeLocation, getDebugModeSnapshot, getDebugModeServerSnapshot);
+  const isMobile = useIsMobile();
+  const reducedMotion = useReducedMotion();
 
   const [meta, setMeta] = useState<CampusMeta | null>(null);
   const [walkGraph, setWalkGraph] = useState<WalkGraph | null>(null);
   const [treesData, setTreesData] = useState<TreesData | null>(null);
   const [lampsData, setLampsData] = useState<StreetlampsData | null>(null);
   const [metaError, setMetaError] = useState<string | null>(null);
+  const [urlHydrated, setUrlHydrated] = useState(false);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [debugSelected, setDebugSelected] = useState<InspectableFeature | null>(
-    null,
-  );
-  const [debugHovered, setDebugHovered] = useState<InspectableFeature | null>(
-    null,
-  );
+  const [debugSelected, setDebugSelected] = useState<InspectableFeature | null>(null);
+  const [debugHovered, setDebugHovered] = useState<InspectableFeature | null>(null);
   const [activeCategory, setActiveCategory] = useState<FilterCategory>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [focusNonce, setFocusNonce] = useState(0);
   const [routeFocusNonce, setRouteFocusNonce] = useState(0);
   const [tourFocusNonce, setTourFocusNonce] = useState(0);
   const [resetToken, setResetToken] = useState(0);
-  const [activeJumpId, setActiveJumpId] = useState<string | null>(null);
   const [customFocusTarget, setCustomFocusTarget] = useState<{
     center: [number, number, number];
     offset?: [number, number, number];
@@ -92,37 +106,14 @@ export default function CampusMapShell() {
   const [directionsOpen, setDirectionsOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
-  const navInputRef = useRef<CameraNavInput>(createCameraNavInput());
-  const compassNeedleRef = useRef<HTMLDivElement | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<HudMenu>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
 
-  const handleNavHoldStart = useCallback((field: ContinuousNavField, value: number) => {
-    navInputRef.current[field] = value;
-  }, []);
-
-  const handleNavHoldEnd = useCallback((field: ContinuousNavField, value: number) => {
-    if (navInputRef.current[field] === value) {
-      navInputRef.current[field] = 0;
-    }
-  }, []);
-
-  const handleNavClearAll = useCallback(() => {
-    const inp = navInputRef.current;
-    inp.panForward = 0;
-    inp.panRight = 0;
-    inp.rotateLeft = 0;
-    inp.zoomDelta = 0;
-  }, []);
-
-  const handleNavStepZoom = useCallback((delta: number) => {
-    navInputRef.current.stepZoomTotal += delta;
-  }, []);
-
-  const handleNavAlignNorth = useCallback(() => {
-    navInputRef.current.alignNorthNonce += 1;
-  }, []);
   const [fromId, setFromId] = useState<string | null>(null);
   const [toId, setToId] = useState<string | null>(null);
 
+  const [activeTourId, setActiveTourId] = useState<string | null>(null);
   const [tourIndex, setTourIndex] = useState<number | null>(null);
 
   // Default to crisp 10:30 AM IST South Indian sunlight with Fog OFF by default
@@ -135,157 +126,389 @@ export default function CampusMapShell() {
   const [modelReady, setModelReady] = useState(false);
   const [devStats, setDevStats] = useState<DevPerfStats | null>(null);
 
+  // Persisted per-device preferences
+  const [recentIds, setRecentIds] = useStoredValue<string[]>(RECENT_KEY, EMPTY_IDS);
+  const [savedIds, setSavedIds] = useStoredValue<string[]>(SAVED_KEY, EMPTY_IDS);
+  const [onboardingSeen, setOnboardingSeen] = useStoredValue<boolean>(ONBOARDING_KEY, false);
+  const [textScale, setTextScale] = useStoredValue<TextScale>(TEXT_SCALE_KEY, "normal");
+
+  // Geolocation ("you are here")
+  const [geoFix, setGeoFix] = useState<GeoFix | null>(null);
+  const [locateStatus, setLocateStatus] = useState<LocateStatus>("idle");
+  const watchIdRef = useRef<number | null>(null);
+  const pendingLocateRef = useRef<{ focus: boolean; asStart: boolean }>({ focus: false, asStart: false });
+  const bboxRef = useRef<[number, number, number, number]>(FALLBACK_BBOX);
+  const originRef = useRef<[number, number]>(DEFAULT_ORIGIN);
+  const walkGraphRef = useRef<WalkGraph | null>(null);
+
+  const navInputRef = useRef<CameraNavInput>(createCameraNavInput());
+  const compassNeedleRef = useRef<HTMLDivElement | null>(null);
+
   // Cartography debug overlay tools (?debug=1)
   const [debugSatelliteEnabled, setDebugSatelliteEnabled] = useState(false);
   const [debugSatelliteOpacity, setDebugSatelliteOpacity] = useState(0.85);
-  const [debugSatelliteStatus, setDebugSatelliteStatus] = useState<
-    "idle" | "loading" | "ready" | "error"
-  >("idle");
+  const [debugSatelliteStatus, setDebugSatelliteStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [debugGhostBuildings, setDebugGhostBuildings] = useState(false);
   const [debugShowPois, setDebugShowPois] = useState(false);
   const [debugTraceMode, setDebugTraceMode] = useState(false);
-  const [tracedPoints, setTracedPoints] = useState<
-    Array<[number, number, number]>
-  >([]);
-  const [tracedHoverPoint, setTracedHoverPoint] = useState<
-    [number, number, number] | null
-  >(null);
+  const [tracedPoints, setTracedPoints] = useState<Array<[number, number, number]>>([]);
+  const [tracedHoverPoint, setTracedHoverPoint] = useState<[number, number, number] | null>(null);
   const [topDownNonce, setTopDownNonce] = useState(0);
+
+  const showToast = useCallback((text: string, tone: ToastMessage["tone"] = "info") => {
+    setToast({ id: Date.now(), text, tone });
+  }, []);
+  const clearToast = useCallback(() => setToast(null), []);
+
+  const handleNavHoldStart = useCallback((field: ContinuousNavField, value: number) => {
+    navInputRef.current[field] = value;
+  }, []);
+  const handleNavHoldEnd = useCallback((field: ContinuousNavField, value: number) => {
+    if (navInputRef.current[field] === value) {
+      navInputRef.current[field] = 0;
+    }
+  }, []);
+  const handleNavClearAll = useCallback(() => {
+    const inp = navInputRef.current;
+    inp.panForward = 0;
+    inp.panRight = 0;
+    inp.rotateLeft = 0;
+    inp.zoomDelta = 0;
+  }, []);
+  const handleNavStepZoom = useCallback((delta: number) => {
+    navInputRef.current.stepZoomTotal += delta;
+  }, []);
+  const handleNavAlignNorth = useCallback(() => {
+    navInputRef.current.alignNorthNonce += 1;
+  }, []);
+
+  /* ------------------------------------------------------------------ */
+  /* Geolocation                                                         */
+  /* ------------------------------------------------------------------ */
+
+  const stopWatch = useCallback(() => {
+    if (watchIdRef.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+    }
+    watchIdRef.current = null;
+  }, []);
+
+  const localPointFor = useCallback((fix: GeoFix): [number, number, number] => {
+    const { x, z } = latLonToLocal(fix.lat, fix.lon, originRef.current);
+    const graph = walkGraphRef.current;
+    const y = graph && graph.nodes.length > 0 ? graph.nodes[findNearestNodeId(graph.nodes, [x, 0, z])][1] : 0;
+    return [x, y, z];
+  }, []);
+
+  const startLocate = useCallback(
+    (opts: { focus: boolean; asStart: boolean }) => {
+      if (typeof navigator === "undefined" || !navigator.geolocation) {
+        setLocateStatus("unavailable");
+        showToast("Location isn't available in this browser.", "warn");
+        return;
+      }
+      pendingLocateRef.current = {
+        focus: pendingLocateRef.current.focus || opts.focus,
+        asStart: pendingLocateRef.current.asStart || opts.asStart,
+      };
+      if (watchIdRef.current !== null) {
+        return;
+      }
+      setLocateStatus("locating");
+      watchIdRef.current = navigator.geolocation.watchPosition(
+        (pos) => {
+          const fix = { lat: pos.coords.latitude, lon: pos.coords.longitude, accuracy: pos.coords.accuracy };
+          const pending = pendingLocateRef.current;
+          pendingLocateRef.current = { focus: false, asStart: false };
+          if (!isInsideBbox(fix.lat, fix.lon, bboxRef.current, ON_CAMPUS_MARGIN_DEG)) {
+            stopWatch();
+            setGeoFix(null);
+            setLocateStatus("outside");
+            setFromId((prev) => (prev === MY_LOCATION_TOKEN ? null : prev));
+            showToast("You're not on campus right now, so your location can't be shown on the map.", "warn");
+            return;
+          }
+          setGeoFix(fix);
+          setLocateStatus("active");
+          if (pending.asStart) {
+            setFromId(MY_LOCATION_TOKEN);
+          }
+          if (pending.focus) {
+            setSelectedId(null);
+            setCustomFocusTarget({ center: localPointFor(fix), offset: [70, 95, 90], nonce: Date.now() });
+          }
+        },
+        (err) => {
+          pendingLocateRef.current = { focus: false, asStart: false };
+          if (err.code === err.PERMISSION_DENIED) {
+            stopWatch();
+            setGeoFix(null);
+            setLocateStatus("denied");
+            setFromId((prev) => (prev === MY_LOCATION_TOKEN ? null : prev));
+            showToast("Location permission was denied. You can allow it in your browser settings.", "warn");
+          } else {
+            setLocateStatus((prev) => (prev === "active" ? prev : "unavailable"));
+            showToast("Couldn't get your location. Try again outdoors.", "warn");
+          }
+        },
+        { enableHighAccuracy: true, maximumAge: 10_000, timeout: 20_000 },
+      );
+    },
+    [showToast, stopWatch, localPointFor],
+  );
+
+  useEffect(() => stopWatch, [stopWatch]);
+
+  /* ------------------------------------------------------------------ */
+  /* Data loading + deep-link hydration                                  */
+  /* ------------------------------------------------------------------ */
 
   useEffect(() => {
     const controller = new AbortController();
+    const load = <T,>(url: string, label: string) =>
+      fetch(url, { signal: controller.signal }).then((res) => {
+        if (!res.ok) {
+          throw new Error(`Failed to load ${label} (HTTP ${res.status})`);
+        }
+        return res.json() as Promise<T>;
+      });
 
     Promise.all([
-      fetch("/data/campus_meta.json", { signal: controller.signal }).then(
-        (res) => {
-          if (!res.ok) {
-            throw new Error(`Failed to load campus metadata (HTTP ${res.status})`);
-          }
-          return res.json() as Promise<CampusMeta>;
-        },
-      ),
-      fetch("/data/walk_graph.json", { signal: controller.signal }).then(
-        (res) => {
-          if (!res.ok) {
-            throw new Error(`Failed to load walk graph (HTTP ${res.status})`);
-          }
-          return res.json() as Promise<WalkGraph>;
-        },
-      ),
-      fetch("/data/trees.json", { signal: controller.signal }).then(
-        (res) => {
-          if (!res.ok) {
-            throw new Error(`Failed to load trees data (HTTP ${res.status})`);
-          }
-          return res.json() as Promise<TreesData>;
-        },
-      ),
-      fetch("/data/streetlamps.json", { signal: controller.signal }).then(
-        (res) =>
-          res.ok ? (res.json() as Promise<StreetlampsData>) : null,
+      load<CampusMeta>("/data/campus_meta.json", "campus metadata"),
+      load<WalkGraph>("/data/walk_graph.json", "walk graph"),
+      load<TreesData>("/data/trees.json", "trees data"),
+      fetch("/data/streetlamps.json", { signal: controller.signal }).then((res) =>
+        res.ok ? (res.json() as Promise<StreetlampsData>) : null,
       ),
     ])
       .then(([campusData, graphData, treesJson, lampsJson]) => {
+        if (campusData.bbox) {
+          bboxRef.current = campusData.bbox as [number, number, number, number];
+        }
+        if (campusData.origin) {
+          originRef.current = campusData.origin as [number, number];
+        }
+        walkGraphRef.current = graphData;
         setMeta(campusData);
         setWalkGraph(graphData);
         setTreesData(treesJson);
         setLampsData(lampsJson);
+
+        // Apply ?b= / ?from=&to= / ?tour= deep links once the building list is known.
+        const all = [...campusData.buildings, ...OUTDOOR_PLACES];
+        const parsed = parseUrlState(window.location.search, all, buildSlugIndex(all));
+        const tour = getTour(parsed.tourId);
+        if (tour) {
+          setActiveTourId(tour.id);
+          setTourIndex(Math.min(parsed.tourStop ?? 0, tour.stops.length - 1));
+          setTourFocusNonce((n) => n + 1);
+        } else if (parsed.fromId || parsed.toId) {
+          setDirectionsOpen(true);
+          setToId(parsed.toId);
+          if (parsed.fromId === MY_LOCATION_TOKEN) {
+            startLocate({ focus: false, asStart: true });
+          } else {
+            setFromId(parsed.fromId);
+          }
+        } else if (parsed.buildingId) {
+          setSelectedId(parsed.buildingId);
+          setFocusNonce((n) => n + 1);
+        }
+        setUrlHydrated(true);
       })
       .catch((err: unknown) => {
         if (err instanceof Error && err.name === "AbortError") {
           return;
         }
-        setMetaError(
-          err instanceof Error ? err.message : "Failed to load campus data",
-        );
+        setMetaError(err instanceof Error ? err.message : "Failed to load campus data");
       });
 
     return () => controller.abort();
-  }, []);
+  }, [startLocate]);
 
   useEffect(() => {
     if (timePreset !== "live") {
       return;
     }
-    const syncId = window.setTimeout(() => {
-      setIstMinutes(getCurrentIstMinutes());
-    }, 0);
-    const intervalId = window.setInterval(() => {
-      setIstMinutes(getCurrentIstMinutes());
-    }, 30_000);
+    const syncId = window.setTimeout(() => setIstMinutes(getCurrentIstMinutes()), 0);
+    const intervalId = window.setInterval(() => setIstMinutes(getCurrentIstMinutes()), 30_000);
     return () => {
       window.clearTimeout(syncId);
       window.clearInterval(intervalId);
     };
   }, [timePreset]);
 
-  const lighting = useMemo(
-    () => computeSolarLighting(istMinutes),
-    [istMinutes],
-  );
+  // Text size preference scales every rem-based size in the UI.
+  useEffect(() => {
+    document.documentElement.dataset.textScale = textScale;
+  }, [textScale]);
 
-  const buildings = useMemo(() => meta?.buildings ?? [], [meta]);
+  /* ------------------------------------------------------------------ */
+  /* Derived data                                                        */
+  /* ------------------------------------------------------------------ */
+
+  const lighting = useMemo(() => computeSolarLighting(istMinutes), [istMinutes]);
+  const isNight = lighting.isNight;
+
+  const buildings = useMemo(() => (meta ? [...meta.buildings, ...OUTDOOR_PLACES] : []), [meta]);
   const inspectables = useMemo(() => meta?.inspectables ?? [], [meta]);
+  const slugIndex = useMemo(() => buildSlugIndex(buildings), [buildings]);
+  const byId = useMemo(() => new Map(buildings.map((b) => [b.id, b])), [buildings]);
+  const adjacency = useMemo(() => (walkGraph ? buildAdjacency(walkGraph) : null), [walkGraph]);
 
-  const adjacency = useMemo(
-    () => (walkGraph ? buildAdjacency(walkGraph) : null),
-    [walkGraph],
+  const userLocation = useMemo<UserLocation3D | null>(() => {
+    if (!geoFix || locateStatus !== "active") {
+      return null;
+    }
+    const { x, z } = latLonToLocal(geoFix.lat, geoFix.lon, (meta?.origin as [number, number]) ?? DEFAULT_ORIGIN);
+    const nodeId = walkGraph && walkGraph.nodes.length > 0 ? findNearestNodeId(walkGraph.nodes, [x, 0, z]) : -1;
+    const y = nodeId >= 0 && walkGraph ? walkGraph.nodes[nodeId][1] : 0;
+    return { x, y, z, accuracyM: geoFix.accuracy };
+  }, [geoFix, locateStatus, meta, walkGraph]);
+
+  const myLocationBuilding = useMemo<BuildingMeta | null>(() => {
+    if (!userLocation || !walkGraph) {
+      return null;
+    }
+    return {
+      id: MY_LOCATION_TOKEN,
+      meshName: "USER_LOCATION",
+      name: "Your location",
+      isNamed: false,
+      category: "default",
+      tags: [],
+      departments: [],
+      floors: 0,
+      heightM: 0,
+      center: [userLocation.x, userLocation.y, userLocation.z],
+      boundingRadius: 6,
+      nearestNodeId: findNearestNodeId(walkGraph.nodes, [userLocation.x, 0, userLocation.z]),
+    };
+  }, [userLocation, walkGraph]);
+
+  const resolveBuilding = useCallback(
+    (id: string | null) => (!id ? null : id === MY_LOCATION_TOKEN ? myLocationBuilding : (byId.get(id) ?? null)),
+    [byId, myLocationBuilding],
   );
 
-  const selectedBuilding = useMemo(
-    () =>
-      selectedId ? buildings.find((b) => b.id === selectedId) ?? null : null,
-    [buildings, selectedId],
-  );
+  const selectedBuilding = useMemo(() => resolveBuilding(selectedId), [resolveBuilding, selectedId]);
+  const fromBuilding = useMemo(() => resolveBuilding(fromId), [resolveBuilding, fromId]);
+  const toBuilding = useMemo(() => resolveBuilding(toId), [resolveBuilding, toId]);
 
-  const fromBuilding = useMemo(
-    () => (fromId ? buildings.find((b) => b.id === fromId) ?? null : null),
-    [buildings, fromId],
-  );
-
-  const toBuilding = useMemo(
-    () => (toId ? buildings.find((b) => b.id === toId) ?? null : null),
-    [buildings, toId],
-  );
-
-  const activeTourStop =
-    tourIndex !== null ? TOUR_STOPS[tourIndex] ?? null : null;
+  const activeTour = getTour(activeTourId);
+  const activeTourStop = activeTour && tourIndex !== null ? (activeTour.stops[tourIndex] ?? null) : null;
 
   const activeRoute = useMemo(() => {
-    if (
-      !directionsOpen ||
-      activeTourStop ||
-      !walkGraph ||
-      !adjacency ||
-      !fromBuilding ||
-      !toBuilding ||
-      fromBuilding.id === toBuilding.id
-    ) {
+    if (!directionsOpen || activeTourStop || !walkGraph || !adjacency || !fromBuilding || !toBuilding || fromBuilding.id === toBuilding.id) {
       return null;
     }
     return findWalkingRoute(walkGraph, adjacency, fromBuilding, toBuilding);
-  }, [
-    directionsOpen,
-    activeTourStop,
-    walkGraph,
-    adjacency,
-    fromBuilding,
-    toBuilding,
-  ]);
+  }, [directionsOpen, activeTourStop, walkGraph, adjacency, fromBuilding, toBuilding]);
 
-  const handleSelectBuilding = useCallback((building: BuildingMeta) => {
-    setTourIndex(null);
-    setListOpen(false);
-    setAboutOpen(false);
-    setActiveJumpId(null);
-    setCustomFocusTarget(null);
-    setSelectedId(building.id);
-    setFocusNonce((n) => n + 1);
-  }, []);
+  const directionSteps = useMemo(
+    () => (activeRoute && fromBuilding && toBuilding ? buildDirectionSteps(activeRoute, fromBuilding.name, toBuilding.name, buildings) : []),
+    [activeRoute, fromBuilding, toBuilding, buildings],
+  );
+
+  // Walk time on the info card: from the viewer when they're on campus, otherwise from the Main Gate.
+  const walkInfo = useMemo<WalkInfo | null>(() => {
+    if (!selectedBuilding || !walkGraph || !adjacency) {
+      return null;
+    }
+    const origin = myLocationBuilding ?? byId.get(MAIN_GATE_ID) ?? null;
+    if (!origin || origin.id === selectedBuilding.id) {
+      return null;
+    }
+    const r = findWalkingRoute(walkGraph, adjacency, origin, selectedBuilding);
+    if (!r) {
+      return null;
+    }
+    return {
+      seconds: r.estimatedSeconds,
+      distanceM: r.distanceM,
+      fromLabel: origin.id === MY_LOCATION_TOKEN ? "your location" : "Main Gate",
+    };
+  }, [selectedBuilding, walkGraph, adjacency, myLocationBuilding, byId]);
+
+  const selectedDetails = useMemo(() => (selectedBuilding ? getBuildingDetails(selectedBuilding.id) : null), [selectedBuilding]);
+
+  /* ------------------------------------------------------------------ */
+  /* URL sync (replaceState keeps Back meaningful)                        */
+  /* ------------------------------------------------------------------ */
+
+  const currentSearch = useMemo(
+    () =>
+      buildSearch(
+        activeTour
+          ? { tourId: activeTour.id, tourStop: tourIndex }
+          : directionsOpen
+            ? { fromId, toId }
+            : { buildingId: selectedBuilding && selectedBuilding.id !== MY_LOCATION_TOKEN ? selectedBuilding.id : null },
+        slugIndex,
+        debugMode,
+      ),
+    [activeTour, tourIndex, directionsOpen, fromId, toId, selectedBuilding, slugIndex, debugMode],
+  );
+
+  useEffect(() => {
+    if (!urlHydrated) {
+      return;
+    }
+    if (window.location.search !== currentSearch) {
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${currentSearch}${window.location.hash}`);
+    }
+  }, [urlHydrated, currentSearch]);
+
+  const shareUrlFor = useCallback(
+    (search: string) => `${window.location.origin}${window.location.pathname}${search.replace(/([?&])debug=1&?/, "$1").replace(/[?&]$/, "")}`,
+    [],
+  );
+
+  const doShare = useCallback(
+    async (search: string, title: string) => {
+      const result = await shareLink(shareUrlFor(search), title);
+      if (result === "copied") {
+        showToast("Link copied to clipboard");
+      } else if (result === "failed") {
+        showToast("Couldn't share this link.", "warn");
+      }
+    },
+    [shareUrlFor, showToast],
+  );
+
+  /* ------------------------------------------------------------------ */
+  /* Handlers                                                            */
+  /* ------------------------------------------------------------------ */
+
+  const rememberRecent = useCallback(
+    (id: string) => {
+      if (id !== MY_LOCATION_TOKEN && byId.get(id)?.isNamed) {
+        setRecentIds(pushRecent(recentIds, id));
+      }
+    },
+    [byId, recentIds, setRecentIds],
+  );
+
+  const handleSelectBuilding = useCallback(
+    (building: BuildingMeta) => {
+      setActiveTourId(null);
+      setTourIndex(null);
+      setListOpen(false);
+      setAboutOpen(false);
+      setOpenMenu(null);
+      setDirectionsOpen(false);
+      setCustomFocusTarget(null);
+      setSearchQuery("");
+      setSelectedId(building.id);
+      setFocusNonce((n) => n + 1);
+      rememberRecent(building.id);
+    },
+    [rememberRecent],
+  );
 
   const handleCanvasSelect = useCallback(
     (id: string | null) => {
-      if (tourIndex !== null) {
+      if (activeTourStop) {
         return;
       }
       if (directionsOpen) {
@@ -300,25 +523,21 @@ export default function CampusMapShell() {
         return;
       }
       setListOpen(false);
-      setAboutOpen(false);
-      setActiveJumpId(null);
+      setOpenMenu(null);
       setCustomFocusTarget(null);
       setSelectedId(id);
       if (id) {
         setFocusNonce((n) => n + 1);
+        rememberRecent(id);
       }
     },
-    [tourIndex, directionsOpen, fromId],
+    [activeTourStop, directionsOpen, fromId, rememberRecent],
   );
 
   const handleCategoryChange = useCallback(
     (nextCategory: FilterCategory) => {
       setActiveCategory(nextCategory);
-      if (
-        nextCategory !== "all" &&
-        selectedBuilding &&
-        selectedBuilding.category !== nextCategory
-      ) {
+      if (nextCategory !== "all" && selectedBuilding && selectedBuilding.category !== nextCategory) {
         setSelectedId(null);
       }
     },
@@ -336,130 +555,189 @@ export default function CampusMapShell() {
     setDebugTraceMode(false);
     setTracedPoints([]);
     setTracedHoverPoint(null);
-    setActiveJumpId(null);
     setCustomFocusTarget(null);
     setDirectionsOpen(false);
     setListOpen(false);
     setAboutOpen(false);
+    setOpenMenu(null);
+    setActiveTourId(null);
     setTourIndex(null);
     setResetToken((n) => n + 1);
   }, []);
 
-  const handleTraceClick = useCallback(
-    (pt: { x: number; y: number; z: number }) => {
-      setTracedPoints((prev) => [
-        ...prev,
-        [
-          Number(pt.x.toFixed(2)),
-          Number(pt.y.toFixed(2)),
-          Number(pt.z.toFixed(2)),
-        ],
-      ]);
-    },
-    [],
-  );
+  const handleTraceClick = useCallback((pt: { x: number; y: number; z: number }) => {
+    setTracedPoints((prev) => [...prev, [Number(pt.x.toFixed(2)), Number(pt.y.toFixed(2)), Number(pt.z.toFixed(2))]]);
+  }, []);
 
-  const handleTraceHover = useCallback(
-    (pt: { x: number; y: number; z: number } | null) => {
-      if (!pt) {
-        setTracedHoverPoint(null);
-        return;
+  const handleTraceHover = useCallback((pt: { x: number; y: number; z: number } | null) => {
+    setTracedHoverPoint(pt ? [Number(pt.x.toFixed(2)), Number(pt.y.toFixed(2)), Number(pt.z.toFixed(2))] : null);
+  }, []);
+
+  const openDirections = useCallback(
+    (destinationId: string | null) => {
+      setActiveTourId(null);
+      setTourIndex(null);
+      setListOpen(false);
+      setOpenMenu(null);
+      if (destinationId) {
+        setToId(destinationId);
+        if (fromId === destinationId) {
+          setFromId(null);
+        }
       }
-      setTracedHoverPoint([
-        Number(pt.x.toFixed(2)),
-        Number(pt.y.toFixed(2)),
-        Number(pt.z.toFixed(2)),
-      ]);
+      // Default the start to the viewer's position when we already know they're on campus.
+      if (!fromId && myLocationBuilding && destinationId !== MY_LOCATION_TOKEN) {
+        setFromId(MY_LOCATION_TOKEN);
+      }
+      setSelectedId(null);
+      setDirectionsOpen(true);
     },
-    [],
+    [fromId, myLocationBuilding],
   );
 
-  const handleRouteHere = useCallback(() => {
-    if (!selectedBuilding) {
-      return;
-    }
-    setTourIndex(null);
-    setListOpen(false);
-    setToId(selectedBuilding.id);
-    if (fromId === selectedBuilding.id) {
-      setFromId(null);
-    }
-    setSelectedId(null);
-    setDirectionsOpen(true);
-  }, [selectedBuilding, fromId]);
-
-  const handleStartTour = useCallback(() => {
+  const handleStartTour = useCallback((tourId: string) => {
     setSelectedId(null);
     setDebugSelected(null);
-    setActiveJumpId(null);
     setDirectionsOpen(false);
     setListOpen(false);
     setAboutOpen(false);
+    setOpenMenu(null);
+    setActiveTourId(tourId);
     setTourIndex(0);
     setTourFocusNonce((n) => n + 1);
   }, []);
 
-  const handleQuickJump = useCallback(
-    (item: QuickJumpItem) => {
-      setTourIndex(null);
-      setDirectionsOpen(false);
-      setListOpen(false);
-      setActiveCategory("all");
-      setActiveJumpId(item.id);
-      if (item.buildingId) {
-        const found = buildings.find((b) => b.id === item.buildingId);
-        if (found) {
-          setCustomFocusTarget(null);
-          setSelectedId(found.id);
-          setFocusNonce((n) => n + 1);
-        }
-        return;
-      }
-      if (item.customTarget) {
-        setSelectedId(null);
-        setCustomFocusTarget({
-          center: item.customTarget.center,
-          offset: item.customTarget.offset,
-          nonce: Date.now(),
-        });
-      }
-    },
-    [buildings],
-  );
+  const handleExitTour = useCallback(() => {
+    setActiveTourId(null);
+    setTourIndex(null);
+  }, []);
 
-  const handleSelectPreset = useCallback(
-    (preset: Exclude<TimePreset, "custom">) => {
-      setTimePreset(preset);
-      const found = TIME_PRESETS.find((p) => p.id === preset);
-      if (preset === "live" || !found || found.minutes === null) {
-        setIstMinutes(getCurrentIstMinutes());
-      } else {
-        setIstMinutes(found.minutes);
-      }
-    },
-    [],
-  );
+  const handleTourIndex = useCallback((idx: number) => {
+    setTourIndex(idx);
+    setTourFocusNonce((n) => n + 1);
+  }, []);
+
+  const handleLocate = useCallback(() => {
+    setOpenMenu(null);
+    if (locateStatus === "active" && geoFix) {
+      setSelectedId(null);
+      setCustomFocusTarget({ center: localPointFor(geoFix), offset: [70, 95, 90], nonce: Date.now() });
+      return;
+    }
+    startLocate({ focus: true, asStart: false });
+  }, [locateStatus, geoFix, localPointFor, startLocate]);
+
+  const handleUseMyLocation = useCallback(() => {
+    if (myLocationBuilding) {
+      setFromId(MY_LOCATION_TOKEN);
+    } else {
+      startLocate({ focus: false, asStart: true });
+    }
+  }, [myLocationBuilding, startLocate]);
+
+  const handleSelectPreset = useCallback((preset: Exclude<TimePreset, "custom">) => {
+    setTimePreset(preset);
+    const found = TIME_PRESETS.find((p) => p.id === preset);
+    setIstMinutes(preset === "live" || !found || found.minutes === null ? getCurrentIstMinutes() : found.minutes);
+  }, []);
 
   const handleChangeMinutes = useCallback((minutes: number) => {
     setTimePreset("custom");
     setIstMinutes(minutes);
   }, []);
 
+  const dismissOnboarding = useCallback(() => {
+    setHelpOpen(false);
+    setOnboardingSeen(true);
+  }, [setOnboardingSeen]);
+
+  // Escape closes the top-most open panel (dialogs and lists handle their own Escape first).
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+        return;
+      }
+      if (openMenu) {
+        setOpenMenu(null);
+      } else if (listOpen) {
+        setListOpen(false);
+      } else if (activeTourStop) {
+        handleExitTour();
+      } else if (directionsOpen) {
+        setDirectionsOpen(false);
+      } else if (selectedId) {
+        setSelectedId(null);
+      } else {
+        return;
+      }
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openMenu, listOpen, activeTourStop, directionsOpen, selectedId, handleExitTour]);
+
+  /* ------------------------------------------------------------------ */
+  /* Render                                                              */
+  /* ------------------------------------------------------------------ */
+
   const canvasSelectedId = activeTourStop
-    ? activeTourStop.buildingId
+    ? (activeTourStop.buildingId ?? null)
     : directionsOpen
       ? (toId ?? fromId)
-      : selectedId;
+      : selectedId === MY_LOCATION_TOKEN
+        ? null
+        : selectedId;
 
-  const hasBottomCardMobile = Boolean(
-    activeTourStop || (!directionsOpen && !debugMode && selectedBuilding),
+  const showInfoCard = !activeTourStop && !directionsOpen && !debugMode && Boolean(selectedBuilding);
+  const hideNavOnMobile = Boolean(activeTourStop) || showInfoCard || listOpen || directionsOpen;
+  const showOnboarding = helpOpen || (modelReady && !onboardingSeen && !debugMode);
+
+  // Polite live-region text so screen readers hear what the map just did.
+  const announcement = activeTourStop && activeTour && tourIndex !== null
+    ? `${activeTour.title}, stop ${tourIndex + 1} of ${activeTour.stops.length}: ${activeTourStop.title}`
+    : directionsOpen && activeRoute && fromBuilding && toBuilding
+      ? `Walking route from ${fromBuilding.name} to ${toBuilding.name}: ${formatWalkMinutes(activeRoute.estimatedSeconds)}, ${formatMeters(activeRoute.distanceM)}`
+      : showInfoCard && selectedBuilding
+        ? `Selected ${selectedBuilding.name}`
+        : "";
+
+  const settingsContent = (
+    <SettingsMenu
+      isNight={isNight}
+      preset={timePreset}
+      minutesIst={istMinutes}
+      lighting={lighting}
+      fogEnabled={fogEnabled}
+      shadowsEnabled={shadowsEnabled}
+      textScale={textScale}
+      onSelectPreset={handleSelectPreset}
+      onChangeMinutes={handleChangeMinutes}
+      onToggleFog={setFogEnabled}
+      onToggleShadows={setShadowsEnabled}
+      onTextScale={setTextScale}
+      onShowHelp={() => {
+        setOpenMenu(null);
+        setHelpOpen(true);
+      }}
+      onShowAbout={() => {
+        setOpenMenu(null);
+        setAboutOpen(true);
+      }}
+    />
   );
 
   return (
     <main
       className="relative h-dvh w-screen overflow-hidden transition-colors duration-500"
       style={{ backgroundColor: lighting.skyColor }}
+      data-theme={isNight ? "night" : "day"}
     >
+      <h1 className="sr-only">Amrita Vishwa Vidyapeetham Coimbatore, interactive 3D campus map</h1>
+
       <CampusCanvas
         buildings={buildings}
         inspectables={inspectables}
@@ -469,7 +747,6 @@ export default function CampusMapShell() {
         treesData={treesData}
         lampsData={lampsData}
         terrainBounds={meta?.terrainBounds}
-        extendedBounds={meta?.extendedBounds}
         navInputRef={navInputRef}
         compassNeedleRef={compassNeedleRef}
         lighting={lighting}
@@ -489,9 +766,7 @@ export default function CampusMapShell() {
         isTourActive={Boolean(activeTourStop)}
         debugSelected={debugSelected}
         debugHovered={debugHovered}
-        activeCategory={
-          directionsOpen || activeTourStop ? "all" : activeCategory
-        }
+        activeCategory={directionsOpen || activeTourStop ? "all" : activeCategory}
         activeRoute={activeRoute}
         activeTourStop={activeTourStop}
         customFocusTarget={customFocusTarget}
@@ -499,6 +774,7 @@ export default function CampusMapShell() {
         routeFocusNonce={routeFocusNonce}
         tourFocusNonce={tourFocusNonce}
         resetToken={resetToken}
+        userLocation={userLocation}
         onHover={setHoveredId}
         onSelect={handleCanvasSelect}
         onSelectLandmark={handleSelectBuilding}
@@ -509,9 +785,25 @@ export default function CampusMapShell() {
         onSatelliteStatusChange={setDebugSatelliteStatus}
         onProgress={setLoadProgress}
         onReady={handleReady}
-        onDevStats={
-          process.env.NODE_ENV === "development" ? setDevStats : undefined
-        }
+        onDevStats={process.env.NODE_ENV === "development" ? setDevStats : undefined}
+      />
+
+      <HudBar
+        isNight={isNight}
+        listOpen={listOpen}
+        tourActive={Boolean(activeTourStop)}
+        openMenu={openMenu}
+        locateStatus={locateStatus}
+        tours={TOURS}
+        settingsContent={settingsContent}
+        onToggleList={() => {
+          setOpenMenu(null);
+          setListOpen((v) => !v);
+        }}
+        onLocate={handleLocate}
+        onSetMenu={setOpenMenu}
+        onStartTour={handleStartTour}
+        onExitTour={handleExitTour}
       />
 
       {!activeTourStop &&
@@ -521,14 +813,23 @@ export default function CampusMapShell() {
             fromBuilding={fromBuilding}
             toBuilding={toBuilding}
             route={activeRoute}
-            isNight={lighting.isNight}
+            steps={directionSteps}
+            isNight={isNight}
+            geolocationSupported={locateStatus !== "denied" && locateStatus !== "outside" && locateStatus !== "unavailable"}
             onSelectFrom={(b) => setFromId(b?.id ?? null)}
             onSelectTo={(b) => setToId(b?.id ?? null)}
+            onUseMyLocation={handleUseMyLocation}
             onSwap={() => {
               setFromId(toId);
               setToId(fromId);
             }}
             onFrameRoute={() => setRouteFocusNonce((n) => n + 1)}
+            onShareRoute={() =>
+              void doShare(
+                buildSearch({ fromId, toId }, slugIndex, false),
+                `Walking route to ${toBuilding?.name ?? "campus"}`,
+              )
+            }
             onClearRoute={() => {
               setFromId(null);
               setToId(null);
@@ -540,76 +841,54 @@ export default function CampusMapShell() {
             buildings={buildings}
             query={searchQuery}
             activeCategory={activeCategory}
-            isNight={lighting.isNight}
+            isNight={isNight}
+            savedIds={savedIds}
+            recentIds={recentIds}
             onQueryChange={setSearchQuery}
             onCategoryChange={handleCategoryChange}
             onSelectBuilding={handleSelectBuilding}
-            onOpenDirections={() => {
-              if (selectedBuilding && !toId && !fromId) {
-                setToId(selectedBuilding.id);
-              }
-              setSelectedId(null);
-              setListOpen(false);
-              setDirectionsOpen(true);
-            }}
+            onOpenDirections={() => openDirections(selectedBuilding?.id ?? null)}
+            onClearRecent={() => setRecentIds([])}
           />
         ))}
-
-      <TopRightBar
-        listOpen={listOpen}
-        tourActive={Boolean(activeTourStop)}
-        aboutOpen={aboutOpen}
-        isNight={lighting.isNight}
-        onResetView={handleResetView}
-        onToggleList={() => {
-          setAboutOpen(false);
-          setListOpen((v) => !v);
-        }}
-        onToggleTour={() => {
-          if (activeTourStop) {
-            setTourIndex(null);
-          } else {
-            handleStartTour();
-          }
-        }}
-        onToggleAbout={() => {
-          setListOpen(false);
-          setAboutOpen((v) => !v);
-        }}
-      />
 
       {listOpen && !activeTourStop && (
         <CampusListPanel
           buildings={buildings}
           selectedId={selectedId}
-          isNight={lighting.isNight}
-          onSelect={(b) => {
-            setListOpen(false);
-            setDirectionsOpen(false);
-            setActiveJumpId(null);
-            handleSelectBuilding(b);
-          }}
+          activeCategory={activeCategory}
+          isNight={isNight}
+          onSelect={handleSelectBuilding}
           onClose={() => setListOpen(false)}
         />
       )}
 
-      {!activeTourStop && !directionsOpen && !debugMode && selectedBuilding && (
+      {showInfoCard && selectedBuilding && (
         <BuildingInfoCard
           building={selectedBuilding}
-          isNight={lighting.isNight}
+          details={selectedDetails}
+          walkInfo={walkInfo}
+          isSaved={savedIds.includes(selectedBuilding.id)}
+          isNight={isNight}
           onClose={() => setSelectedId(null)}
           onFocus={() => setFocusNonce((n) => n + 1)}
-          onRouteHere={handleRouteHere}
+          onRouteHere={() => openDirections(selectedBuilding.id)}
+          onShare={() => void doShare(buildSearch({ buildingId: selectedBuilding.id }, slugIndex, false), selectedBuilding.name)}
+          onToggleSave={() => {
+            const wasSaved = savedIds.includes(selectedBuilding.id);
+            setSavedIds(toggleSaved(savedIds, selectedBuilding.id));
+            showToast(wasSaved ? `Removed ${selectedBuilding.name} from saved` : `Saved ${selectedBuilding.name}`);
+          }}
         />
       )}
 
       {debugMode && !activeTourStop && (
         <DebugInspectorOverlay
           selected={debugSelected}
-          origin={meta?.origin ?? [10.9027, 76.9006]}
+          origin={meta?.origin ?? DEFAULT_ORIGIN}
           overtureRelease={meta?.overtureRelease}
           unmatchedPoiCount={meta?.overturePois?.length ?? 0}
-          isNight={lighting.isNight}
+          isNight={isNight}
           satelliteEnabled={debugSatelliteEnabled}
           satelliteOpacity={debugSatelliteOpacity}
           satelliteStatus={debugSatelliteStatus}
@@ -637,47 +916,27 @@ export default function CampusMapShell() {
         />
       )}
 
-      {activeTourStop && tourIndex !== null && (
+      {activeTour && activeTourStop && tourIndex !== null && (
         <TourOverlay
-          stops={TOUR_STOPS}
+          tour={activeTour}
           currentIndex={tourIndex}
-          isNight={lighting.isNight}
-          onSelectIndex={(idx) => {
-            setTourIndex(idx);
-            setTourFocusNonce((n) => n + 1);
-          }}
-          onExit={() => setTourIndex(null)}
+          isNight={isNight}
+          reducedMotion={reducedMotion}
+          onSelectIndex={handleTourIndex}
+          onExit={handleExitTour}
         />
       )}
 
-      <TimeOfDayControl
-        preset={timePreset}
-        minutesIst={istMinutes}
-        lighting={lighting}
-        fogEnabled={fogEnabled}
-        shadowsEnabled={shadowsEnabled}
-        hideOnMobile={hasBottomCardMobile}
-        onSelectPreset={handleSelectPreset}
-        onChangeMinutes={handleChangeMinutes}
-        onToggleFog={setFogEnabled}
-        onToggleShadows={setShadowsEnabled}
-      />
-
-      <QuickJumpBar
-        activeJumpId={activeJumpId}
-        isNight={lighting.isNight}
-        onJump={handleQuickJump}
-      />
-
       <MapNavigationControls
         compassNeedleRef={compassNeedleRef}
-        isNight={lighting.isNight}
-        hideOnMobile={hasBottomCardMobile || listOpen}
+        isNight={isNight}
+        hideOnMobile={isMobile && hideNavOnMobile}
         onHoldStart={handleNavHoldStart}
         onHoldEnd={handleNavHoldEnd}
         onClearAll={handleNavClearAll}
         onStepZoom={handleNavStepZoom}
         onAlignNorth={handleNavAlignNorth}
+        onResetView={handleResetView}
       />
 
       {aboutOpen && (
@@ -685,29 +944,31 @@ export default function CampusMapShell() {
           buildingCount={meta?.counts.namedBuildings ?? buildings.filter((b) => b.isNamed).length}
           treeCount={treesData?.count ?? 0}
           lampCount={lampsData?.count ?? 0}
-          isNight={lighting.isNight}
+          isNight={isNight}
           onClose={() => setAboutOpen(false)}
         />
       )}
 
-      {process.env.NODE_ENV === "development" && devStats && (
-        <DevPerfBadge stats={devStats} isNight={lighting.isNight} />
-      )}
+      {showOnboarding && <OnboardingHints isNight={isNight} onDismiss={dismissOnboarding} />}
+
+      <Toast toast={toast} isNight={isNight} onDone={clearToast} />
+
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </div>
+
+      {process.env.NODE_ENV === "development" && devStats && <DevPerfBadge stats={devStats} isNight={isNight} />}
 
       {metaError && (
         <div
           role="alert"
-          className="fixed bottom-16 left-1/2 z-30 -translate-x-1/2 rounded-xl border border-red-900/20 bg-red-50/95 px-4 py-2 text-xs font-medium text-red-900 shadow-md backdrop-blur-md"
+          className="fixed bottom-16 left-1/2 z-30 -translate-x-1/2 rounded-xl border border-red-900/20 bg-red-50/95 px-4 py-2 text-sm font-medium text-red-900 shadow-md backdrop-blur-md"
         >
           {metaError}
         </div>
       )}
 
-      <LoadingOverlay
-        progress={loadProgress}
-        ready={modelReady}
-        isNight={lighting.isNight}
-      />
+      <LoadingOverlay progress={loadProgress} ready={modelReady} isNight={isNight} />
     </main>
   );
 }

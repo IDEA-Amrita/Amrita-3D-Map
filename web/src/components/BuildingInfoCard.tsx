@@ -1,195 +1,239 @@
 "use client";
 
-import { Building2, Crosshair, Layers, Navigation, X } from "lucide-react";
+import {
+  Clock,
+  Crosshair,
+  Footprints,
+  Layers,
+  Navigation,
+  Share2,
+  Sparkles,
+  Star,
+  X,
+} from "lucide-react";
+import type { BuildingDetails } from "@/data/buildingDetails";
+import { formatMeters, formatWalkMinutes } from "@/lib/geo";
+import { FOCUS_RING, PRIMARY_BTN, mutedText, outlineBtn, subtleBorder } from "@/lib/ui";
 import { CATEGORY_META, type BuildingMeta } from "@/types/campus";
+import BottomSheet from "./BottomSheet";
+
+export interface WalkInfo {
+  seconds: number;
+  distanceM: number;
+  fromLabel: string;
+}
 
 interface BuildingInfoCardProps {
   building: BuildingMeta;
+  details: BuildingDetails | null;
+  walkInfo: WalkInfo | null;
+  isSaved: boolean;
   isNight: boolean;
   onClose: () => void;
   onFocus: () => void;
   onRouteHere: () => void;
+  onShare: () => void;
+  onToggleSave: () => void;
 }
+
+const GENERIC_TAGS = new Set(["university", "yes", "building", "campus", "academic", "hostel", "sports", "food"]);
 
 export default function BuildingInfoCard({
   building,
+  details,
+  walkInfo,
+  isSaved,
   isNight,
   onClose,
   onFocus,
   onRouteHere,
+  onShare,
+  onToggleSave,
 }: BuildingInfoCardProps) {
   const cat = CATEGORY_META[building.category];
-  const visibleTags = building.tags.filter(
-    (t) => t.toLowerCase() !== building.category.toLowerCase(),
-  );
+  const muted = mutedText(isNight);
+  const border = subtleBorder(isNight);
+  const isPlace = building.floors <= 0;
+  const visibleTags = Array.from(
+    new Set(building.tags.filter((t) => !GENERIC_TAGS.has(t.toLowerCase()))),
+  ).slice(0, 8);
+  const places = (building.places ?? []).filter((p) => p.name !== building.name);
+  const sectionTitle = `mb-1.5 text-xs font-semibold uppercase tracking-wide ${muted}`;
+  const actionBtn = `inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium transition-all duration-150 active:scale-[0.97] sm:h-10 ${FOCUS_RING}`;
 
   return (
-    <aside
-      aria-label={`Details for ${building.name}`}
-      className={`animate-panel-in fixed bottom-3 left-3 right-3 z-20 rounded-2xl border p-4 shadow-[0_14px_38px_-10px_rgba(15,23,42,0.26)] backdrop-blur-md md:bottom-24 md:left-3 md:right-auto md:w-[368px] ${
-        isNight
-          ? "border-slate-300/15 bg-slate-900/90 text-slate-100"
-          : "border-slate-900/12 bg-[#FAFBF9]/92 text-slate-900"
-      }`}
+    <BottomSheet
+      label={`Details for ${building.name}`}
+      isNight={isNight}
+      desktopClassName="bottom-4 left-3 w-[392px]"
+      initialSnap="half"
+      resetKey={building.id}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-              isNight
-                ? "border-slate-300/20 bg-slate-800/80 text-slate-200"
-                : cat.badgeClass
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+              isNight ? "border-slate-300/20 bg-slate-800 text-slate-100" : cat.badgeClass
             }`}
           >
-            <span
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: cat.dotColor }}
-            />
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: cat.dotColor }} aria-hidden="true" />
             {cat.label}
           </span>
-          <h2 className="mt-2 text-base font-semibold leading-snug">
-            {building.name}
-          </h2>
-          {building.subtitle && (
-            <p
-              className={`mt-0.5 text-xs ${
-                isNight ? "text-slate-300" : "text-slate-600"
-              }`}
-            >
-              {building.subtitle}
-            </p>
-          )}
+          <h2 className="mt-2 text-lg font-semibold leading-snug">{building.name}</h2>
+          {building.subtitle && <p className={`mt-0.5 text-sm ${muted}`}>{building.subtitle}</p>}
         </div>
-
         <button
           type="button"
-          aria-label="Close building details"
           onClick={onClose}
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-all duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[#1D5C63] ${
-            isNight
-              ? "border-slate-300/15 bg-slate-800/75 text-slate-300 hover:bg-slate-700 hover:text-white"
-              : "border-slate-900/10 bg-white/70 text-slate-600 hover:bg-white hover:text-slate-950"
-          }`}
+          aria-label="Close building details"
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-all duration-150 active:scale-[0.97] sm:h-10 sm:w-10 ${outlineBtn(isNight)} ${FOCUS_RING}`}
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      <div
-        className={`mt-3 flex flex-wrap items-center gap-4 border-t pt-3 text-xs ${
-          isNight
-            ? "border-slate-300/10 text-slate-300"
-            : "border-slate-900/8 text-slate-700"
-        }`}
-      >
-        <span className="inline-flex items-center gap-1.5 font-medium">
-          <Layers className="h-3.5 w-3.5 opacity-70" />
-          <span>
-            {building.floors} {building.floors === 1 ? "floor" : "floors"}
-          </span>
-        </span>
-        <span className="inline-flex items-center gap-1.5 font-mono opacity-85">
-          <Building2 className="h-3.5 w-3.5 opacity-70" />
-          <span>~{Math.round(building.heightM)} m</span>
-        </span>
+      {/* Primary actions first: what people came to do */}
+      <div className="mt-3 grid grid-cols-4 gap-1.5">
+        <button type="button" onClick={onRouteHere} className={`${actionBtn} col-span-2 border-transparent ${PRIMARY_BTN}`}>
+          <Navigation className="h-4 w-4" />
+          Directions
+        </button>
+        <button type="button" onClick={onShare} aria-label={`Share a link to ${building.name}`} className={`${actionBtn} ${outlineBtn(isNight)}`}>
+          <Share2 className="h-4 w-4" />
+          <span className="sr-only sm:not-sr-only">Share</span>
+        </button>
+        <button
+          type="button"
+          onClick={onToggleSave}
+          aria-pressed={isSaved}
+          aria-label={isSaved ? `Remove ${building.name} from saved places` : `Save ${building.name}`}
+          className={`${actionBtn} ${outlineBtn(isNight)}`}
+        >
+          <Star className={`h-4 w-4 ${isSaved ? "fill-amber-400 text-amber-500" : ""}`} />
+          <span className="sr-only sm:not-sr-only">{isSaved ? "Saved" : "Save"}</span>
+        </button>
       </div>
 
-      {building.departments.length > 0 && (
-        <div
-          className={`mt-2.5 text-xs ${
-            isNight ? "text-slate-300" : "text-slate-700"
-          }`}
-        >
-          <span className="font-medium">Departments: </span>
-          <span>{building.departments.join(", ")}</span>
+      {walkInfo && (
+        <p className={`mt-3 flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${border}`}>
+          <Footprints className={`h-4 w-4 shrink-0 ${isNight ? "text-teal-300" : "text-[#1D5C63]"}`} aria-hidden="true" />
+          <span>
+            <strong className="font-semibold">{formatWalkMinutes(walkInfo.seconds)} walk</strong>
+            <span className={muted}> · {formatMeters(walkInfo.distanceM)} from {walkInfo.fromLabel}</span>
+          </span>
+        </p>
+      )}
+
+      {details?.photo && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={details.photo.src}
+          alt={details.photo.alt}
+          loading="lazy"
+          className={`mt-3 aspect-video w-full rounded-xl border object-cover ${border}`}
+        />
+      )}
+
+      {!isPlace && (
+        <div className={`mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm ${muted}`}>
+          <span className="inline-flex items-center gap-1.5">
+            <Layers className="h-4 w-4" aria-hidden="true" />
+            {building.floors} {building.floors === 1 ? "floor" : "floors"}
+          </span>
+          {details?.hours && (
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="h-4 w-4" aria-hidden="true" />
+              {details.hours}
+            </span>
+          )}
         </div>
       )}
 
-      {building.places && building.places.length > 0 && (
-        <div className="mt-2.5">
-          <div
-            className={`mb-1 text-[11px] font-medium ${
-              isNight ? "text-slate-400" : "text-slate-600"
-            }`}
-          >
-            Places &amp; Facilities
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {building.places.map((place) => {
-              const pCat = CATEGORY_META[place.category] ?? CATEGORY_META.default;
-              return (
+      {(building.departments.length > 0 || places.length > 0) && (
+        <section className="mt-3.5">
+          <h3 className={sectionTitle}>Inside</h3>
+          <ul className="space-y-1 text-sm">
+            {building.departments.map((d) => (
+              <li key={`d-${d}`} className="flex items-start gap-2">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#1D5C63]" aria-hidden="true" />
+                {d}
+              </li>
+            ))}
+            {places.map((p) => (
+              <li key={`p-${p.name}`} className="flex items-start gap-2">
                 <span
-                  key={`${place.name}-${place.category}`}
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] ${
-                    isNight
-                      ? "border-slate-300/15 bg-slate-800/80 text-slate-200"
-                      : "border-slate-900/10 bg-white/80 text-slate-800"
-                  }`}
-                >
-                  <span
-                    className="h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: pCat.dotColor }}
-                  />
-                  <span>{place.name}</span>
-                </span>
-              );
-            })}
-          </div>
-        </div>
+                  className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: CATEGORY_META[p.category].dotColor }}
+                  aria-hidden="true"
+                />
+                {p.name}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {details?.highlights && details.highlights.length > 0 && (
+        <section className="mt-3.5">
+          <h3 className={sectionTitle}>Highlights</h3>
+          <ul className="space-y-1 text-sm">
+            {details.highlights.map((h) => (
+              <li key={h} className="flex items-start gap-2">
+                <Sparkles className={`mt-0.5 h-4 w-4 shrink-0 ${isNight ? "text-amber-300" : "text-amber-600"}`} aria-hidden="true" />
+                {h}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {details?.floorDirectory && details.floorDirectory.length > 0 && (
+        <section className="mt-3.5">
+          <h3 className={sectionTitle}>Floor guide</h3>
+          <dl className={`divide-y rounded-xl border text-sm ${border} ${isNight ? "divide-slate-300/10" : "divide-slate-900/8"}`}>
+            {details.floorDirectory.map((f) => (
+              <div key={f.level} className="flex gap-3 px-3 py-2">
+                <dt className="w-20 shrink-0 font-medium">{f.level}</dt>
+                <dd className={muted}>{f.items.join(", ")}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       )}
 
       {visibleTags.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {visibleTags.map((tag) => (
-            <span
-              key={tag}
-              className={`rounded-md border px-2 py-0.5 font-mono text-[11px] ${
-                isNight
-                  ? "border-slate-300/15 bg-slate-800/75 text-slate-300"
-                  : "border-slate-900/10 bg-slate-900/[0.04] text-slate-700"
-              }`}
-            >
-              {tag}
+        <div className="mt-3.5 flex flex-wrap gap-1.5" aria-label="Also known as">
+          {visibleTags.map((t) => (
+            <span key={t} className={`rounded-md border px-2 py-0.5 text-xs ${border} ${muted}`}>
+              {t}
             </span>
           ))}
         </div>
       )}
 
-      <div
-        className={`mt-3.5 flex items-center justify-between gap-2 border-t pt-3 ${
-          isNight ? "border-slate-300/10" : "border-slate-900/8"
-        }`}
-      >
-        <span
-          className={`min-w-0 truncate font-mono text-[11px] ${
-            isNight ? "text-slate-400" : "text-slate-500"
-          }`}
-        >
-          {building.id}
+      <div className={`mt-4 flex items-center justify-between gap-2 border-t pt-3 ${border}`}>
+        <span className={`min-w-0 truncate text-xs ${muted}`}>
+          {details?.source ? (
+            details.source.url ? (
+              <a href={details.source.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                Source: {details.source.label}
+              </a>
+            ) : (
+              <>Source: {details.source.label}</>
+            )
+          ) : (
+            "Data: OpenStreetMap contributors"
+          )}
         </span>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onRouteHere}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[#1D5C63] ${
-              isNight
-                ? "border-teal-400/35 bg-teal-400/15 text-teal-200 hover:bg-teal-400/25"
-                : "border-[#1D5C63]/30 bg-[#1D5C63]/10 text-[#1D5C63] hover:bg-[#1D5C63]/18"
-            }`}
-          >
-            <Navigation className="h-3.5 w-3.5" />
-            <span>Route here</span>
-          </button>
-          <button
-            type="button"
-            onClick={onFocus}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#1D5C63] px-3 text-xs font-medium text-white transition-all duration-150 hover:bg-[#174B51] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[#1D5C63]"
-          >
-            <Crosshair className="h-3.5 w-3.5" />
-            <span>Focus view</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onFocus}
+          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium transition-all duration-150 active:scale-[0.97] sm:h-9 ${outlineBtn(isNight)} ${FOCUS_RING}`}
+        >
+          <Crosshair className="h-4 w-4" />
+          Focus
+        </button>
       </div>
-    </aside>
+    </BottomSheet>
   );
 }

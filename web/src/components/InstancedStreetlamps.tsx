@@ -23,18 +23,20 @@ function buildStreetlampGeometries(): {
   pole: THREE.BufferGeometry;
   head: THREE.BufferGeometry;
 } {
-  // Slim 3-sided open post (6 tris) + cantilevered 3-sided hood (6 tris) + 3-sided bulb (6 tris) = 18 tris/lamp
-  const post = new THREE.CylinderGeometry(0.08, 0.13, 5.4, 3, 1, true);
+  const post = new THREE.CylinderGeometry(0.08, 0.13, 5.4, 6, 1, false);
   post.translate(0, 2.7, 0);
 
-  const hood = new THREE.CylinderGeometry(0.18, 0.18, 0.92, 3, 1, true);
-  hood.rotateX(Math.PI / 2 - 0.14);
-  hood.translate(0, 5.52, 0.45);
+  const arm = new THREE.BoxGeometry(0.1, 0.1, 1.35);
+  arm.rotateX(-0.18);
+  arm.translate(0, 5.46, 0.56);
 
-  const bulb = new THREE.CylinderGeometry(0.18, 0.22, 0.12, 3, 1, true);
-  bulb.translate(0, 5.42, 0.82);
+  const hood = new THREE.BoxGeometry(0.32, 0.09, 0.54);
+  hood.translate(0, 5.62, 1.2);
 
-  const poleParts = [post, hood].map((g) => {
+  const bulb = new THREE.BoxGeometry(0.28, 0.11, 0.46);
+  bulb.translate(0, 5.53, 1.2);
+
+  const poleParts = [post, arm, hood].map((g) => {
     const out = toFlatNonIndexed(g);
     g.dispose();
     return out;

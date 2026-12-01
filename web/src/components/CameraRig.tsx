@@ -4,14 +4,15 @@ import { useEffect, useRef, type ComponentRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
+import { useIsMobile } from "@/lib/ui";
 import type { CameraNavInput } from "./MapNavigationControls";
 import type { TourStop } from "@/data/tourStops";
-import type { BuildingMeta, RouteResult, SlabBoundsXZ, TerrainBounds } from "@/types/campus";
+import type { BuildingMeta, RouteResult, TerrainBounds } from "@/types/campus";
 
 type OrbitControlsHandle = ComponentRef<typeof OrbitControls>;
 
-export const DEFAULT_CAMERA_POSITION: [number, number, number] = [1080, 760, 1140];
-const DEFAULT_CAMERA_TARGET: [number, number, number] = [-90, 18, -110];
+export const DEFAULT_CAMERA_POSITION: [number, number, number] = [260, 290, 380];
+const DEFAULT_CAMERA_TARGET: [number, number, number] = [-80, 5, -40];
 
 interface CustomFocusTarget {
   center: [number, number, number];
@@ -26,7 +27,6 @@ interface CameraRigProps {
   tourBuilding: BuildingMeta | null;
   customFocusTarget?: CustomFocusTarget | null;
   terrainBounds?: TerrainBounds;
-  extendedBounds?: SlabBoundsXZ;
   navInputRef?: RefObject<CameraNavInput>;
   compassNeedleRef?: RefObject<HTMLDivElement | null>;
   debugMode?: boolean;
@@ -37,6 +37,41 @@ interface CameraRigProps {
   resetToken: number;
 }
 
+const PHONE_MAX_WIDTH = 767;
+const MAX_DISTANCE = 1150;
+/** Portrait phones see ~45% of the desktop width at the same distance, so allow pulling back further. */
+const MAX_DISTANCE_PHONE = 2000;
+
+function isPhoneViewport(): boolean {
+  return typeof window !== "undefined" && window.innerWidth <= PHONE_MAX_WIDTH;
+}
+
+/**
+ * Slide a look-at point along the ground so the subject appears `screenFracUp` of the viewport height
+ * above screen centre (negative = below), for a camera sitting at `offset` from the target. Used on phones,
+ * where a bottom sheet or the directions panel covers part of the screen.
+ */
+function shiftForPanel(
+  cx: number,
+  cz: number,
+  offset: [number, number, number],
+  screenFracUp: number,
+  cam: THREE.Camera | undefined,
+): [number, number] {
+  if (!(cam instanceof THREE.PerspectiveCamera) || screenFracUp === 0) {
+    return [cx, cz];
+  }
+  const [ox, oy, oz] = offset;
+  const viewDist = Math.hypot(ox, oy, oz);
+  const h = Math.hypot(ox, oz);
+  if (h < 1e-3) {
+    return [cx, cz];
+  }
+  const sinPitch = Math.max(0.2, oy / viewDist);
+  const d = (screenFracUp * 2 * viewDist * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))) / sinPitch;
+  return [cx + (ox / h) * d, cz + (oz / h) * d];
+}
+
 export default function CameraRig({
   selectedBuilding,
   activeRoute,
@@ -44,7 +79,6 @@ export default function CameraRig({
   tourBuilding,
   customFocusTarget,
   terrainBounds,
-  extendedBounds,
   navInputRef,
   compassNeedleRef,
   debugMode = false,
@@ -55,6 +89,8 @@ export default function CameraRig({
   resetToken,
 }: CameraRigProps) {
   const controlsRef = useRef<OrbitControlsHandle | null>(null);
+  const isPhone = useIsMobile();
+  const maxDistance = isPhone ? MAX_DISTANCE_PHONE : MAX_DISTANCE;
 
   const goalPosRef = useRef<THREE.Vector3 | null>(null);
   const goalTargetRef = useRef<THREE.Vector3 | null>(null);
@@ -74,7 +110,6 @@ export default function CameraRig({
     minY: -22,
     maxY: 132,
   };
-  const panBounds = extendedBounds ?? bounds;
 
   // Set initial camera overview target once controls mount
   useEffect(() => {
@@ -94,13 +129,18 @@ export default function CameraRig({
       return;
     }
     const controls = controlsRef.current;
-    const [cx, cy, cz] = selectedBuilding.center;
-    const target = new THREE.Vector3(cx, cy, cz);
-
+    const [bcx, cy, bcz] = selectedBuilding.center;
     const dist = Math.max(
       85,
       Math.min(230, selectedBuilding.boundingRadius * 2.55),
     );
+
+    // On phones the details sheet covers the lower half of the screen: keep the building in the band
+    // between the toolbar and the sheet (~16% above centre).
+    const [cx, cz] = isPhoneViewport()
+      ? shiftForPanel(bcx, bcz, [dist * 0.56, dist * 0.62, dist * 0.58], 0.16, controls?.object)
+      : [bcx, bcz];
+    const target = new THREE.Vector3(cx, cy, cz);
     const pos = new THREE.Vector3(
       THREE.MathUtils.clamp(cx + dist * 0.56, bounds.minX + 40, bounds.maxX - 40),
       Math.max(cy + 24, cy + dist * 0.62),
@@ -140,10 +180,13 @@ export default function CameraRig({
     }
     const baseCenter =
       activeTourStop.targetOverride ?? tourBuilding?.center ?? [0, 5, 0];
-    const [cx, cy, cz] = baseCenter;
-    const target = new THREE.Vector3(cx, cy, cz);
-
+    const [tcx, cy, tcz] = baseCenter;
     const offset = activeTourStop.cameraOffset ?? [120, 108, 128];
+    // The tour card covers the lower half on phones; frame the stop in the upper band instead.
+    const [cx, cz] = isPhoneViewport()
+      ? shiftForPanel(tcx, tcz, offset, 0.2, controlsRef.current?.object)
+      : [tcx, tcz];
+    const target = new THREE.Vector3(cx, cy, cz);
     const pos = new THREE.Vector3(
       THREE.MathUtils.clamp(cx + offset[0], bounds.minX + 40, bounds.maxX - 40),
       Math.max(cy + 24, cy + offset[1]),
@@ -182,13 +225,36 @@ export default function CameraRig({
       return;
     }
     const controls = controlsRef.current;
-    const [cx, cy, cz] = activeRoute.bounds.center;
-    const target = new THREE.Vector3(cx, cy, cz);
+    const [rcx, cy, rcz] = activeRoute.bounds.center;
 
-    const dist = Math.max(
-      125,
-      Math.min(680, activeRoute.bounds.radius * 2.35),
-    );
+    // On wide screens the directions panel covers the left ~400px, so frame the route in the area to its
+    // right: zoom out a little and slide the look-at point toward screen-left of the route centre.
+    const viewportW = typeof window !== "undefined" ? window.innerWidth : 0;
+    const phone = isPhoneViewport();
+    const panelFrac = !phone && viewportW > 0 ? Math.min(0.45, 424 / viewportW) : 0;
+    const cam = controls?.object;
+    // Phones: the route must fit the narrow width and the lower half of the screen, so size the distance
+    // from the camera's real horizontal/vertical field of view instead of the desktop rule of thumb.
+    let dist = Math.max(125, Math.min(680, activeRoute.bounds.radius * 2.35 * (1 + panelFrac * 0.7)));
+    if (phone && cam instanceof THREE.PerspectiveCamera) {
+      const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+      const tanH = tanV * cam.aspect;
+      const fit = (activeRoute.bounds.radius * 1.1) / Math.min(tanH, tanV * 0.5);
+      dist = Math.max(160, Math.min(MAX_DISTANCE_PHONE * 0.95, fit) / Math.hypot(0.45, 0.74, 0.55));
+    }
+    // Phones: the directions panel covers the top half, so show the route in the lower band.
+    let [cx, cz] = phone ? shiftForPanel(rcx, rcz, [dist * 0.45, dist * 0.74, dist * 0.55], -0.22, cam) : [rcx, rcz];
+    if (panelFrac > 0 && cam instanceof THREE.PerspectiveCamera) {
+      const viewDist = dist * Math.hypot(0.45, 0.74, 0.55);
+      const visibleW = 2 * viewDist * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect;
+      const shift = visibleW * panelFrac * 0.5;
+      // Screen-right for a camera looking along (-0.45, -0.74, -0.55) is (0.55, 0, -0.45) normalised.
+      const rx = 0.55 / Math.hypot(0.55, 0.45);
+      const rz = -0.45 / Math.hypot(0.55, 0.45);
+      cx -= rx * shift;
+      cz -= rz * shift;
+    }
+    const target = new THREE.Vector3(cx, cy, cz);
     const pos = new THREE.Vector3(
       THREE.MathUtils.clamp(cx + dist * 0.45, bounds.minX + 40, bounds.maxX - 40),
       Math.max(cy + 48, cy + dist * 0.74),
@@ -285,13 +351,13 @@ export default function CameraRig({
     }
     const tx = THREE.MathUtils.clamp(
       controls.target.x,
-      panBounds.minX + 180,
-      panBounds.maxX - 180,
+      bounds.minX + 100,
+      bounds.maxX - 100,
     );
     const tz = THREE.MathUtils.clamp(
       controls.target.z,
-      panBounds.minZ + 180,
-      panBounds.maxZ - 180,
+      bounds.minZ + 100,
+      bounds.maxZ - 100,
     );
     const ty = THREE.MathUtils.clamp(controls.target.y, -5, 85);
     const target = new THREE.Vector3(tx, ty, tz);
@@ -310,7 +376,7 @@ export default function CameraRig({
     goalTargetRef.current = target;
     goalPosRef.current = pos;
     isFlyingRef.current = true;
-  }, [topDownNonce, panBounds.minX, panBounds.maxX, panBounds.minZ, panBounds.maxZ]);
+  }, [topDownNonce, bounds.minX, bounds.maxX, bounds.minZ, bounds.maxZ]);
 
   // Keyboard navigation (Arrows / WASD pan, Q / E rotate, +/- zoom, Shift+Drag trackpad rotate)
   useEffect(() => {
@@ -461,8 +527,8 @@ export default function CameraRig({
         const dx = (fx * nf + rx * nr) * speed * dt;
         const dz = (fz * nf + rz * nr) * speed * dt;
 
-        const nextTx = THREE.MathUtils.clamp(controls.target.x + dx, panBounds.minX + 180, panBounds.maxX - 180);
-        const nextTz = THREE.MathUtils.clamp(controls.target.z + dz, panBounds.minZ + 180, panBounds.maxZ - 180);
+        const nextTx = THREE.MathUtils.clamp(controls.target.x + dx, bounds.minX + 100, bounds.maxX - 100);
+        const nextTz = THREE.MathUtils.clamp(controls.target.z + dz, bounds.minZ + 100, bounds.maxZ - 100);
         const appliedDx = nextTx - controls.target.x;
         const appliedDz = nextTz - controls.target.z;
         controls.target.x = nextTx;
@@ -485,7 +551,7 @@ export default function CameraRig({
         const off = cam.position.clone().sub(controls.target);
         const curLen = off.length();
         const factor = Math.exp(-zoomIn * 1.35 * dt - stepZoom * 0.22);
-        const nextLen = THREE.MathUtils.clamp(curLen * factor, 18, 3100);
+        const nextLen = THREE.MathUtils.clamp(curLen * factor, 18, maxDistance);
         if (curLen > 0.01) {
           off.multiplyScalar(nextLen / curLen);
           cam.position.copy(controls.target).add(off);
@@ -508,16 +574,16 @@ export default function CameraRig({
       }
     }
 
-    // Keep pan target within expanded slab bounds and above terrain datum
+    // Keep pan target within campus bounds and above terrain datum
     controls.target.x = THREE.MathUtils.clamp(
       controls.target.x,
-      panBounds.minX + 180,
-      panBounds.maxX - 180,
+      bounds.minX + 100,
+      bounds.maxX - 100,
     );
     controls.target.z = THREE.MathUtils.clamp(
       controls.target.z,
-      panBounds.minZ + 180,
-      panBounds.maxZ - 180,
+      bounds.minZ + 100,
+      bounds.maxZ - 100,
     );
     controls.target.y = THREE.MathUtils.clamp(controls.target.y, -5, 85);
 
@@ -561,7 +627,7 @@ export default function CameraRig({
       minPolarAngle={debugMode ? 0.02 : 0.2}
       maxPolarAngle={Math.PI / 2 - 0.14}
       minDistance={18}
-      maxDistance={3100}
+      maxDistance={maxDistance}
       onStart={() => {
         isFlyingRef.current = false;
       }}

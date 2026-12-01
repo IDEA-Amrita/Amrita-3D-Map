@@ -7,7 +7,6 @@ import * as THREE from "three";
 import CampusModel from "./CampusModel";
 import CameraRig, { DEFAULT_CAMERA_POSITION } from "./CameraRig";
 import { DevPerfProbe, type DevPerfStats } from "./DevPerfMonitor";
-import DioramaStudioBase from "./DioramaStudioBase";
 import InstancedStreetlamps from "./InstancedStreetlamps";
 import InstancedTrees from "./InstancedTrees";
 import LandmarkLabels from "./LandmarkLabels";
@@ -18,6 +17,7 @@ import PolygonTracerLayer from "./PolygonTracerLayer";
 import RouteRibbon from "./RouteRibbon";
 import SatelliteOverlay from "./SatelliteOverlay";
 import SkyDome from "./SkyDome";
+import UserLocationMarker, { type UserLocation3D } from "./UserLocationMarker";
 import type { TourStop } from "@/data/tourStops";
 import { useRenderProfile } from "@/lib/deviceProfile";
 import type { SolarLightingState } from "@/lib/solar";
@@ -27,7 +27,6 @@ import type {
   InspectableFeature,
   OverturePoi,
   RouteResult,
-  SlabBoundsXZ,
   StreetlampsData,
   TerrainBounds,
   TreesData,
@@ -53,7 +52,6 @@ interface CampusCanvasProps {
   treesData: TreesData | null;
   lampsData: StreetlampsData | null;
   terrainBounds?: TerrainBounds;
-  extendedBounds?: SlabBoundsXZ;
   navInputRef?: RefObject<CameraNavInput>;
   compassNeedleRef?: RefObject<HTMLDivElement | null>;
   lighting: SolarLightingState;
@@ -92,6 +90,7 @@ interface CampusCanvasProps {
   onProgress: (pct: number) => void;
   onReady: () => void;
   onDevStats?: (stats: DevPerfStats) => void;
+  userLocation?: UserLocation3D | null;
 }
 
 class EnvErrorBoundary extends Component<
@@ -139,7 +138,6 @@ export default function CampusCanvas({
   treesData,
   lampsData,
   terrainBounds,
-  extendedBounds,
   navInputRef,
   compassNeedleRef,
   lighting,
@@ -178,6 +176,7 @@ export default function CampusCanvas({
   onProgress,
   onReady,
   onDevStats,
+  userLocation = null,
 }: CampusCanvasProps) {
   const profile = useRenderProfile();
 
@@ -197,7 +196,7 @@ export default function CampusCanvas({
           position: DEFAULT_CAMERA_POSITION,
           fov: 42,
           near: 2,
-          far: 9000,
+          far: 4500,
         }}
         gl={{
           antialias: true,
@@ -311,12 +310,6 @@ export default function CampusCanvas({
         )}
 
         <InstancedTrees treesData={treesData} simple={profile.simpleTrees} />
-        <DioramaStudioBase
-          buildings={buildings}
-          terrainBounds={terrainBounds}
-          extendedBounds={extendedBounds}
-          lighting={lighting}
-        />
         <InstancedStreetlamps
           lampsData={lampsData}
           nightFactor={lighting.nightFactor}
@@ -333,6 +326,7 @@ export default function CampusCanvas({
           onSelect={onSelectLandmark}
         />
         {activeRoute && <RouteRibbon route={activeRoute} />}
+        {userLocation && <UserLocationMarker location={userLocation} />}
 
         <CameraRig
           selectedBuilding={selectedBuilding}
@@ -341,7 +335,6 @@ export default function CampusCanvas({
           tourBuilding={tourBuilding}
           customFocusTarget={customFocusTarget}
           terrainBounds={terrainBounds}
-          extendedBounds={extendedBounds}
           navInputRef={navInputRef}
           compassNeedleRef={compassNeedleRef}
           debugMode={debugMode}

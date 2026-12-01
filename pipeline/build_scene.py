@@ -72,44 +72,29 @@ from hero_models import (  # noqa: E402
 
 FOUNDATION_SINK_M = 3.0
 FLOOR_HEIGHT_M = 3.6
-TERRAIN_SKIRT_DEPTH_M = 64.0
-TERRAIN_EDGE_MARGIN_M = 28.0
+TERRAIN_SKIRT_DEPTH_M = 34.0
+TERRAIN_EDGE_MARGIN_M = 25.0
 
-# Generous 4-sided expanded diorama bounds + deeper W/N Western Ghats L-corner backdrop
-SLAB_MIN_X = -1420.0
-SLAB_MAX_X = 1260.0
-SLAB_MIN_Y = -940.0
-SLAB_MAX_Y = 1440.0
-CAMPUS_FLAT_MIN_X = -690.0
-CAMPUS_FLAT_MAX_X = 744.0
-CAMPUS_FLAT_MIN_Y = -451.0
-CAMPUS_FLAT_MAX_Y = 605.0
-TERRAIN_GRID_NX = 74
-TERRAIN_GRID_NY = 66
-APPROACH_ROAD_IDS = {"way/128964701", "way/85242110", "way/1179956460"}
+EXTEND_SHORT_M = (60.0, 145.0, 265.0, 420.0)
+EXTEND_MOUNTAIN_M = (60.0, 140.0, 240.0, 380.0, 540.0, 740.0, 980.0, 1250.0)
 
 GARDEN_PALM_SHADE, GARDEN_TREE_SHADE = 5, 4  # light greens in the web viewer's tree palettes
-TARGET_TREE_COUNT = 1440
-MIN_TREE_COUNT = 1390
-MAX_TREE_COUNT = 1440  # low-poly lush groves (16 tris/canopy) keeping live Three.js scene strictly < 160k tris
+TARGET_TREE_COUNT = 2800
+MIN_TREE_COUNT = 2520
+MAX_TREE_COUNT = 3150  # headroom above the scatter target for hand-placed site trees (tennis courts, avenue)
 
-# Amrita South Indian institutional maquette palette (sRGB hex, sunlit museum diorama)
+# Amrita South Indian institutional maquette palette (sRGB hex, sampled from reference photos)
 PALETTE: dict[str, str] = {
-    # Sunlit Ettimadai meadow greens, rocky Western Ghats cliffs & cool aerial crest haze
-    "terrain_campus": "#9CC96D",
-    "terrain_meadow": "#B2D67D",
-    "terrain_park": "#8BC065",
-    "terrain_emerald": "#7DB064",
-    "terrain_mountain_mid": "#6B9D5B",
-    "terrain_rock_lo": "#ABA79D",
-    "terrain_rock_hi": "#C2BEB2",
-    "terrain_mountain_peak": "#9BB7AA",
+    # Sunlit Ettimadai tropical greens & Bouluvampatty Western Ghats foothills
+    "terrain_campus": "#6EAA59",
+    "terrain_park": "#5BA54F",
+    "terrain_emerald": "#3E8349",
+    "terrain_mountain_mid": "#396456",
+    "terrain_mountain_peak": "#5A787E",
+    "terrain_meadow": "#7FB461",
     "terrain_red_earth": "#CAB08E",
-    "terrain_courtyard": "#E4DAC8",
-    "terrain_turf_lip": "#6DA84D",
-    "terrain_subsoil_top": "#D4CCBE",
-    "terrain_subsoil_bot": "#B8AF9E",
-    "terrain_skirt": "#C6BEB0",
+    "terrain_courtyard": "#DFD5C3",
+    "terrain_skirt": "#4F5A54",
     # Water, pool, sports, plazas & planters
     "water_pond": "#3893C6",
     "pool_water": "#1CB5D8",
@@ -311,7 +296,8 @@ def _upsample_1d_catmull_rom(vals: np.ndarray) -> np.ndarray:
 
 
 class TerrainSurface:
-    """Graded campus tabletop slab with tightly cropped S/E front and L-shaped W/N Western Ghats ridges."""
+    """Upsampled campus terrain extended northward/northwestward into Bouluvampatty Western Ghats."""
+    """Graded upsampled campus terrain extended northward/northwestward into Bouluvampatty Western Ghats."""
 
     def __init__(
         self,
@@ -322,6 +308,8 @@ class TerrainSurface:
         raw_osm: dict[str, Any] | None = None,
     ) -> None:
         raw_z = np.asarray(elevations, dtype=float) - datum_m
+        up_rows = _upsample_1d_catmull_rom(raw_z)
+        core_zs: np.ndarray = _upsample_1d_catmull_rom(up_rows.T).T
         up_rows = terrain_utils.upsample_1d_catmull_rom(raw_z)
         up_zs: np.ndarray = terrain_utils.upsample_1d_catmull_rom(up_rows.T).T
 
@@ -330,99 +318,79 @@ class TerrainSurface:
         west_x = latlon_to_blender_xy(config.ORIGIN[0], lons[0])[0]
         east_x = latlon_to_blender_xy(config.ORIGIN[0], lons[-1])[0]
 
+        c_ny, c_nx = core_zs.shape
         c_ny, c_nx = up_zs.shape
-        raw_core_xs = np.linspace(west_x, east_x, c_nx)
-        raw_core_ys = np.linspace(south_y, north_y, c_ny)
-        core_zs = terrain_utils.grade_core_terrain_pads(raw_core_xs, raw_core_ys, up_zs, raw_osm)
-        raw_min_x, raw_max_x = float(raw_core_xs[0]), float(raw_core_xs[-1])
-        raw_min_y, raw_max_y = float(raw_core_ys[0]), float(raw_core_ys[-1])
+        core_xs = np.linspace(west_x, east_x, c_nx)
+        core_ys = np.linspace(south_y, north_y, c_ny)
+        core_zs = terrain_utils.grade_core_terrain_pads(core_xs, core_ys, up_zs, raw_osm)
 
-        self.core_min_x = max(raw_min_x, CAMPUS_FLAT_MIN_X)
-        self.core_max_x = min(raw_max_x, CAMPUS_FLAT_MAX_X)
-        self.core_min_y = max(raw_min_y, CAMPUS_FLAT_MIN_Y)
-        self.core_max_y = min(raw_max_y, CAMPUS_FLAT_MAX_Y)
+        self.core_min_x = float(core_xs[0])
+        self.core_max_x = float(core_xs[-1])
+        self.core_min_y = float(core_ys[0])
+        self.core_max_y = float(core_ys[-1])
 
-        self.xs = np.linspace(SLAB_MIN_X, SLAB_MAX_X, TERRAIN_GRID_NX)
-        self.ys = np.linspace(SLAB_MIN_Y, SLAB_MAX_Y, TERRAIN_GRID_NY)
+        pad_west = [self.core_min_x - d for d in reversed(EXTEND_MOUNTAIN_M)]
+        pad_east = [self.core_max_x + d for d in EXTEND_SHORT_M]
+        pad_south = [self.core_min_y - d for d in reversed(EXTEND_SHORT_M)]
+        pad_north = [self.core_max_y + d for d in EXTEND_MOUNTAIN_M]
+
+        self.xs = np.concatenate([pad_west, core_xs, pad_east])
+        self.ys = np.concatenate([pad_south, core_ys, pad_north])
 
         ext_ny, ext_nx = len(self.ys), len(self.xs)
         self.zs = np.empty((ext_ny, ext_nx), dtype=float)
 
-        def _sample_core(x: float, y: float) -> float:
-            cx = min(max(x, raw_min_x), raw_max_x)
-            cy = min(max(y, raw_min_y), raw_max_y)
-            fx = (cx - raw_min_x) / (raw_max_x - raw_min_x) * (c_nx - 1)
-            fy = (cy - raw_min_y) / (raw_max_y - raw_min_y) * (c_ny - 1)
-            c_idx = min(max(int(math.floor(fx)), 0), c_nx - 2)
-            r_idx = min(max(int(math.floor(fy)), 0), c_ny - 2)
-            u, v = fx - c_idx, fy - r_idx
-            z00, z10 = core_zs[r_idx, c_idx], core_zs[r_idx, c_idx + 1]
-            z01, z11 = core_zs[r_idx + 1, c_idx], core_zs[r_idx + 1, c_idx + 1]
-            z_val = z00 + u * (z10 - z00) + v * (z11 - z10) if u >= v else z00 + v * (z01 - z00) + u * (z11 - z01)
-            return float(z_val)
+        def _sample_core(x: float, y: float) -> tuple[float, float, float]:
+            cx = min(max(x, self.core_min_x), self.core_max_x)
+            cy = min(max(y, self.core_min_y), self.core_max_y)
+            fx = (cx - self.core_min_x) / (self.core_max_x - self.core_min_x) * (c_nx - 1)
+            fy = (cy - self.core_min_y) / (self.core_max_y - self.core_min_y) * (c_ny - 1)
+            c = min(max(int(math.floor(fx)), 0), c_nx - 2)
+            r = min(max(int(math.floor(fy)), 0), c_ny - 2)
+            u, v = fx - c, fy - r
+            z00, z10 = core_zs[r, c], core_zs[r, c + 1]
+            z01, z11 = core_zs[r + 1, c], core_zs[r + 1, c + 1]
+            z = z00 + u * (z10 - z00) + v * (z11 - z10) if u >= v else z00 + v * (z01 - z00) + u * (z11 - z01)
+            return float(z), cx, cy
 
-        # Overlapping secondary peak anchors framing the deeper L-shaped W & N Western Ghats corner (~245-285m max crest)
-        peak_massifs = (
-            (-160.0, 1240.0, 280.0, 56.0),   # North central ridge behind AB-3/Adithi
-            (420.0, 1260.0, 310.0, 46.0),    # North-east foothill crest
-            (960.0, 1260.0, 300.0, 32.0),    # Far NE gentle foothill spur
-            (-680.0, 1290.0, 330.0, 70.0),   # North-west ridge mass
-            (-1260.0, 1300.0, 390.0, 96.0),  # NW corner peak cleanly rising above valley below clouds
-            (-1260.0, 820.0, 290.0, 74.0),   # West-north ridge
-            (-1270.0, 260.0, 300.0, 54.0),   # West central flank
-            (-1220.0, -180.0, 260.0, 28.0),  # West-south spur tapering cleanly into rolling SW meadow
-        )
+        dx_step = (self.core_max_x - self.core_min_x) / (c_nx - 1)
+        dy_step = (self.core_max_y - self.core_min_y) / (c_ny - 1)
+        pad_w_n = len(EXTEND_MOUNTAIN_M)
+        pad_s_n = len(EXTEND_SHORT_M)
 
         for r in range(ext_ny):
             y = float(self.ys[r])
             for c in range(ext_nx):
                 x = float(self.xs[c])
-                ax = min(max(x, self.core_min_x), self.core_max_x)
-                ay = min(max(y, self.core_min_y), self.core_max_y)
-                z_anchor = _sample_core(ax, ay)
-                if abs(x - ax) <= 1e-6 and abs(y - ay) <= 1e-6:
-                    # Strictly unchanged campus core elevation (0 mm impact on buildings, roads, or grounds!)
-                    self.zs[r, c] = _sample_core(x, y)
-                    continue
+                if pad_s_n <= r < pad_s_n + c_ny and pad_w_n <= c < pad_w_n + c_nx:
+                    self.zs[r, c] = core_zs[r - pad_s_n, c - pad_w_n]
+                else:
+                    edge_z, cx, cy = _sample_core(x, y)
+                    ox, oy = x - cx, y - cy
+                    dist = math.hypot(ox, oy)
+                    nx_dir = ox / dist if dist > 1e-6 else 0.0
+                    ny_dir = oy / dist if dist > 1e-6 else 0.0
 
-                dx_w = max(0.0, self.core_min_x - x)
-                dx_e = max(0.0, x - self.core_max_x)
-                dy_n = max(0.0, y - self.core_max_y)
-                dy_s = max(0.0, self.core_min_y - y)
-                dist_out = math.hypot(max(dx_w, dx_e), max(dy_n, dy_s))
+                    z_in, _, _ = _sample_core(cx - nx_dir * dx_step, cy - ny_dir * dy_step)
+                    out_slope = max(-0.02, min(0.11, (edge_z - z_in) / max(dx_step, dy_step)))
+                    damped = out_slope * 130.0 * (1.0 - math.exp(-dist / 160.0))
 
-                # Gentle natural rolling undulations across expanded South, East & SW outskirts
-                outskirt_undul = smoothstep(0.0, 240.0, dist_out) * (
-                    3.8 * math.sin(0.0055 * x + 0.004 * y) * math.cos(0.0045 * x - 0.005 * y)
-                    + 2.0 * math.sin(0.009 * x - 0.007 * y)
-                    - 1.0
-                )
+                    # Dramatic Bouluvampatty Western Ghats mountain backdrop rising N & NW
+                    north_w = smoothstep(-320.0, 320.0, y)
+                    west_w = smoothstep(280.0, -400.0, x)
+                    mtn_mask = min(1.0, max(north_w * 0.98, west_w * 0.80) + 0.28 * north_w * west_w)
 
-                mtn_add = 0.0
-                if dx_w > 1e-6 or dy_n > 1e-6:
-                    dist_mtn = math.hypot(dx_w, dy_n)
-                    foothill_ramp = smoothstep(0.0, 280.0, dist_mtn)
-                    ridge_ramp = smoothstep(105.0, 680.0, dist_mtn)
+                    r1 = 1.0 - abs(math.sin(0.0028 * x + 0.0041 * y + 0.55))
+                    r2 = 1.0 - abs(math.sin(0.0052 * x - 0.0033 * y + 1.35))
+                    r3 = 0.5 + 0.5 * math.cos(0.0088 * x + 0.0072 * y)
+                    ridge = 0.54 * (r1 ** 1.35) + 0.31 * (r2 ** 1.3) + 0.15 * r3
 
-                    r1 = 1.0 - abs(math.sin(0.0031 * x + 0.0044 * y + 0.45))
-                    r2 = 1.0 - abs(math.sin(0.0061 * x - 0.0037 * y + 1.30))
-                    r3 = 1.0 - abs(math.cos(0.0108 * x + 0.0085 * y - 0.70))
-                    ridged = 0.52 * (r1 ** 1.55) + 0.32 * (r2 ** 1.45) + 0.16 * (r3 ** 1.25)
-
-                    peak_add = 0.0
-                    for px, py, rad, amp in peak_massifs:
-                        d2 = ((x - px) ** 2 + (y - py) ** 2) / (rad * rad)
-                        if d2 < 2.2:
-                            peak_add += amp * math.exp(-d2 * 1.45)
-
-                    rolling_foothills = foothill_ramp * (10.0 + 18.0 * (0.5 + 0.5 * math.sin(0.009 * x) * math.cos(0.009 * y)))
-                    main_ridges = ridge_ramp * (18.0 + 44.0 * ridged + peak_add)
-                    front_taper = smoothstep(-520.0, -100.0, y) if dx_w > dy_n else 1.0
-                    east_taper = smoothstep(1340.0, 640.0, x) if dy_n > dx_w else 1.0
-                    sw_fade = smoothstep(-620.0, -320.0, y) if dy_n <= 1e-6 else 1.0
-                    mtn_add = (rolling_foothills + main_ridges) * (0.25 + 0.75 * front_taper) * (0.35 + 0.65 * east_taper) * sw_fade
-
-                self.zs[r, c] = z_anchor + outskirt_undul + mtn_add
+                    ramp = smoothstep(25.0, 1180.0, dist)
+                    mtn_lift = mtn_mask * ramp * (230.0 + 245.0 * ridge)
+                    plain_undul = (1.0 - mtn_mask) * smoothstep(25.0, 320.0, dist) * (
+                        3.5 * math.sin(0.011 * x + 0.009 * y) + 2.2 * math.cos(0.017 * x - 0.013 * y)
+                    )
+                    self.zs[r, c] = edge_z + damped + mtn_lift + plain_undul
 
         self.min_x = float(self.xs[0])
         self.max_x = float(self.xs[-1])
@@ -430,13 +398,6 @@ class TerrainSurface:
         self.max_y = float(self.ys[-1])
         self.min_z = float(np.min(self.zs))
         self.max_z = float(np.max(self.zs))
-        self.skirt_base_z = float(self.min_z - TERRAIN_SKIRT_DEPTH_M)
-
-    def normal_y(self, x: float, y: float, step_m: float = 12.0) -> float:
-        """Compute upward normal component (1.0 = flat, smaller = steeper) for slope coloring/tree filtering."""
-        dzdx = (self.sample(x + step_m, y) - self.sample(x - step_m, y)) / (2.0 * step_m)
-        dzdy = (self.sample(x, y + step_m) - self.sample(x, y - step_m)) / (2.0 * step_m)
-        return 1.0 / math.sqrt(1.0 + dzdx * dzdx + dzdy * dzdy)
 
     def sample(self, x: float, y: float) -> float:
         """Sample exact height on the triangulated terrain surface at Blender (x, y), with local grading."""
@@ -964,24 +925,20 @@ def build_terrain_object(
     mat_ground: bpy.types.Material,
     mat_skirt: bpy.types.Material,
 ) -> tuple[bpy.types.Object, list[tuple[str, tuple[float, float, float, float], list[list[tuple[float, float]]]]]]:
-    """Build Western Ghats L-corner mountain diorama, slope/rock vertex colors & 2-layer cutaway skirt."""
+    """Build Western Ghats mountain backdrop + lush tropical terrain with vertex colors."""
     bm = bmesh.new()
     col_layer = bm.loops.layers.color.new("Color")
     ny, nx = terrain.zs.shape
 
     c_campus = srgb_hex_to_linear_rgba(PALETTE["terrain_campus"])
-    c_meadow = srgb_hex_to_linear_rgba(PALETTE["terrain_meadow"])
     c_park = srgb_hex_to_linear_rgba(PALETTE["terrain_park"])
     c_emerald = srgb_hex_to_linear_rgba(PALETTE["terrain_emerald"])
     c_mtn_mid = srgb_hex_to_linear_rgba(PALETTE["terrain_mountain_mid"])
-    c_rock_lo = srgb_hex_to_linear_rgba(PALETTE["terrain_rock_lo"])
-    c_rock_hi = srgb_hex_to_linear_rgba(PALETTE["terrain_rock_hi"])
     c_mtn_peak = srgb_hex_to_linear_rgba(PALETTE["terrain_mountain_peak"])
+    c_meadow = srgb_hex_to_linear_rgba(PALETTE["terrain_meadow"])
     c_earth = srgb_hex_to_linear_rgba(PALETTE["terrain_red_earth"])
     c_courtyard = srgb_hex_to_linear_rgba(PALETTE["terrain_courtyard"])
-    c_turf_lip = srgb_hex_to_linear_rgba(PALETTE["terrain_turf_lip"])
-    c_sub_top = srgb_hex_to_linear_rgba(PALETTE["terrain_subsoil_top"])
-    c_sub_bot = srgb_hex_to_linear_rgba(PALETTE["terrain_subsoil_bot"])
+    c_skirt = srgb_hex_to_linear_rgba(PALETTE["terrain_skirt"])
 
     green_entries: list[tuple[str, tuple[float, float, float, float], list[list[tuple[float, float]]]]] = []
     priority_order = {"grass": 0, "park": 0, "garden": 0, "wood": 1, "forest": 1, "farmland": 2}
@@ -1021,80 +978,60 @@ def build_terrain_object(
             dzdx = (float(terrain.zs[r, c1]) - float(terrain.zs[r, c0])) / dx_span
             dzdy = (float(terrain.zs[r1, c]) - float(terrain.zs[r0, c])) / dy_span
             slope = math.hypot(dzdx, dzdy)
-            ny_up = 1.0 / math.sqrt(1.0 + dzdx * dzdx + dzdy * dzdy)
 
             cx = min(max(x, terrain.core_min_x), terrain.core_max_x)
             cy = min(max(y, terrain.core_min_y), terrain.core_max_y)
             dist_out = math.hypot(x - cx, y - cy)
 
-            # 1. Warm sunlit tabletop campus meadow green + subtle meadow-to-olive outskirts texture
-            meadow_var = 0.5 + 0.5 * math.sin(0.008 * x + 0.006 * y) * math.cos(0.007 * x - 0.009 * y)
-            col = mix_linear_rgba(c_campus, c_meadow, 0.58 * meadow_var)
-            if dist_out > 0.0 and z < 38.0:
-                patch_var = 0.5 + 0.5 * math.sin(0.0055 * x - 0.0045 * y + 0.8) * math.cos(0.0065 * x + 0.005 * y)
-                olive_var = smoothstep(0.55, 0.92, 0.5 + 0.5 * math.sin(0.004 * x + 0.007 * y))
-                col = mix_linear_rgba(col, c_park, 0.55 * smoothstep(20.0, 260.0, dist_out) * patch_var)
-                col = mix_linear_rgba(col, c_emerald, 0.42 * smoothstep(90.0, 420.0, dist_out) * olive_var)
+            col = c_campus
 
-            # 2. Rolling foothills & mid mountain sage/olive slopes
-            hill_t = max(smoothstep(0.08, 0.24, slope), smoothstep(16.0, 62.0, z))
-            mtn_side_t = smoothstep(140.0, 340.0, math.hypot(max(0.0, terrain.core_min_x - x), max(0.0, y - terrain.core_max_y)))
-            col = mix_linear_rgba(col, c_emerald, 0.86 * max(hill_t, mtn_side_t * 0.68))
-            col = mix_linear_rgba(col, c_mtn_mid, 0.90 * smoothstep(45.0, 125.0, z))
+            # Tropical hillside emerald & Bouluvampatty mountain ridge tones
+            hill_t = max(smoothstep(0.055, 0.18, slope), smoothstep(9.0, 32.0, z))
+            outer_t = smoothstep(0.0, 90.0, dist_out)
+            col = mix_linear_rgba(col, c_emerald, 0.90 * max(hill_t, outer_t))
+            col = mix_linear_rgba(col, c_mtn_mid, 0.92 * smoothstep(28.0, 95.0, z))
+            col = mix_linear_rgba(col, c_mtn_peak, 0.90 * smoothstep(85.0, 290.0, z))
 
-            # 3. Exposed limestone/granite rock cliffs on steep slopes (`normal.y` below threshold)
-            rock_slope_t = smoothstep(0.89, 0.77, ny_up) * smoothstep(26.0, 56.0, z)
-            rock_crest_t = smoothstep(160.0, 225.0, z) * 0.36
-            rock_t = min(1.0, max(rock_slope_t, rock_crest_t))
-            if rock_t > 0.01:
-                rock_shade = mix_linear_rgba(c_rock_lo, c_rock_hi, 0.5 + 0.5 * math.sin(0.013 * x - 0.011 * y))
-                col = mix_linear_rgba(col, rock_shade, rock_t)
+            # OSM landcover tints inside campus
+            for subtype, (gx0, gy0, gx1, gy1), rings in green_entries:
+                if gx0 <= x <= gx1 and gy0 <= y <= gy1 and point_in_polygon(x, y, rings):
+                    if subtype in {"farmland", "meadow", "orchard"}:
+                        col = mix_linear_rgba(col, c_meadow, 0.72)
+                    elif subtype in {"wood", "forest", "scrub"}:
+                        col = mix_linear_rgba(col, c_mtn_mid, 0.70)
+                    else:
+                        col = mix_linear_rgba(col, c_park, 0.80)
+                    break
 
-            # 4. Subtle cool misty blue-green aerial haze restricted to highest/farthest NW crests
-            dist_nw = math.hypot(x - terrain.min_x, terrain.max_y - y)
-            far_corner_t = smoothstep(880.0, 160.0, dist_nw)
-            haze_t = min(0.55, smoothstep(125.0, 220.0, z) * (0.36 + 0.28 * far_corner_t))
-            col = mix_linear_rgba(col, c_mtn_peak, haze_t)
+            # Subtle warm red-earth shoulders near campus footpaths
+            if dist_out < 1.0 and slope < 0.14:
+                min_fp_d2 = 9999.0
+                for fx0, fy0, fx1, fy1, pts in footpath_aabbs:
+                    if fx0 <= x <= fx1 and fy0 <= y <= fy1:
+                        for i in range(len(pts) - 1):
+                            d2 = dist_point_to_segment_sq(x, y, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])
+                            if d2 < min_fp_d2:
+                                min_fp_d2 = d2
+                if min_fp_d2 < 225.0:
+                    fp_t = 0.28 * smoothstep(15.0, 2.0, math.sqrt(min_fp_d2))
+                    col = mix_linear_rgba(col, c_earth, fp_t)
 
-            # 5. Subtle OSM park / campus lawn & warm path accents inside campus core
-            if dist_out < 1.0:
-                for subtype, (gx0, gy0, gx1, gy1), rings in green_entries:
-                    if gx0 <= x <= gx1 and gy0 <= y <= gy1 and point_in_polygon(x, y, rings):
-                        if subtype in {"farmland", "meadow", "orchard"}:
-                            col = mix_linear_rgba(col, c_meadow, 0.45)
-                        elif subtype in {"wood", "forest", "scrub"}:
-                            col = mix_linear_rgba(col, c_emerald, 0.55)
-                        else:
-                            col = mix_linear_rgba(col, c_park, 0.50)
-                        break
+            # Warm sandstone courtyard plazas near academic & landmark blocks
+            if dist_out < 1.0 and slope < 0.18:
+                min_cd = 999.0
+                for (bx0, by0, bx1, by1), rings in courtyard_polys:
+                    if bx0 <= x <= bx1 and by0 <= y <= by1:
+                        if point_in_polygon(x, y, rings):
+                            min_cd = 0.0
+                            break
+                        d_edge = dist_point_to_polygon_edge(x, y, rings[0])
+                        if d_edge < min_cd:
+                            min_cd = d_edge
+                if min_cd < 22.0:
+                    stone_t = 0.75 * smoothstep(22.0, 4.0, min_cd) * (1.0 - smoothstep(0.09, 0.18, slope))
+                    col = mix_linear_rgba(col, c_courtyard, stone_t)
 
-                if slope < 0.14:
-                    min_fp_d2 = 9999.0
-                    for fx0, fy0, fx1, fy1, pts in footpath_aabbs:
-                        if fx0 <= x <= fx1 and fy0 <= y <= fy1:
-                            for i in range(len(pts) - 1):
-                                d2 = dist_point_to_segment_sq(x, y, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])
-                                if d2 < min_fp_d2:
-                                    min_fp_d2 = d2
-                    if min_fp_d2 < 225.0:
-                        fp_t = 0.24 * smoothstep(15.0, 2.0, math.sqrt(min_fp_d2))
-                        col = mix_linear_rgba(col, c_earth, fp_t)
-
-                if slope < 0.18:
-                    min_cd = 999.0
-                    for (bx0, by0, bx1, by1), rings in courtyard_polys:
-                        if bx0 <= x <= bx1 and by0 <= y <= by1:
-                            if point_in_polygon(x, y, rings):
-                                min_cd = 0.0
-                                break
-                            d_edge = dist_point_to_polygon_edge(x, y, rings[0])
-                            if d_edge < min_cd:
-                                min_cd = d_edge
-                    if min_cd < 22.0:
-                        stone_t = 0.68 * smoothstep(22.0, 4.0, min_cd) * (1.0 - smoothstep(0.09, 0.18, slope))
-                        col = mix_linear_rgba(col, c_courtyard, stone_t)
-
-            mod = 1.0 + 0.025 * math.sin(0.019 * x) * math.cos(0.015 * y)
+            mod = 1.0 + 0.03 * math.sin(0.019 * x) * math.cos(0.015 * y)
             col = (
                 min(1.0, max(0.0, col[0] * mod)),
                 min(1.0, max(0.0, col[1] * mod)),
@@ -1133,75 +1070,31 @@ def build_terrain_object(
     _append_rise_patch(bm, col_layer, terrain, vert_colors)
     _append_fine_cells(bm, col_layer, terrain, vert_colors, fine_cells)
 
-    skirt_z = terrain.skirt_base_z
+    skirt_z = terrain.min_z - TERRAIN_SKIRT_DEPTH_M
 
-    def _add_skirt_strip(edge_verts: list[bmesh.types.BMVert], edge_cols: list[tuple[float, float, float, float]]) -> None:
-        # Crisp architectural split normals per wall + 2-layer cross section (sunlit turf lip + matte sandstone subsoil)
-        top_dups = [bm.verts.new(v.co) for v in edge_verts]
-        lip_verts = [
-            bm.verts.new(
-                (v.co.x, v.co.y, max(skirt_z + 5.0, min(v.co.z - 0.8, v.co.z - max(4.8, min(13.0, (v.co.z - skirt_z) * 0.068)))))
-            )
-            for v in edge_verts
-        ]
-        bot_verts = [bm.verts.new((v.co.x, v.co.y, skirt_z)) for v in edge_verts]
-
-        for i in range(len(edge_verts) - 1):
-            t0, t1 = top_dups[i], top_dups[i + 1]
-            m0, m1 = lip_verts[i], lip_verts[i + 1]
-            b0, b1 = bot_verts[i], bot_verts[i + 1]
-
-            # Upper crisp sunlit green turf cutaway lip
-            for tri in ((m0, m1, t1), (m0, t1, t0)):
+    def _add_skirt_strip(top_edge: list[bmesh.types.BMVert]) -> None:
+        bot_edge = [bm.verts.new((v.co.x, v.co.y, skirt_z)) for v in top_edge]
+        for i in range(len(top_edge) - 1):
+            t0, t1 = top_edge[i], top_edge[i + 1]
+            b0, b1 = bot_edge[i], bot_edge[i + 1]
+            for tri in ((b0, b1, t1), (b0, t1, t0)):
                 f = bm.faces.new(tri)
                 f.smooth = False
                 f.material_index = 1
-                for loop in f.loops:
-                    loop[col_layer] = c_turf_lip
-
-            # Lower matte earthy sage / warm sandstone subsoil cross-section
-            for tri, cols in (
-                ((b0, b1, m1), (c_sub_bot, c_sub_bot, c_sub_top)),
-                ((b0, m1, m0), (c_sub_bot, c_sub_top, c_sub_top)),
-            ):
-                f = bm.faces.new(tri)
-                f.smooth = False
-                f.material_index = 1
-                for loop, lcol in zip(f.loops, cols):
-                    loop[col_layer] = lcol
+                _set_face_color(f, col_layer, c_skirt)
 
     south_edge = [top_verts[0][c] for c in range(nx)]
-    south_cols = [vert_colors[0][c] for c in range(nx)]
     east_edge = [top_verts[r][nx - 1] for r in range(ny)]
-    east_cols = [vert_colors[r][nx - 1] for r in range(ny)]
     north_edge = [top_verts[ny - 1][c] for c in range(nx - 1, -1, -1)]
-    north_cols = [vert_colors[ny - 1][c] for c in range(nx - 1, -1, -1)]
     west_edge = [top_verts[r][0] for r in range(ny - 1, -1, -1)]
-    west_cols = [vert_colors[r][0] for r in range(ny - 1, -1, -1)]
-    for edge_v, edge_c in (
-        (south_edge, south_cols),
-        (east_edge, east_cols),
-        (north_edge, north_cols),
-        (west_edge, west_cols),
-    ):
-        _add_skirt_strip(edge_v, edge_c)
-
-    # Watertight flat bottom slab cap (downward -Z normal)
-    cb_sw = bm.verts.new((terrain.min_x, terrain.min_y, skirt_z))
-    cb_se = bm.verts.new((terrain.max_x, terrain.min_y, skirt_z))
-    cb_ne = bm.verts.new((terrain.max_x, terrain.max_y, skirt_z))
-    cb_nw = bm.verts.new((terrain.min_x, terrain.max_y, skirt_z))
-    for tri in ((cb_sw, cb_nw, cb_ne), (cb_sw, cb_ne, cb_se)):
-        f = bm.faces.new(tri)
-        f.smooth = False
-        f.material_index = 1
-        _set_face_color(f, col_layer, c_sub_bot)
+    for edge in (south_edge, east_edge, north_edge, west_edge):
+        _add_skirt_strip(edge)
 
     bm.normal_update()
     return create_mesh_object("TERRAIN_Campus", bm, [mat_ground, mat_skirt]), green_entries
 
 
-FINE_TERRAIN_STEP_M = 3.5
+FINE_TERRAIN_STEP_M = 2.5
 
 
 def _fine_terrain_cells(terrain: TerrainSurface) -> set[tuple[int, int]]:
@@ -1801,8 +1694,7 @@ def build_roads_object(
 
     excluded_ids = {str(x) for x in (overrides.get("exclude_ids") or [])}
     for feat in path_features:
-        fid = str(feat.get("id", ""))
-        if fid in config.AB1_FRONT_SUPPRESS_IDS | excluded_ids:
+        if str(feat.get("id", "")) in config.AB1_FRONT_SUPPRESS_IDS | excluded_ids:
             continue
         geom = feat["geometry"]
         if geom.get("type") != "LineString":
@@ -1811,11 +1703,6 @@ def build_roads_object(
         half_w, curb_w, _ = ROAD_SPECS.get(subtype, (1.1, 0.25, 0.085))
         raw_pts = [latlon_to_blender_xy(pt[1], pt[0]) for pt in config.path_coords(feat)]
         if len(raw_pts) < 2:
-            continue
-        if fid in APPROACH_ROAD_IDS:
-            for chain in clip_polyline_bbox(raw_pts, terrain.min_x + 1.5, terrain.min_y + 1.5, terrain.max_x - 1.5, terrain.max_y - 1.5):
-                if len(chain) >= 2:
-                    road_colliders.append((chain, max(half_w, 3.6), 0.5))
             continue
         for chain in clip_polyline_bbox(raw_pts, min_x, min_y, max_x, max_y):
             filtered = _keep_campus_chain(chain)
@@ -1853,16 +1740,16 @@ def build_roads_object(
                 terrain,
                 0.23,
                 0,
-                max_edge_m=28.0,
+                max_edge_m=9.5,
                 col_layer=col_layer,
                 rgba=c_asphalt,
-                max_subdiv_iters=2,
+                max_subdiv_iters=4,
                 clearance_margin=0.14,
-                densify_ring_m=28.0,
+                densify_ring_m=9.5,
             )
 
-    # 2. Alternating Indian black/yellow curb dashes + grounded outer curb skirts
-    dash_len = 6.5
+    # 2. Alternating ~2.5m Indian black/yellow curb dashes + grounded outer curb skirts
+    dash_len = 3.4
     curb_in_off = 0.0
     curb_out_off = 0.42
     curb_z_off = 0.265
@@ -1959,12 +1846,7 @@ def build_roads_object(
                     or (-270.0 <= mx <= -214.0 and 252.0 <= my <= 385.0)
                     or (-215.0 <= mx <= -140.0 and 312.0 <= my <= 366.0)
                 )
-                in_outer_approach = (
-                    my < terrain.core_min_y - 5.0
-                    or mx < terrain.core_min_x - 5.0
-                    or mx > terrain.core_max_x + 5.0
-                )
-                if not in_ab2_courtyard_curb and not in_outer_approach:
+                if not in_ab2_courtyard_curb:
                     _emit_curb_quad(q0, nq0, q1, nq1, col_rgba)
                 covered += step
                 rem -= step
@@ -2002,8 +1884,8 @@ def _resample_polyline_2d(pts: list[tuple[float, float]], step_m: float) -> list
     return out
 
 
-RAIL_SLEEPER_STEP_M = 5.8
-RAIL_CHORD_EVERY = 4  # ballast and rails use every fourth sleeper point (23.2 m chords)
+RAIL_SLEEPER_STEP_M = 3.8
+RAIL_CHORD_EVERY = 3  # ballast and rails use every third sleeper point (11.4 m chords)
 
 
 def _chord_span(k: int, m: int, n_fine: int) -> int:
@@ -2020,8 +1902,8 @@ def build_railway_object(
     mat_railway: bpy.types.Material,
 ) -> tuple[bpy.types.Object | None, list[list[tuple[float, float]]]]:
     """Build the double-track broad-gauge railway corridor, sleepers, twin rails & level crossings."""
-    min_x, max_x = terrain.min_x + 1.5, terrain.max_x - 1.5
-    min_y, max_y = terrain.min_y + 1.5, terrain.max_y - 1.5
+    min_x, max_x = terrain.core_min_x + 4.0, terrain.core_max_x - 4.0
+    min_y, max_y = terrain.core_min_y + 4.0, terrain.core_max_y - 4.0
 
     crossings: list[tuple[float, float]] = []
     for node_feat in rail_nodes:
@@ -3324,7 +3206,6 @@ def build_buildings(
                 "departments": rec["departments"],
                 "floors": int(floors),
                 "heightM": round(float(height_m), 2),
-                "baseY": round(float(z_base_ref), 2),
                 "center": blender_to_gltf_xyz(cx_b, cy_b, cz_b),
                 "boundingRadius": round(float(bounding_radius), 2),
                 "latLon": lat_lon,
@@ -3462,7 +3343,7 @@ def generate_trees_data(
     for r_pts in rail_lines or []:
         if len(r_pts) < 2:
             continue
-        pad = 8.5
+        pad = 5.5
         xs = [p[0] for p in r_pts]
         ys = [p[1] for p in r_pts]
         road_aabbs.append((min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad, r_pts, pad * pad))
@@ -3481,10 +3362,10 @@ def generate_trees_data(
         allow_ab3_front: bool = False,
     ) -> bool:
         if (
-            tx < terrain.min_x + TERRAIN_EDGE_MARGIN_M
-            or tx > terrain.max_x - TERRAIN_EDGE_MARGIN_M
-            or ty < terrain.min_y + TERRAIN_EDGE_MARGIN_M
-            or ty > terrain.max_y - TERRAIN_EDGE_MARGIN_M
+            tx < terrain.min_x + 15.0
+            or tx > terrain.max_x - 15.0
+            or ty < terrain.min_y + 15.0
+            or ty > terrain.max_y - 15.0
         ):
             return False
 
@@ -3636,7 +3517,7 @@ def generate_trees_data(
                 jv = vu + rng.uniform(-1.8, 1.8)
                 wx, wy = hero_main_ground.belt_local_to_world(ju, jv)
                 ttype = 0 if (belt_name != "east_gallery_screen" and rng.random() < 0.12) else 1
-                spacing = 9.5 if belt_name == "east_gallery_screen" else 10.5
+                spacing = 4.8 if belt_name == "east_gallery_screen" else 5.8
                 mg_belt_candidates.append((wx, wy, ttype, spacing))
                 uu += step
             vu += step
@@ -3664,11 +3545,10 @@ def generate_trees_data(
             yg += step
     rng.shuffle(gate_candidates)
     for wx, wy, ttype in gate_candidates:
-        if _is_clear(wx, wy, min_tree_spacing=12.5, avoid_courtyards=False):
+        if _is_clear(wx, wy, min_tree_spacing=7.5, avoid_courtyards=False):
             _place(wx, wy, ttype, (0.95, 1.35) if ttype == 1 else (0.88, 1.18))
 
-    # 2. Coconut palm & shade avenues flanking campus roads (cap to leave dedicated budget for outskirts & mountains)
-    campus_road_cap = len(placed) + 20
+    # 2. Coconut palm & shade avenues flanking both sides of campus roads (4-6m offset)
     for pts, half_w, curb_w in road_colliders:
         offset_base = max(4.0, min(6.0, half_w + curb_w + 2.3))
         acc = 0.0
@@ -3681,16 +3561,16 @@ def generate_trees_data(
                 continue
             tx_dir, ty_dir = (bx - ax) / seg_len, (by - ay) / seg_len
             nx, ny = -ty_dir, tx_dir
-            while acc + seg_len >= next_spawn and len(placed) < campus_road_cap:
+            while acc + seg_len >= next_spawn and len(placed) < 920:
                 t = (next_spawn - acc) / seg_len
                 px, py = ax + t * (bx - ax), ay + t * (by - ay)
                 for side in (-1.0, 1.0):
                     off = offset_base + rng.uniform(-0.3, 0.7)
                     cx, cy = px + side * nx * off, py + side * ny * off
-                    if _is_clear(cx, cy, min_tree_spacing=15.0, avoid_courtyards=False):
-                        ttype = 0 if rng.random() < 0.65 else 1
-                        _place(cx, cy, ttype, (0.78, 1.18))
-                next_spawn += rng.uniform(22.0, 30.0)
+                    if _is_clear(cx, cy, min_tree_spacing=8.5, avoid_courtyards=False):
+                        ttype = 0 if rng.random() < 0.72 else 1
+                        _place(cx, cy, ttype, (0.85, 1.25))
+                next_spawn += rng.uniform(12.0, 16.5)
             acc += seg_len
 
     # 2B. Balanced natural tree clusters across core campus lawns, hostels, and perimeter pockets
@@ -3700,26 +3580,25 @@ def generate_trees_data(
         cx_cur = terrain.core_min_x + 25.0
         while cx_cur <= terrain.core_max_x - 25.0:
             core_clusters.append((cx_cur + rng.uniform(-5.0, 5.0), cy_cur + rng.uniform(-5.0, 5.0)))
-            cx_cur += 28.0
-        cy_cur += 28.0
+            cx_cur += 16.0
+        cy_cur += 16.0
     rng.shuffle(core_clusters)
-    core_cap = len(placed) + 20
     for ccx, ccy in core_clusters:
-        if len(placed) >= core_cap:
+        if len(placed) >= 1400:
             break
-        if _is_clear(ccx, ccy, min_tree_spacing=17.0, avoid_courtyards=True):
-            _place(ccx, ccy, 0 if rng.random() < 0.22 else 1, (0.85, 1.35))
+        if _is_clear(ccx, ccy, min_tree_spacing=10.5, avoid_courtyards=True):
+            _place(ccx, ccy, 0 if rng.random() < 0.25 else 1, (0.88, 1.32))
 
     # 3. OSM green zones & plantation areas (coconut palms + tropical shade trees)
     green_candidates: list[tuple[float, float, str]] = []
     for subtype, (zx0, zy0, zx1, zy1), rings in green_entries:
-        cx0 = max(zx0, terrain.min_x + TERRAIN_EDGE_MARGIN_M)
-        cy0 = max(zy0, terrain.min_y + TERRAIN_EDGE_MARGIN_M)
-        cx1 = min(zx1, terrain.max_x - TERRAIN_EDGE_MARGIN_M)
-        cy1 = min(zy1, terrain.max_y - TERRAIN_EDGE_MARGIN_M)
+        cx0 = max(zx0, terrain.min_x + 18.0)
+        cy0 = max(zy0, terrain.min_y + 18.0)
+        cx1 = min(zx1, terrain.max_x - 18.0)
+        cy1 = min(zy1, terrain.max_y - 18.0)
         if cx0 >= cx1 or cy0 >= cy1:
             continue
-        step = 20.0 if subtype in {"wood", "forest"} else 21.0 if subtype in {"grass", "park", "garden"} else 26.0
+        step = 11.0 if subtype in {"wood", "forest"} else 12.0 if subtype in {"grass", "park", "garden"} else 18.0
         y = cy0 + 2.0
         while y <= cy1 - 2.0:
             x = cx0 + 2.0
@@ -3732,30 +3611,65 @@ def generate_trees_data(
             y += step
 
     rng.shuffle(green_candidates)
-    green_cap = len(placed) + 20
     for jx, jy, subtype in green_candidates:
-        if len(placed) >= green_cap:
+        if len(placed) >= 1950:
             break
-        spacing = 14.5 if subtype in {"wood", "forest"} else 16.0
-        if (
-            terrain.normal_y(jx, jy, step_m=14.0) >= 0.78
-            and terrain.sample(jx, jy) <= 178.0
-            and _is_clear(jx, jy, min_tree_spacing=spacing, avoid_courtyards=True)
-        ):
-            palm_prob = 0.36 if subtype in {"farmland", "grass", "park", "garden"} else 0.10
+        spacing = 8.0 if subtype in {"wood", "forest"} else 9.0
+        if _is_clear(jx, jy, min_tree_spacing=spacing, avoid_courtyards=True):
+            # Plantation / farmland & grass get coconut palms + canopy; woods mostly dense tropical canopy
+            palm_prob = 0.42 if subtype in {"farmland", "grass", "park", "garden"} else 0.14
             ttype = 0 if rng.random() < palm_prob else 1
-            _place(jx, jy, ttype, (0.85, 1.38))
+            _place(jx, jy, ttype, (0.95, 1.42))
 
-    # 3B. Palms and shade trees hugging the tennis court fence (placed before outer woodlands & mountain forest)
+    # 4. Dense tropical canopy blanketing Western Ghats foothill slopes & campus perimeter
+    hill_candidates: list[tuple[float, float, float]] = []
+    step_hill = 20.0
+    y = terrain.min_y + 22.0
+    while y <= terrain.max_y - 22.0:
+        x = terrain.min_x + 22.0
+        while x <= terrain.max_x - 22.0:
+            jx = x + rng.uniform(-8.0, 8.0)
+            jy = y + rng.uniform(-8.0, 8.0)
+            cx = min(max(jx, terrain.core_min_x), terrain.core_max_x)
+            cy = min(max(jy, terrain.core_min_y), terrain.core_max_y)
+            dist_out = math.hypot(jx - cx, jy - cy)
+            z = terrain.sample(jx, jy)
+            # Focus dense canopy on visible Western Ghats foothills & campus perimeter
+            score = (1.6 if 0 < dist_out < 750 else 0.6) + (1.2 if 4.0 < z < 155.0 else 0.2) + rng.uniform(0.0, 1.4)
+            hill_candidates.append((score, jx, jy))
+            x += step_hill
+        y += step_hill
+
+    hill_candidates.sort(key=lambda item: item[0], reverse=True)
+    for _, jx, jy in hill_candidates:
+        if len(placed) >= TARGET_TREE_COUNT:
+            break
+        z = terrain.sample(jx, jy)
+        spacing = 11.5 if z > 12.0 else 12.5
+        if _is_clear(jx, jy, min_tree_spacing=spacing, avoid_courtyards=True):
+            ttype = 0 if (z < 12.0 and rng.random() < 0.20) else 1
+            _place(jx, jy, ttype, (1.10, 1.60))
+
+    if len(placed) < MIN_TREE_COUNT:
+        for _, jx, jy in hill_candidates:
+            if len(placed) >= MIN_TREE_COUNT + 80:
+                break
+            jx2 = jx + rng.uniform(-6.0, 6.0)
+            jy2 = jy + rng.uniform(-6.0, 6.0)
+            if _is_clear(jx2, jy2, min_tree_spacing=8.5, avoid_courtyards=True):
+                _place(jx2, jy2, 1, (0.88, 1.55))
+
+    # 4. Palms and shade trees hugging the tennis court fence (added last so the scattered layout is unchanged)
     from heroes import tennis_courts as hero_tennis
 
+    # Placed without drawing from `rng` so the rest of the campus tree layout stays unchanged.
     existing_xy = [(t[0], -t[2]) for t in placed if 40.0 < t[0] < 210.0 and 290.0 < t[2] < 420.0]
     for ti, (fx, fy, ftype, fscale) in enumerate(hero_tennis.get_tennis_feature_trees(existing_xy)):
         gx, gy, gz = blender_to_gltf_xyz(fx, fy, terrain.sample(fx, fy))
         placed.append([round(gx, 1), round(gy, 1), round(gz, 1), fscale, round((ti * 1.37) % 6.28, 2), ftype, ti % 4])
         spatial_hash.setdefault((int(math.floor(fx / cell_size)), int(math.floor(fy / cell_size))), []).append((fx, fy))
 
-    # 3C. Avenue trees on both verges of the lit Main Gate -> AB-1 -> Main Canteen road (heroes/avenue_roads.py)
+    # 5. Avenue trees on both verges of the lit Main Gate -> AB-1 -> Main Canteen road (heroes/avenue_roads.py)
     from heroes import avenue_roads as hero_avenue
 
     for ti, (fx, fy, ftype, fscale) in enumerate(hero_avenue.avenue_tree_candidates()):
@@ -3764,126 +3678,6 @@ def generate_trees_data(
         gx, gy, gz = blender_to_gltf_xyz(fx, fy, terrain.sample(fx, fy))
         placed.append([round(gx, 1), round(gy, 1), round(gz, 1), fscale, round((ti * 2.11) % 6.28, 2), ftype, ti % 4])
         spatial_hash.setdefault((int(math.floor(fx / cell_size)), int(math.floor(fy / cell_size))), []).append((fx, fy))
-
-    # 4A. Expanded South, East & SW Outskirts — stratified woodland groves & coconut palms (380-tree quota)
-    outskirt_sectors: dict[str, list[tuple[float, float]]] = {"SW": [], "S": [], "E": []}
-    step_out = 21.0
-    y = terrain.min_y + TERRAIN_EDGE_MARGIN_M
-    while y <= terrain.max_y - TERRAIN_EDGE_MARGIN_M:
-        x = terrain.min_x + TERRAIN_EDGE_MARGIN_M
-        while x <= terrain.max_x - TERRAIN_EDGE_MARGIN_M:
-            jx = x + rng.uniform(-8.5, 8.5)
-            jy = y + rng.uniform(-8.5, 8.5)
-            if not (
-                terrain.min_x + TERRAIN_EDGE_MARGIN_M <= jx <= terrain.max_x - TERRAIN_EDGE_MARGIN_M
-                and terrain.min_y + TERRAIN_EDGE_MARGIN_M <= jy <= terrain.max_y - TERRAIN_EDGE_MARGIN_M
-            ):
-                x += step_out
-                continue
-            in_south_east_sw = (
-                jx > terrain.core_max_x + 8.0
-                or jy < terrain.core_min_y - 8.0
-                or (jx < terrain.core_min_x - 8.0 and jy < -220.0)
-            )
-            if not in_south_east_sw or jy > terrain.core_max_y + 12.0:
-                x += step_out
-                continue
-            in_gate_corridor = (-95.0 <= jx <= 125.0 and jy < terrain.core_min_y)
-            cluster_n = (
-                0.50
-                + 0.34 * math.sin(0.0052 * jx + 0.0046 * jy + 0.6) * math.cos(0.0048 * jx - 0.0062 * jy)
-                + 0.16 * math.sin(0.012 * jx - 0.010 * jy)
-            )
-            prob = cluster_n * (0.45 if in_gate_corridor else 0.92)
-            if rng.random() < prob:
-                sec = "SW" if jx < terrain.core_min_x - 8.0 else ("E" if jx > terrain.core_max_x + 8.0 else "S")
-                outskirt_sectors[sec].append((jx, jy))
-            x += step_out
-        y += step_out
-
-    for sec_pts in outskirt_sectors.values():
-        rng.shuffle(sec_pts)
-    outskirt_interleaved: list[tuple[float, float]] = []
-    max_sec_len = max(len(v) for v in outskirt_sectors.values()) if outskirt_sectors else 0
-    for idx in range(max_sec_len):
-        for key in ("SW", "S", "E"):
-            if idx < len(outskirt_sectors[key]):
-                outskirt_interleaved.append(outskirt_sectors[key][idx])
-
-    outskirt_cap = min(TARGET_TREE_COUNT - 380, len(placed) + 385)
-    for jx, jy in outskirt_interleaved:
-        if len(placed) >= outskirt_cap:
-            break
-        spacing = 17.5 + rng.uniform(0.0, 5.5)
-        if _is_clear(jx, jy, min_tree_spacing=spacing, avoid_courtyards=True):
-            ttype = 0 if rng.random() < 0.24 else 1
-            _place(jx, jy, ttype, (0.95, 1.35) if ttype == 0 else (1.28, 2.08))
-
-    # 4B. Stratified 2D-noise tropical canopy blanketing W, NW & N Western Ghats valleys & foothills
-    hill_sectors: dict[str, list[tuple[float, float, float]]] = {"W": [], "NW": [], "N": []}
-    step_hill = 17.5
-    y = terrain.min_y + TERRAIN_EDGE_MARGIN_M
-    while y <= terrain.max_y - TERRAIN_EDGE_MARGIN_M:
-        x = terrain.min_x + TERRAIN_EDGE_MARGIN_M
-        while x <= terrain.max_x - TERRAIN_EDGE_MARGIN_M:
-            jx = x + rng.uniform(-7.0, 7.0)
-            jy = y + rng.uniform(-7.0, 7.0)
-            if not (
-                terrain.min_x + TERRAIN_EDGE_MARGIN_M <= jx <= terrain.max_x - TERRAIN_EDGE_MARGIN_M
-                and terrain.min_y + TERRAIN_EDGE_MARGIN_M <= jy <= terrain.max_y - TERRAIN_EDGE_MARGIN_M
-            ):
-                x += step_hill
-                continue
-            in_mtn_l = (jx < terrain.core_min_x - 8.0 and jy >= -220.0) or (jy > terrain.core_max_y + 8.0)
-            if not in_mtn_l:
-                x += step_hill
-                continue
-            ny_up = terrain.normal_y(jx, jy, step_m=14.0)
-            z = terrain.sample(jx, jy)
-            if ny_up < 0.78 or z > 178.0:
-                x += step_hill
-                continue
-            cluster_n = (
-                0.50
-                + 0.34 * math.sin(0.0062 * jx + 0.0050 * jy) * math.cos(0.0055 * jx - 0.0068 * jy)
-                + 0.16 * math.sin(0.013 * jx - 0.010 * jy)
-            )
-            alt_pref = 1.0 - smoothstep(120.0, 178.0, z) * 0.65
-            if rng.random() < min(0.95, max(0.20, cluster_n * alt_pref * 1.15)):
-                sec = (
-                    "W"
-                    if (jx < terrain.core_min_x - 8.0 and jy <= terrain.core_max_y + 8.0)
-                    else ("NW" if jx < terrain.core_min_x + 120.0 else "N")
-                )
-                hill_sectors[sec].append((jx, jy, z))
-            x += step_hill
-        y += step_hill
-
-    for sec_pts in hill_sectors.values():
-        rng.shuffle(sec_pts)
-    hill_interleaved: list[tuple[float, float, float]] = []
-    max_hill_len = max(len(v) for v in hill_sectors.values()) if hill_sectors else 0
-    for idx in range(max_hill_len):
-        for key in ("W", "NW", "N"):
-            if idx < len(hill_sectors[key]):
-                hill_interleaved.append(hill_sectors[key][idx])
-
-    for jx, jy, z in hill_interleaved:
-        if len(placed) >= TARGET_TREE_COUNT:
-            break
-        spacing = 15.0 + 7.5 * smoothstep(105.0, 175.0, z)
-        if _is_clear(jx, jy, min_tree_spacing=spacing, avoid_courtyards=True):
-            ttype = 0 if (z < 28.0 and rng.random() < 0.18) else 1
-            _place(jx, jy, ttype, (1.40, 2.25))
-
-    if len(placed) < MIN_TREE_COUNT:
-        for jx, jy, z in hill_interleaved:
-            if len(placed) >= MIN_TREE_COUNT:
-                break
-            jx2 = jx + rng.uniform(-6.5, 6.5)
-            jy2 = jy + rng.uniform(-6.5, 6.5)
-            if terrain.normal_y(jx2, jy2, step_m=14.0) >= 0.78 and terrain.sample(jx2, jy2) <= 178.0 and _is_clear(jx2, jy2, min_tree_spacing=12.5, avoid_courtyards=True):
-                _place(jx2, jy2, 1, (1.30, 2.05))
 
     return placed[:MAX_TREE_COUNT]
 
@@ -3943,7 +3737,7 @@ def main() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
     mat_terrain_ground = make_vertex_color_material("MAT_TerrainGround", roughness=0.90)
-    mat_terrain_skirt = make_vertex_color_material("MAT_TerrainSkirt", roughness=0.92)
+    mat_terrain_skirt = make_palette_material("MAT_TerrainSkirt", PALETTE["terrain_skirt"], roughness=0.92)
     mat_building_body = make_vertex_color_material("BuildingBody", roughness=0.76)
     mat_window_glass_lit = make_palette_material("WindowGlassLit", PALETTE["window_glass"], roughness=0.14, metallic=0.25)
     mat_window_glass_dark = make_palette_material("WindowGlassDark", PALETTE["window_glass"], roughness=0.16, metallic=0.25)
@@ -4165,7 +3959,6 @@ def main() -> None:
             "maxZ": round(-terrain.core_min_y, 2),
             "minY": round(terrain.min_z, 2),
             "maxY": round(terrain.max_z, 2),
-            "skirtBaseY": round(terrain.skirt_base_z, 2),
         },
         "extendedBounds": {
             "minX": round(terrain.min_x, 2),
