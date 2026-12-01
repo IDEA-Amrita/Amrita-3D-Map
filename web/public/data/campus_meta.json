@@ -28,10 +28,10 @@
     "buildings": 53,
     "namedBuildings": 53,
     "bridges": 2,
-    "inspectables": 160,
-    "trees": 2976,
+    "inspectables": 159,
+    "trees": 2977,
     "palms": 600,
-    "canopy": 2376,
+    "canopy": 2377,
     "overtureBuildings": 47,
     "overturePlaces": 17,
     "unmatchedPois": 2
@@ -1335,14 +1335,14 @@
       "floors": 2,
       "heightM": 7.2,
       "center": [
-        340.231,
-        7.306,
-        283.783
+        347.731,
+        7.095,
+        285.783
       ],
-      "boundingRadius": 25.52,
+      "boundingRadius": 38.29,
       "latLon": [
-        10.900151,
-        76.903713
+        10.900133,
+        76.903781
       ],
       "rawTags": {
         "amenity": "restaurant",
@@ -7093,14 +7093,14 @@
       "floors": 2,
       "heightM": 7.2,
       "center": [
-        340.231,
-        7.306,
-        283.783
+        347.731,
+        7.095,
+        285.783
       ],
-      "boundingRadius": 25.52,
+      "boundingRadius": 38.29,
       "latLon": [
-        10.900151,
-        76.903713
+        10.900133,
+        76.903781
       ],
       "rawTags": {
         "amenity": "restaurant",
@@ -7109,105 +7109,53 @@
       },
       "kind": "building",
       "boundsXZ": [
-        321.5,
-        271.1,
-        354.4,
-        296.4
+        329.0,
+        273.1,
+        361.9,
+        298.4
       ],
       "footprintXZ": [
         [
-          321.5,
-          281.9
+          329.0,
+          283.9
         ],
         [
-          322.1,
-          288.3
+          329.6,
+          290.3
         ],
         [
-          327.7,
-          288.3
+          335.2,
+          290.3
         ],
         [
-          335.9,
-          296.4
+          343.4,
+          298.4
         ],
         [
-          347.6,
-          296.3
+          355.1,
+          298.3
         ],
         [
-          354.4,
-          288.7
+          361.9,
+          290.7
         ],
         [
-          354.0,
-          278.0
+          361.5,
+          280.0
         ],
         [
-          348.0,
-          271.1
+          355.5,
+          273.1
         ],
         [
-          335.6,
-          271.1
+          343.1,
+          273.1
         ],
         [
-          326.9,
-          281.3
+          334.4,
+          283.3
         ]
       ]
-    },
-    {
-      "id": "way/546394563",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (way/546394563)",
-      "source": "osm",
-      "isNamed": false,
-      "category": "default",
-      "tags": [
-        "default"
-      ],
-      "departments": [],
-      "floors": 1,
-      "heightM": 3.6,
-      "center": [
-        368.208,
-        4.626,
-        284.115
-      ],
-      "boundingRadius": 13.85,
-      "latLon": [
-        10.900148,
-        76.903968
-      ],
-      "boundsXZ": [
-        356.2,
-        279.7,
-        380.0,
-        288.4
-      ],
-      "footprintXZ": [
-        [
-          356.2,
-          280.6
-        ],
-        [
-          356.4,
-          288.4
-        ],
-        [
-          380.0,
-          287.8
-        ],
-        [
-          380.0,
-          279.7
-        ]
-      ],
-      "rawTags": {
-        "building": "yes"
-      }
     },
     {
       "id": "way/546394564",
