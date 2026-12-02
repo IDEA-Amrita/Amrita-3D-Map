@@ -42,6 +42,7 @@ from hero_models import (  # noqa: E402
     HERO_IT_CANTEEN_ID,
     HERO_LIBRARY_ID,
     HERO_MAIN_CANTEEN_ID,
+    HERO_MAITHEYI_ID,
     HERO_NEW_HOSTEL_ID,
     HERO_VASISHTA_ID,
     HERO_PLAYGROUND_ID,
@@ -60,6 +61,7 @@ from hero_models import (  # noqa: E402
     campus_landmarks,
     it_canteen_hero,
     main_canteen_hero,
+    maitheyi_hero,
     mba_canteen_hero,
     pandal_hero,
     library_hero,
@@ -2371,6 +2373,8 @@ def _prepare_building_records(
             rec["rings"] = new_hostel_hero.normalize_hostel_footprint_rings()
         elif fid == HERO_VASISHTA_ID:
             rec["rings"] = vasishta_hero.normalize_vasishta_footprint_rings()
+        elif fid == HERO_MAITHEYI_ID:
+            rec["rings"] = maitheyi_hero.normalize_maitheyi_footprint_rings()
         elif fid == HERO_AB4_ID:
             rec["rings"] = ab4_hero.normalize_ab4_footprint_rings()
         elif fid == HERO_PANDAL_ID:
@@ -2571,6 +2575,8 @@ def _append_amrita_building(
         return new_hostel_hero.build_new_hostel(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if fid == HERO_VASISHTA_ID:
         return vasishta_hero.build_vasishta(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
+    if fid == HERO_MAITHEYI_ID:
+        return maitheyi_hero.build_maitheyi(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if fid == HERO_AB4_ID:
         return ab4_hero.build_ab4(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if gargi_area_hero.builds(fid):
@@ -3068,6 +3074,17 @@ def build_buildings(
             courtyard_lawns.extend(list(reversed(h)) for h in lawn_holes)
         elif fid in yagnavalkya_area_hero.HOSTEL_QUAD_IDS and len(rings) > 1:
             courtyard_lawns.extend(list(reversed(h)) for h in rings[1:])
+        elif fid == HERO_MAITHEYI_ID and len(rings) > 1:
+            courtyard_lawns.append(list(reversed(rings[1])))
+            # What the plain OSM box produced before the rebuild (auto court inset), for the tree scatter
+            legacy_outer = osm_rings_by_id[fid][0]
+            legacy_hole = inset_ccw_ring_2d(legacy_outer, 15.2, min_ratio=0.10, min_area=320.0)
+            lx0, ly0, lx1, ly1 = bbox_of_ring(legacy_outer)
+            maitheyi_hero.note_scatter_swap("lawn", len(courtyard_lawns) - 1, list(legacy_hole))
+            maitheyi_hero.note_scatter_swap(
+                "collider", -1,
+                ((lx0 - 2.6, ly0 - 2.6, lx1 + 2.6, ly1 + 2.6), [legacy_outer, list(reversed(legacy_hole))]),
+            )
         elif fid not in (HERO_WORKSHOPS_WEST_ID, HERO_WORKSHOPS_EAST_ID, HERO_AB3_ID, HERO_LIBRARY_ID, HERO_PANDAL_ID, gargi_area_hero.HERO_GARGI_ID) and not is_elevated and len(rings) == 1 and area_m2 >= 3000.0 and concavity < 0.14:
             hole_ccw = inset_ccw_ring_2d(outer_ring, 15.2, min_ratio=0.10, min_area=320.0)
             if hole_ccw is not None:
@@ -3114,8 +3131,13 @@ def build_buildings(
                     solid_colliders.append(((sbx0, sby0, sbx1, sby1), [shed_ring]))
             else:
                 solid_colliders.append(((bx0 - 2.6, by0 - 2.6, bx1 + 2.6, by1 + 2.6), rings))
+                if fid == HERO_MAITHEYI_ID:
+                    maitheyi_hero.note_scatter_swap("collider_index", len(solid_colliders) - 1, None)
                 if category in {"academic", "landmark"} and fid != HERO_AB1_ID:
                     courtyard_polys.append(((bx0 - 24.0, by0 - 24.0, bx1 + 24.0, by1 + 24.0), [outer_ring]))
+
+        if fid in maitheyi_hero.SCATTER_ONLY_IDS:
+            continue  # replaced by the Maitheyi hero / garden; kept only so the tree scatter stays unchanged
 
         base_wall_hex = PALETTE.get(f"wall_{category}", PALETTE["wall_default"])
         wall_hex = str(rec["color"]) if rec["color"] else _tint_hex_for_id(base_wall_hex, fid)
@@ -3659,6 +3681,12 @@ def generate_trees_data(
             if _is_clear(jx2, jy2, min_tree_spacing=8.5, avoid_courtyards=True):
                 _place(jx2, jy2, 1, (0.88, 1.55))
 
+    # Clear scattered trees off the rebuilt Maitheyi area (after the last `rng` draw, so nothing reshuffles)
+    placed = [t for t in placed if maitheyi_hero.keep_scattered_tree(t[0], -t[2])]
+    spatial_hash.clear()
+    for t in placed:
+        spatial_hash.setdefault((int(math.floor(t[0] / cell_size)), int(math.floor(-t[2] / cell_size))), []).append((t[0], -t[2]))
+
     # 4. Palms and shade trees hugging the tennis court fence (added last so the scattered layout is unchanged)
     from heroes import tennis_courts as hero_tennis
 
@@ -3667,6 +3695,21 @@ def generate_trees_data(
     for ti, (fx, fy, ftype, fscale) in enumerate(hero_tennis.get_tennis_feature_trees(existing_xy)):
         gx, gy, gz = blender_to_gltf_xyz(fx, fy, terrain.sample(fx, fy))
         placed.append([round(gx, 1), round(gy, 1), round(gz, 1), fscale, round((ti * 1.37) % 6.28, 2), ftype, ti % 4])
+        spatial_hash.setdefault((int(math.floor(fx / cell_size)), int(math.floor(fy / cell_size))), []).append((fx, fy))
+
+    # 4b. Maitheyi court trees and the garden's hedge trees, hand-placed without `rng` (layout elsewhere unchanged)
+    from heroes import maitheyi_garden as hero_mt_garden
+
+    mt_spots = maitheyi_hero.court_tree_spots() + hero_mt_garden.garden_tree_spots()
+    for ti, (fx, fy, ftype, fscale) in enumerate(mt_spots):
+        if not maitheyi_hero.keep_scattered_tree(fx, fy) or any(
+            (fx - ox) ** 2 + (fy - oy) ** 2 < 16.0
+            for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+            for ox, oy in spatial_hash.get((int(math.floor(fx / cell_size)) + dx, int(math.floor(fy / cell_size)) + dy), ())
+        ):
+            continue
+        gx, gy, gz = blender_to_gltf_xyz(fx, fy, terrain.sample(fx, fy))
+        placed.append([round(gx, 1), round(gy, 1), round(gz, 1), fscale, round((ti * 1.91) % 6.28, 2), ftype, ti % 4])
         spatial_hash.setdefault((int(math.floor(fx / cell_size)), int(math.floor(fy / cell_size))), []).append((fx, fy))
 
     # 5. Avenue trees on both verges of the lit Main Gate -> AB-1 -> Main Canteen road (heroes/avenue_roads.py)
@@ -3865,15 +3908,20 @@ def main() -> None:
         print(f"Auto-imported {manual_glb_count} manual hero GLB asset(s) from {config.HERO_MODELS_DIR}")
 
     print("Scattering 2,500+ Ettimadai palms & tropical canopy trees (trees.json)...")
+    # Maitheyi area: scatter against the pre-rebuild inputs so the campus-wide layout does not reshuffle,
+    # then clear trees off the new footprint, garden and loop road (maitheyi_hero.keep_scattered_tree).
+    scatter_colliders, scatter_lawns, scatter_roads = maitheyi_hero.scatter_inputs(
+        solid_colliders, courtyard_lawns, road_colliders, overrides,
+    )
     trees = generate_trees_data(
         green_entries=green_entries,
         water_features=by_layer["water"],
         sports_features=by_layer["sports"],
         path_features=by_layer["path"],
-        solid_colliders=solid_colliders,
+        solid_colliders=scatter_colliders,
         courtyard_polys=courtyard_polys,
-        courtyard_lawns=courtyard_lawns,
-        road_colliders=road_colliders,
+        courtyard_lawns=scatter_lawns,
+        road_colliders=scatter_roads,
         terrain=terrain,
         rail_lines=rail_excl_lines,
         bridge_tree_spots=footbridges.gully_tree_spots(overrides),
