@@ -231,7 +231,10 @@ def _cycle_stand(kit: Kit, z: float) -> None:
             kit.quad(dia, tyre)
             kit.quad(dia[::-1], tyre)
         tri((u, vm - 0.55, z + 0.34), (u, vm + 0.55, z + 0.34), (u, vm - 0.2, z + 0.92), frame)
-        kit.box((u - 0.25, u + 0.25, vm + 0.43, vm + 0.47), z + 0.34, z + 1.0, tyre)  # handlebar post
+        bar = [(u - 0.25, vm + 0.45, z + 0.34), (u + 0.25, vm + 0.45, z + 0.34),
+               (u + 0.25, vm + 0.45, z + 1.0), (u - 0.25, vm + 0.45, z + 1.0)]
+        kit.quad(bar, tyre)  # handlebar post as a double-sided plane (GLB size budget)
+        kit.quad(bar[::-1], tyre)
 
 
 def _signed_area(pts: list[tuple[float, float]]) -> float:

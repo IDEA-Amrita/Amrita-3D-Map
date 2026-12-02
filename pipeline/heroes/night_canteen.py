@@ -39,7 +39,7 @@ PATH_RECTS = (
     (42.5, 45.5, 49.0, 52.0),  # corner
     (42.5, 45.5, 52.0, 55.3),  # into the Mess
 )
-PATH_STEP = 4.0
+PATH_STEP = 8.0  # coarse enough to save GLB bytes, fine enough to follow the slope
 PATH_LIFT = 0.25  # clear of the terrain mesh after the GLB's ~9 cm height quantisation
 WALL_H, BAND_H, EAVE_H, ROOF_RISE = 2.2, 0.7, 2.75, 1.3
 C_PAVERS = "#B9A39B"  # pink/grey interlocking brick pavers, one tone (a single plane cannot z-fight)
@@ -51,8 +51,8 @@ C_OPENING = "#2A2C30"
 C_CONCRETE = "#C9C4BA"
 C_SEAT = "#A2343A"  # red bench seats
 C_UMBRELLA = "#2C9A7E"
-TABLES = ((79.5, -5.0), (80.0, -0.5), (79.0, 4.0), (99.0, -3.0), (103.5, -5.5), (104.0, -0.5),
-          (108.5, -3.0), (109.0, 2.5), (113.5, -0.5))
+TABLES = ((79.5, -5.0), (80.0, -0.5), (103.5, -5.5), (104.0, -0.5),  # six tables (GLB size budget)
+          (109.0, 2.5), (113.5, -0.5))
 UMBRELLA = (82.2, -3.2)
 
 
@@ -201,8 +201,7 @@ def _table(bm: bmesh.types.BMesh, col: Any, fr: _Frame, u: float, v: float, z: f
     for k in range(4):
         a = math.pi / 4 + k * math.pi / 2
         x, y = fr.w(u + 1.3 * math.cos(a), v + 1.3 * math.sin(a))
-        add_box_vc(bm, col, x, y, z, z + 0.42, 0.12, 0.12, concrete, concrete, rot_rad=fr.rot + a)
-        add_box_vc(bm, col, x, y, z + 0.42, z + 0.48, 0.18, 0.42, seat, seat, rot_rad=fr.rot + a)
+        add_box_vc(bm, col, x, y, z, z + 0.48, 0.18, 0.42, seat, seat, rot_rad=fr.rot + a)  # solid seat block
 
 
 def _umbrella(bm: bmesh.types.BMesh, col: Any, fr: _Frame, u: float, v: float, z: float) -> None:

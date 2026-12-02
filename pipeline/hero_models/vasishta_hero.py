@@ -134,10 +134,14 @@ def _span(rect: Rect, side: str, a: float, b: float) -> tuple[float, float]:
 def _facade(
     kit: Kit, rect: Rect, side: str, a: float, b: float,
     z_bottom: float, z_floor: float, z_top: float, *, pitch: float = 3.6, pilasters: bool = True,
+    wall: str = "stucco_white", trim: str = "vasishta_pink",
 ) -> None:
-    """White stucco run a..b: plinth, salmon floor bands, pilasters, one window per bay per floor, parapet cap."""
+    """Stucco run a..b: plinth, floor bands, pilasters, one window per bay per floor, parapet cap.
+
+    Defaults are Vasishta's white walls with salmon-pink trim; sister hostels pass their own palette keys.
+    """
     d0, d1 = _span(rect, side, a, b)
-    white, pink = color("stucco_white"), color("vasishta_pink")
+    white, pink = color(wall), color(trim)
     kit.panel(rect, side, d0, d1, z_bottom, z_floor, color("sandstone_plinth"))
     kit.panel(rect, side, d0, d1, z_floor, z_top, white)
     for level in range(1, FLOORS + 1):
@@ -205,11 +209,7 @@ def _light_well(kit: Kit, well: Rect, z_floor: float, z_roof: float, z_top: floa
                        ("n", (u0, u1, v0 - 1.0, v0)), ("s", (u0, u1, v1, v1 + 1.0))):
         length = side_length(wall, face)
         kit.panel(wall, face, 0.0, length, z_floor - 0.6, z_top, white)
-        _cap(kit, wall, face, 0.0, length, z_top)
-        if face in ("e", "w"):
-            for level in range(FLOORS):
-                za = z_floor + level * FLOOR_STEP_M
-                kit.window_row(wall, face, za + 0.95, za + 2.3, 4.8, 1.3, margin=1.2)
+        _cap(kit, wall, face, 0.0, length, z_top)  # no window glass: hidden deep in the well (GLB size budget)
     kit.flat(well, z_floor - 0.6, color("vasishta_earth"))
 
 
@@ -276,6 +276,7 @@ _FONT: dict[str, tuple[str, ...]] = {
     "M": ("10001", "11011", "10101", "10101", "10001", "10001", "10001"),
     "G": ("01111", "10000", "10000", "10011", "10001", "10001", "01111"),
     "Y": ("10001", "10001", "01010", "00100", "00100", "00100", "00100"),
+    "U": ("10001", "10001", "10001", "10001", "10001", "10001", "01110"),
     " ": ("00000",) * 7,
 }
 BOARD_TEXT = "VASISHTA BHAVANAM"  # as written on the real sign
