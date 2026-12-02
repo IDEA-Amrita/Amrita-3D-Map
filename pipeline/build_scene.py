@@ -25,10 +25,12 @@ if str(PIPELINE_DIR) not in sys.path:
 import campus_frame  # noqa: E402
 import config  # noqa: E402
 import footbridges  # noqa: E402
+import scatter_legacy  # noqa: E402
 import terrain_utils  # noqa: E402
 import verify_budget  # noqa: E402
 from hero_models import (  # noqa: E402
     HERO_AB1_ID,
+    HERO_ADITHI_ID,
     HERO_AB2_ID,
     HERO_AB2_SKYBRIDGE_ID,
     HERO_AB3_ID,
@@ -52,6 +54,7 @@ from hero_models import (  # noqa: E402
     HERO_WORKSHOPS_EAST_ID,
     HERO_WORKSHOPS_WEST_ID,
     ab1_hero,
+    adithi_hero,
     ab2_hero,
     ab3_hero,
     ab4_hero,
@@ -2405,6 +2408,8 @@ def _prepare_building_records(
             rec["rings"] = vasishta_hero.normalize_vasishta_footprint_rings()
         elif fid == HERO_MAITHEYI_ID:
             rec["rings"] = maitheyi_hero.normalize_maitheyi_footprint_rings()
+        elif fid == HERO_ADITHI_ID:
+            rec["rings"] = adithi_hero.normalize_adithi_footprint_rings()
         elif fid == HERO_AB4_ID:
             rec["rings"] = ab4_hero.normalize_ab4_footprint_rings()
         elif fid == HERO_PANDAL_ID:
@@ -2607,6 +2612,8 @@ def _append_amrita_building(
         return vasishta_hero.build_vasishta(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if fid == HERO_MAITHEYI_ID:
         return maitheyi_hero.build_maitheyi(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
+    if fid == HERO_ADITHI_ID:
+        return adithi_hero.build_adithi(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if fid == HERO_AB4_ID:
         return ab4_hero.build_ab4(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if gargi_area_hero.builds(fid):
@@ -3016,6 +3023,35 @@ def _build_elevated_bridges(
     return bridge_inspectables
 
 
+def _auto_courtyard_lawns(outer_ring: list[tuple[float, float]]) -> tuple[list, list]:
+    """The lawns and rings `build_buildings` derives for a plain (non-hero, ground-level) outline."""
+    rings = [outer_ring]
+    lawns: list = []
+    area_m2 = abs(signed_area_2d(outer_ring))
+    hull = convex_hull_2d(outer_ring)
+    hull_area = abs(signed_area_2d(hull))
+    concavity = (hull_area - area_m2) / hull_area if hull_area > 0 else 0.0
+    if area_m2 >= 3000.0 and concavity < 0.14:
+        hole_ccw = inset_ccw_ring_2d(outer_ring, 15.2, min_ratio=0.10, min_area=320.0)
+        if hole_ccw is not None:
+            lawns.append(list(hole_ccw))
+            rings = [outer_ring, list(reversed(hole_ccw))]
+    if len(rings) == 1 and concavity >= 0.18 and hull_area >= 2000.0:
+        hx0, hy0, hx1, hy1 = bbox_of_ring(hull)
+        ly = hy0 + 4.0
+        while ly <= hy1 - 4.0:
+            lx = hx0 + 4.0
+            while lx <= hx1 - 4.0:
+                if point_in_ring(lx, ly, hull) and not point_in_ring(lx, ly, outer_ring):
+                    if dist_point_to_polygon_edge(lx, ly, outer_ring) >= 3.0:
+                        pad = [(lx - 4.5, ly - 4.5), (lx + 4.5, ly - 4.5), (lx + 4.5, ly + 4.5), (lx - 4.5, ly + 4.5)]
+                        if all(not point_in_ring(px, py, outer_ring) for px, py in pad):
+                            lawns.append(pad)
+                lx += 12.0
+            ly += 12.0
+    return lawns, rings
+
+
 def build_buildings(
     osm_buildings: list[dict[str, Any]],
     overrides: dict[str, Any],
@@ -3102,6 +3138,7 @@ def build_buildings(
         is_elevated = bool(rec["is_elevated"])
         min_clearance_m = float(rec["min_clearance_m"])
 
+        lawn_start = len(courtyard_lawns)
         if fid in (HERO_AB1_ID, HERO_AB3_ID) and len(rings) > 1:
             # AB-3: only the big central court (rings[1]) is a garden; its small light wells are paved
             lawn_holes = rings[1:] if fid == HERO_AB1_ID else rings[1:2]
@@ -3110,15 +3147,6 @@ def build_buildings(
             courtyard_lawns.extend(list(reversed(h)) for h in rings[1:])
         elif fid == HERO_MAITHEYI_ID and len(rings) > 1:
             courtyard_lawns.append(list(reversed(rings[1])))
-            # What the plain OSM box produced before the rebuild (auto court inset), for the tree scatter
-            legacy_outer = osm_rings_by_id[fid][0]
-            legacy_hole = inset_ccw_ring_2d(legacy_outer, 15.2, min_ratio=0.10, min_area=320.0)
-            lx0, ly0, lx1, ly1 = bbox_of_ring(legacy_outer)
-            maitheyi_hero.note_scatter_swap("lawn", len(courtyard_lawns) - 1, list(legacy_hole))
-            maitheyi_hero.note_scatter_swap(
-                "collider", -1,
-                ((lx0 - 2.6, ly0 - 2.6, lx1 + 2.6, ly1 + 2.6), [legacy_outer, list(reversed(legacy_hole))]),
-            )
         elif fid not in (HERO_WORKSHOPS_WEST_ID, HERO_WORKSHOPS_EAST_ID, HERO_AB3_ID, HERO_LIBRARY_ID, HERO_PANDAL_ID, gargi_area_hero.HERO_GARGI_ID) and not is_elevated and len(rings) == 1 and area_m2 >= 3000.0 and concavity < 0.14:
             hole_ccw = inset_ccw_ring_2d(outer_ring, 15.2, min_ratio=0.10, min_area=320.0)
             if hole_ccw is not None:
@@ -3140,6 +3168,15 @@ def build_buildings(
                                 courtyard_lawns.append(pad)
                     lx += step_l
                 ly += step_l
+
+        legacy_collider = None
+        if fid in scatter_legacy.LEGACY_OUTLINE_IDS and fid in osm_rings_by_id and not is_elevated:
+            # What the plain OSM outline gave the tree scatter before this hero replaced it
+            legacy_outer = osm_rings_by_id[fid][0]
+            legacy_lawns, legacy_rings = _auto_courtyard_lawns(legacy_outer)
+            scatter_legacy.note_lawns(lawn_start, len(courtyard_lawns) - lawn_start, legacy_lawns)
+            lx0, ly0, lx1, ly1 = bbox_of_ring(legacy_outer)
+            legacy_collider = ((lx0 - 2.6, ly0 - 2.6, lx1 + 2.6, ly1 + 2.6), legacy_rings)
 
         category = rec["category"]
         floors, height_m = _compute_building_floors_and_height(category, area_m2, rec)
@@ -3165,13 +3202,13 @@ def build_buildings(
                     solid_colliders.append(((sbx0, sby0, sbx1, sby1), [shed_ring]))
             else:
                 solid_colliders.append(((bx0 - 2.6, by0 - 2.6, bx1 + 2.6, by1 + 2.6), rings))
-                if fid == HERO_MAITHEYI_ID:
-                    maitheyi_hero.note_scatter_swap("collider_index", len(solid_colliders) - 1, None)
+                if legacy_collider is not None:
+                    scatter_legacy.note_collider(len(solid_colliders) - 1, legacy_collider)
                 if category in {"academic", "landmark"} and fid != HERO_AB1_ID:
                     courtyard_polys.append(((bx0 - 24.0, by0 - 24.0, bx1 + 24.0, by1 + 24.0), [outer_ring]))
 
-        if fid in maitheyi_hero.SCATTER_ONLY_IDS:
-            continue  # replaced by the Maitheyi hero / garden; kept only so the tree scatter stays unchanged
+        if fid in scatter_legacy.SCATTER_ONLY_IDS:
+            continue  # replaced by a hero; kept only so the tree scatter stays unchanged (scatter_legacy.py)
 
         base_wall_hex = PALETTE.get(f"wall_{category}", PALETTE["wall_default"])
         wall_hex = str(rec["color"]) if rec["color"] else _tint_hex_for_id(base_wall_hex, fid)
@@ -3715,9 +3752,10 @@ def generate_trees_data(
             if _is_clear(jx2, jy2, min_tree_spacing=8.5, avoid_courtyards=True):
                 _place(jx2, jy2, 1, (0.88, 1.55))
 
-    # Clear scattered trees off the rebuilt Maitheyi area, Amenity NE awning & Maitheyi NE walkway (after last rng draw)
+    # Clear scattered trees off rebuilt hero areas (scatter_legacy), the Amenity NE awning and the Maitheyi
+    # NE walkway (after the last `rng` draw, so nothing reshuffles)
     def _keep_post_scatter(tx: float, ty: float) -> bool:
-        if not maitheyi_hero.keep_scattered_tree(tx, ty):
+        if not scatter_legacy.keep_scattered_tree(tx, ty):
             return False
         if 141.0 <= tx <= 149.0 and -90.0 <= ty <= -81.5:
             return False
@@ -3745,7 +3783,7 @@ def generate_trees_data(
 
     mt_spots = maitheyi_hero.court_tree_spots() + hero_mt_garden.garden_tree_spots()
     for ti, (fx, fy, ftype, fscale) in enumerate(mt_spots):
-        if not maitheyi_hero.keep_scattered_tree(fx, fy) or any(
+        if not scatter_legacy.keep_scattered_tree(fx, fy) or any(
             (fx - ox) ** 2 + (fy - oy) ** 2 < 16.0
             for dx in (-1, 0, 1) for dy in (-1, 0, 1)
             for ox, oy in spatial_hash.get((int(math.floor(fx / cell_size)) + dx, int(math.floor(fy / cell_size)) + dy), ())
@@ -3954,7 +3992,7 @@ def main() -> None:
     print("Scattering 2,500+ Ettimadai palms & tropical canopy trees (trees.json)...")
     # Maitheyi area: scatter against the pre-rebuild inputs so the campus-wide layout does not reshuffle,
     # then clear trees off the new footprint, garden and loop road (maitheyi_hero.keep_scattered_tree).
-    scatter_colliders, scatter_lawns, scatter_roads = maitheyi_hero.scatter_inputs(
+    scatter_colliders, scatter_lawns, scatter_roads = scatter_legacy.scatter_inputs(
         solid_colliders, courtyard_lawns, road_colliders, overrides,
     )
     trees = generate_trees_data(
