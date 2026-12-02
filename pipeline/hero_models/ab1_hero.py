@@ -10,6 +10,11 @@ from typing import Any
 
 import bmesh
 
+try:
+    from .. import terrain_utils
+except ImportError:
+    import terrain_utils
+
 from .saraswati_statue import append_saraswati_statue
 from .geom_helpers import (
     HERO_PALETTE,
@@ -62,43 +67,20 @@ AB1_PORTE_HX = 8.6
 AB1_PORTE_Y0 = AB1_CENTRAL_FRONT_Y  # attaches to the tower's projecting central block
 AB1_PORTE_Y1 = -285.3
 AB1_PORTE_WHITE_Y = -277.0  # top view: grey terrace behind, white roof slab in front of this line
+AB1_PORTE_ROOF_OFFSET = 5.925  # canopy top slab height above raw terrain at (ax, py1 + 1.0)
 
-# Porte-cochere ground grade (user's marked view, 2026-11-29): the drive under the canopy is level, and the
-# approach in front of it (towards the fountain) is a gentle ramp. Natural ground falls ~8% N->S and ~5% W->E
-# here, so `TerrainSurface.sample` blends the terrain with `porch_grade`: level at PORCH_LEVEL_XY's height on the
-# pad, a straight ramp down to natural ground at PORCH_RAMP_END_Y, and a soft fade either side.
-# The fade ends before the tower front (y = -268.4) so AB-1's footprint (and plinth) keep their heights.
-PORCH_PAD_X = (236.3, 257.3)
-PORCH_PAD_Y = (-285.8, -270.2)  # (front edge, back edge)
-PORCH_BACK_FADE_Y = -268.6
-PORCH_RAMP_END_Y = -300.0
-PORCH_SIDE_BLEND_M = 7.0
-PORCH_LEVEL_XY = (246.8, -278.0)  # pad level = natural height under the middle of the canopy
-PORCH_GRADE_BBOX = (
-    PORCH_PAD_X[0] - PORCH_SIDE_BLEND_M, PORCH_RAMP_END_Y, PORCH_PAD_X[1] + PORCH_SIDE_BLEND_M, PORCH_BACK_FADE_Y,
-)
+# Approach road, flat roundabout plateau, and porte-cochere terrain grading live in `terrain_utils`
+# so `build_scene.py`, `merge_roads.py`, and `build_graph.py` share the exact same profile without
+# importing `bmesh`. The portico drop-off pad (`PORCH_LEVEL_XY`), roundabout driveway, and Saraswati
+# fountain all share one strictly horizontal plateau elevation, while the South approach stem climbs
+# smoothly uphill from the lower main campus road junction (`y = -367`).
+PORCH_LEVEL_XY = terrain_utils.AB1_PORCH_LEVEL_XY
+PORCH_GRADE_BBOX = terrain_utils.AB1_GRADE_BBOX
 
 
-def porch_grade(x: float, y: float, level: float, natural_end: float) -> tuple[float, float]:
-    """(weight, target height) for the porch grade at (x, y) (see PORCH_* above).
-
-    `level` is the pad height and `natural_end` the natural ground at (x, PORCH_RAMP_END_Y). On the ramp the target
-    is a straight line from the pad edge down to that natural height, so the slope is even (no steep foot).
-    """
-    if y >= PORCH_BACK_FADE_Y or y <= PORCH_RAMP_END_Y:
-        return 0.0, 0.0
-    front, back = PORCH_PAD_Y
-    target = level
-    wy = 1.0
-    if y > back:
-        wy = (PORCH_BACK_FADE_Y - y) / (PORCH_BACK_FADE_Y - back)
-    elif y < front:
-        target = level + (natural_end - level) * (front - y) / (front - PORCH_RAMP_END_Y)
-    dx = max(PORCH_PAD_X[0] - x, 0.0, x - PORCH_PAD_X[1])
-    if dx >= PORCH_SIDE_BLEND_M:
-        return 0.0, 0.0
-    t = dx / PORCH_SIDE_BLEND_M
-    return (1.0 - t * t * (3.0 - 2.0 * t)) * wy, target
+def porch_grade(x: float, y: float, level: float, junction_z: float) -> tuple[float, float]:
+    """Delegate AB-1 approach ramp + flat roundabout plateau grading to `terrain_utils`."""
+    return terrain_utils.ab1_approach_plateau_grade(x, y, level, junction_z)
 
 
 # Lotus fountain roundabout centre (Google + Esri agree to ~0.6 m)
@@ -145,35 +127,8 @@ def normalize_ab1_footprint_rings(
 
 
 def get_ab1_plaza_ring() -> list[tuple[float, float]]:
-    """CCW polygon of AB-1's scalloped asphalt forecourt + straight South entry road, traced from the top view. The two
-    approaches either side of the porte-cochere run right up to the tower front and the wing-end corners (green areas
-    on the marked top view)."""
-    return [
-        (246.0, -367.0),
-        (253.0, -367.0),
-        (253.3, -318.8),
-        (264.0, -318.5),
-        (269.5, -318.0),
-        (274.4, -309.2),
-        (265.4, -299.0),
-        (266.5, -291.0),
-        (270.5, -284.5),  # East approach (green, marked top view) flaring up to the SE wing corner
-        (272.0, -278.5),
-        (268.5, -271.2),
-        (261.5, -268.9),
-        (246.8, -268.9),
-        (232.0, -268.9),
-        (225.5, -273.6),  # West approach flaring up to the SW wing corner
-        (222.0, -279.5),
-        (223.5, -286.5),
-        (228.5, -293.5),
-        (232.2, -297.5),
-        (232.5, -305.0),
-        (223.5, -312.0),
-        (232.5, -323.5),
-        (238.5, -321.0),
-        (245.5, -320.0),
-    ]
+    """CCW polygon of AB-1's scalloped asphalt forecourt + straight South entry road, traced from the top view."""
+    return list(terrain_utils.AB1_PLAZA_RING)
 
 
 def _lerp(p0: tuple[float, float], p1: tuple[float, float], t: float) -> tuple[float, float]:
@@ -280,11 +235,11 @@ def append_ab1_hero_details(
         add_box_vc(bm, col_layer, cx, cy, z0, z1, hx, hy, wall, cap, rot_rad=rot, emit_bottom=bottom,
                    offset_xyz=offset_xyz)
 
-    def column(cx: float, cy: float, z1: float) -> None:
+    def column(cx: float, cy: float, z1: float, z_floor: float | None = None) -> None:
         """Round white column on a square pedestal (front photo: twin round columns with plinth blocks)."""
-        g = terrain.sample(cx, cy)
-        box(cx, cy, g - 1.5, max(g + 0.9, z_plinth + 0.5), 0.40, 0.40, c_white)
-        add_cylinder_vc(bm, col_layer, cx, cy, g + 0.8, z1, 0.29, 0.29, 10, c_white, None, offset_xyz=offset_xyz)
+        g = max(terrain.sample(cx, cy), z_floor) if z_floor is not None else terrain.sample(cx, cy)
+        box(cx, cy, g - 1.5, max(g + 1.05, z_plinth + 0.6), 0.42, 0.42, c_white)
+        add_cylinder_vc(bm, col_layer, cx, cy, g + 1.00, z1, 0.29, 0.29, 10, c_white, None, offset_xyz=offset_xyz)
 
     def balustrade(p0: tuple[float, float], p1: tuple[float, float], z0: float, n: tuple[float, float],
                    h: float = 0.95, spacing: float = 0.42) -> None:
@@ -313,14 +268,15 @@ def append_ab1_hero_details(
     pair_c = hw - 0.70  # centre of each twin-column pair
     bay_c, bay_h = 0.5 * (chx + pair_c - 0.45), 0.5 * (pair_c - 0.45 - chx)
 
+    z_drive = terrain.sample(ax, AB1_PORTE_Y1 + 1.0) + 0.235  # exact AB-1 asphalt plaza elevation
     # a) Twin round columns at both front corners + a round column at the back of each exposed side wall
     for s, back_y in ((-1.0, AB1_TOWER_SIDE_BACK_Y[0]), (1.0, AB1_TOWER_SIDE_BACK_Y[1])):
         for cxo in (pair_c - 0.45, pair_c + 0.45):
-            column(ax + s * cxo, fy - 0.45, z_eave + 0.05)
+            column(ax + s * cxo, fy - 0.45, z_eave + 0.05, z_floor=z_drive)
         for k in (1, 2, 3):
             box(ax + s * pair_c, fy - 0.45, fl(k) - 0.22, fl(k) + 0.10, 0.86, 0.40, c_white)
         box(ax + s * pair_c, fy - 0.45, z_eave - 0.55, z_eave - 0.20, 0.92, 0.46, c_white)
-        column(ax + s * (hw - 0.25), back_y - 0.55, z_eave + 0.05)
+        column(ax + s * (hw - 0.25), back_y - 0.55, z_eave + 0.05, z_floor=z_drive)
 
     # b) Front side bays: deep shaded verandas, floor slab edges and baluster railings on Floors 1-3
     for s in (-1.0, 1.0):
@@ -365,14 +321,24 @@ def append_ab1_hero_details(
             balustrade((ax + s * (chx + 0.15), slab_front + 0.12), (ax + s * 8.5, slab_front + 0.12), fl(k) + 0.05,
                        (0.0, -1.0), spacing=0.5)
 
-    # ---------------- Porte-cochere (sign fascia, dark soffit + brackets, two pairs of dark pillars) ----------------
+    # ---------------- Porte-cochere (sign fascia, dark soffit + brackets, stepped granite podium & twin pillars) -
     py0, py1 = AB1_PORTE_Y0, AB1_PORTE_Y1
     py_c, py_h = 0.5 * (py0 + py1), 0.5 * (py0 - py1)
-    g_p = terrain.sample(ax, py1 + 1.0)
-    pz0, pz1 = g_p + 4.4, g_p + 5.8
+    g_raw = terrain.sample(ax, py1 + 1.0)
+    z_drive = g_raw + 0.235
+    z_podium = z_drive + 0.88
+    pz0, pz1 = z_drive + 4.55, z_drive + 5.65  # white top slab cap lands at g_raw + AB1_PORTE_ROOF_OFFSET (5.925)
 
-    w1_z0, w1_z1 = max(fl(1) + 0.5, pz1 + 0.95), fl(2) - 0.45
-    if w1_z1 - w1_z0 > 0.6:
+    c_granite_top = srgb_hex_to_linear_rgba("#CEC8BC")
+    c_granite_curb = srgb_hex_to_linear_rgba("#ACA79E")
+    c_granite_plinth = srgb_hex_to_linear_rgba("#9B958B")
+    c_granite_pedestal = srgb_hex_to_linear_rgba("#B9B3A7")
+    c_collar = srgb_hex_to_linear_rgba("#3E3B38")
+    c_step_cheek = srgb_hex_to_linear_rgba("#DAD5CA")
+    c_foyer_mullion = srgb_hex_to_linear_rgba("#4B3A2E")
+
+    w1_z0, w1_z1 = max(fl(1) + 0.45, pz1 + 0.72), max(pz1 + 1.55, fl(2) - 0.35)
+    if w1_z1 - w1_z0 > 0.55:
         box(ax, cb - 0.03, w1_z0, w1_z1, 2.45, 0.05, c_glass_blue)
         add_glass_panel(win_lit_bm, ax, cb - 0.10, w1_z0 + 0.05, w1_z1 - 0.05, 2.35, 0.0, facing_south=True)
         for mx in (-1.22, 0.0, 1.22):
@@ -381,35 +347,53 @@ def append_ab1_hero_details(
         box(ax, cb - 0.11, zm - 0.05, zm + 0.05, 2.45, 0.06, c_white)
         box(ax, cb - 0.10, w1_z0 - 0.14, w1_z0, 2.6, 0.12, c_white)
 
-    lob_z1 = min(pz0 - 0.5, z_plinth + 3.2)
-    lob_g = terrain.sample(ax, cb - 1.0)
-    box(ax, cb - 0.03, lob_g - 0.3, lob_z1, 4.6, 0.05, c_glass)
-    add_glass_panel(win_lit_bm, ax, cb - 0.10, lob_g + 0.1, lob_z1 - 0.05, 4.5, 0.0, facing_south=True)
+    lob_z1 = max(z_podium + 1.8, min(pz0 - 0.45, z_plinth + 3.45))
+    box(ax, cb - 0.03, z_podium, lob_z1, 4.6, 0.05, c_glass)
+    add_glass_panel(win_lit_bm, ax, cb - 0.10, z_podium + 0.08, lob_z1 - 0.05, 4.5, 0.0, facing_south=True)
     for mx in (-2.3, -0.9, 0.9, 2.3):
-        box(ax + mx, cb - 0.11, lob_g - 0.3, lob_z1, 0.07, 0.07, c_pillar)
+        box(ax + mx, cb - 0.11, z_podium, lob_z1, 0.07, 0.07, c_foyer_mullion)
 
+    # Porte canopy slab, parapet, ceiling beams, brackets & fascia text
     box(ax, py_c, pz0, pz1, AB1_PORTE_HX, py_h, c_white, c_terrace)
     wy0 = AB1_PORTE_WHITE_Y
     box(ax, 0.5 * (wy0 + py1) - 0.15, pz1, pz1 + 0.04, AB1_PORTE_HX - 0.3, 0.5 * (wy0 - py1) - 0.3, c_roof_white)
     box(ax, py_c, pz0 - 0.05, pz0, AB1_PORTE_HX - 0.15, py_h - 0.10, c_soffit, bottom=True)
-    box(ax, py1 + 0.05, pz1 - 0.22, pz1 + 0.03, AB1_PORTE_HX + 0.12, 0.18, c_white)  # top cornice
-    box(ax, py1 + 0.15, pz1, pz1 + 0.80, AB1_PORTE_HX, 0.15, c_white)  # terrace parapet
+    box(ax, py1 + 0.05, pz1 - 0.22, pz1 + 0.03, AB1_PORTE_HX + 0.12, 0.18, c_white)
+    box(ax, py1 + 0.15, pz1, pz1 + 0.65, AB1_PORTE_HX, 0.15, c_white)
     for s in (-1.0, 1.0):
-        box(ax + s * (AB1_PORTE_HX - 0.15), py_c, pz1, pz1 + 0.80, 0.15, py_h, c_white)
-    box(ax, py1 + 0.55, pz0 - 0.55, pz0, AB1_PORTE_HX - 0.3, 0.28, c_soffit)  # dark lintel under the fascia
+        box(ax + s * (AB1_PORTE_HX - 0.15), py_c, pz1, pz1 + 0.65, 0.15, py_h, c_white)
+    box(ax, py1 + 0.55, pz0 - 0.50, pz0, AB1_PORTE_HX - 0.3, 0.28, c_soffit)
     for bxo in (-4.5, -1.5, 1.5, 4.5):
-        box(ax + bxo, py_c, pz0 - 0.40, pz0, 0.16, py_h - 0.3, c_soffit)  # ceiling beams
+        box(ax + bxo, py_c, pz0 - 0.38, pz0, 0.16, py_h - 0.3, c_soffit)
     for i in range(9):
-        box(ax - 4.8 + i * 1.2, py1 + 0.35, pz0 - 0.78, pz0 - 0.55, 0.11, 0.12, c_soffit)  # bracket row
+        box(ax - 4.8 + i * 1.2, py1 + 0.35, pz0 - 0.72, pz0 - 0.50, 0.11, 0.12, c_soffit)
+
+    # Raised granite porch podium + 4 ceremonial steps
+    box(ax, -272.4, z_drive - 0.6, z_podium, 7.6, 1.80, c_granite_plinth, c_granite_top)
+    box(ax, -269.2, z_drive - 0.6, z_drive + 0.72, 14.5, 1.40, c_granite_plinth, c_granite_top)
+    for si in range(4):
+        step_y = -275.6 + si * 0.40
+        step_z = z_drive + (si + 1) * 0.22
+        box(ax, step_y, z_drive - 0.3, step_z, 4.6, 0.22, c_step, c_granite_top)
+    for sx_c in (-4.85, 4.85):
+        box(ax + sx_c, -275.0, z_drive - 0.3, z_podium + 0.07, 0.24, 0.90, c_step_cheek, c_step_cheek)
+
+    # Twin dark-granite front pillars seated on stepped pedestals + rear pillars seated cleanly on podium
     for s in (-1.0, 1.0):
-        for cxo in (5.4, 6.45):
+        for cxo in (5.45, 6.60):
             px = ax + s * cxo
-            for pyy in (py1 + 0.9, py0 - 5.2):  # front pair row (photo) + a mid row carrying the 14 m deep canopy
-                g = terrain.sample(px, pyy)
-                box(px, pyy, g - 1.5, pz0 - 0.5, 0.36, 0.36, c_pillar)
+            box(px, py1 + 0.95, z_drive - 0.5, z_drive + 0.42, 0.36, 0.36, c_granite_pedestal, c_granite_top)
+            box(px, py1 + 0.95, z_drive + 0.42, z_drive + 0.52, 0.31, 0.31, c_collar, c_collar)
+            box(px, py1 + 0.95, z_drive + 0.52, pz0 - 0.45, 0.26, 0.26, c_pillar, c_pillar)
+            # Rear pair seated on the raised lobby podium flanking the entrance steps (unobstructed E-W drive lane)
+            box(px, -273.6, z_podium - 0.1, z_podium + 0.32, 0.34, 0.34, c_granite_pedestal, c_granite_top)
+            box(px, -273.6, z_podium + 0.32, pz0 - 0.45, 0.26, 0.26, c_pillar, c_pillar)
+    # Single centered low granite-curbed planter strip cleanly between left/right front twin pillar pedestals
+    box(ax, py1 + 0.95, z_drive - 0.2, z_drive + 0.34, 4.65, 0.38, c_granite_pedestal, c_granite_top)
+    box(ax, py1 + 0.95, z_drive + 0.34, z_drive + 0.64, 4.50, 0.30, c_hedge, c_hedge_top)
+
     _append_sign_text(bm, col_layer, "AMRITA VISHWA VIDYAPEETHAM", 0.5, ax, py1 - 0.025, 0.5 * (pz0 + pz1) - 0.05,
                       c_letter, offset_xyz)
-    box(ax, cb - 0.9, g_p - 0.8, g_p + 0.32, 4.8, 0.9, c_step)  # entrance steps under the canopy
 
     # e) Terracotta full-height band on the SE wing end face where it meets the tower (front + aerial photos)
     jx, jy = ax + hw, AB1_TOWER_SIDE_BACK_Y[1]
@@ -527,8 +511,17 @@ def append_ab1_fountain_plaza(
         else:
             add_quad_vc(bm, col_layer, va0, va1, vb1, vb0, rgba)
 
-    def _build_flower_border(pts: list[tuple[float, float]], outward_sign: float, seed_base: int) -> None:
+    def _build_flower_border(raw_pts: list[tuple[float, float]], outward_sign: float, seed_base: int) -> None:
         del seed_base
+        # Subdivide long segments (e.g. 48 m approach edges) so borders hug the uphill ramp smoothly
+        pts: list[tuple[float, float]] = [raw_pts[0]]
+        for a, b in zip(raw_pts, raw_pts[1:]):
+            seg_len = math.hypot(b[0] - a[0], b[1] - a[1])
+            steps = max(1, math.ceil(seg_len / 3.5))
+            for s in range(1, steps + 1):
+                t = s / steps
+                pts.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+
         n = len(pts)
         seg_norms: list[tuple[float, float]] = []
         for i in range(n - 1):
@@ -583,23 +576,12 @@ def append_ab1_fountain_plaza(
             _emit_dash(lane_x, step_y, 1.05, 0.12, 0.5 * math.pi)
 
     # 3. Fountain: outer white rim wall, lawn ring, inner white rim, water basin, Saraswati statue on a lotus.
-    #    The forecourt falls ~1.7 m North->South across the fountain (9 %), like the draped asphalt, so the fountain
-    #    is set on the best-fit plane of the ground: the rim wall then stands ~1 m above the drive all the way round.
-    samples: list[tuple[float, float, float]] = [(0.0, 0.0, terrain.sample(fx, fy))]
-    for i in range(16):
-        ang = (2.0 * math.pi * i) / 16.0
-        dx_s, dy_s = 9.3 * math.cos(ang), 9.3 * math.sin(ang)
-        samples.append((dx_s, dy_s, terrain.sample(fx + dx_s, fy + dy_s)))
-    n_s = len(samples)
-    z_mean = sum(z for _, _, z in samples) / n_s
-    sxx = sum(dx_s * dx_s for dx_s, _, _ in samples) or 1.0
-    syy = sum(dy_s * dy_s for _, dy_s, _ in samples) or 1.0
-    slope_x = sum(dx_s * (z - z_mean) for dx_s, _, z in samples) / sxx
-    slope_y = sum(dy_s * (z - z_mean) for _, dy_s, z in samples) / syy
-    z_mean += 0.06
+    #    Seated strictly horizontal on the flat roundabout plateau (constant plateau Z, zero tilt).
+    z_fountain_base = terrain.sample(fx, fy) + 0.06
 
     def pz(x: float, y: float, dz: float) -> float:
-        return z_mean + slope_x * (x - fx) + slope_y * (y - fy) + dz
+        del x, y
+        return z_fountain_base + dz
 
     segs = 24
 

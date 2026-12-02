@@ -115,11 +115,11 @@ export const TOURS: Tour[] = [
       MAIN_GATE,
       {
         id: "visitor-parking",
-        buildingId: "hero/visitor-parking",
-        title: "Visitor / Car Parking",
-        subtitle: "Paved visitor parking by the Main Gate",
-        narration: "Visitor cars park in the paved lot right inside the Main Gate, next to the Security Office.",
-        cameraOffset: [70, 62, 80],
+        buildingId: "way/531088187",
+        title: "Campus Office, Bank & Post Office",
+        subtitle: "Amrita Nagar Post Office & Dhanlaxmi Bank inside Main Gate",
+        narration: "Just past the Security Office sit the 2-storey Campus Office, Dhanlaxmi Bank, and Amrita Nagar Post Office opening onto the shaded forecourt.",
+        cameraOffset: [65, 55, 72],
       },
       AB1,
       {
