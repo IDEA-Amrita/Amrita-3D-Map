@@ -107,7 +107,11 @@
     "overture/eceeb6b9-115",
     "overture/f83e0027-dd0",
     "overture/4b86a690-38f",
-    "way/546394558"
+    "way/546394558",
+    "overture/a6086595-61f",
+    "way/380926302",
+    "overture/4c9e71f6-106",
+    "overture/d3d56723-15c"
   ],
   "bridges": [
     {
@@ -125,6 +129,7 @@
   "rename_or_retag": {
     "way/380702807": {"name": "Maitheyi Bhavanam", "subtitle": "UG girls' hostel", "category": "hostel", "floors": 3, "height_m": 10.7, "tags": ["Mythreyi Bhavanam", "Maitreyi Bhavanam", "UG girls hostel", "girls hostel"]},
     "way/380925379": {"name": "Aerospace Engineering Labs (North Block)", "subtitle": "Department of Aerospace Engineering", "category": "academic", "floors": 3, "tags": ["aerospace", "aerospace engineering", "aerospace labs", "aero labs"], "departments": ["Aerospace Engineering"], "roof_color": "#C77A63"},
+    "way/380925373": {"name": "KB Mess", "subtitle": "Yagnavalkya Bhavanam dining hall", "category": "food", "floors": 1, "height_m": 8.0, "roof_color": "#B5674A", "tags": ["kb mess", "mess", "yagnavalkya mess"]},
     "way/380925380": {"name": "Aerospace Engineering Labs (Centre Block)", "subtitle": "Department of Aerospace Engineering", "category": "academic", "floors": 3, "tags": ["aerospace", "aerospace engineering", "aerospace labs", "aero labs"], "departments": ["Aerospace Engineering"], "roof_color": "#D9D4C8", "roof_style": "flat"},
     "way/380829758": {"name": "Amrita Pandal", "subtitle": "Open-sided convocation and event hall", "category": "landmark", "floors": 1, "height_m": 8.2, "tags": ["pandal", "convocation hall", "convocation"]},
     "way/380829760": {"name": "MBA Canteen", "subtitle": "ASB Canteen", "category": "food", "floors": 1, "height_m": 5.0, "tags": ["asb canteen", "canteen"]},
@@ -162,7 +167,7 @@
     },
     "way/380926299": {
       "name": "Chemical Labs & Foundry Workshops",
-      "subtitle": "1-Floor Engineering Lab Sheds & Viruksa Garden",
+      "subtitle": "Power House 1, SAE Shed, Foundry & Viruksa Garden",
       "category": "academic",
       "floors": 1,
       "height_m": 5.6,
@@ -175,8 +180,117 @@
         "Chemical Lab",
         "Foundry",
         "Viruksa Garden",
+        "Power House 1",
+        "Amrita Racing",
+        "SAE Shed",
+        "No. 5 SAE Shed",
+        "Public Washroom",
         "Workshops",
         "Sheds"
+      ]
+    },
+    "way/380926301": {
+      "name": "Anokha Hub",
+      "subtitle": "Festival Hall & Student Activity Center",
+      "category": "landmark",
+      "floors": 1,
+      "height_m": 6.2,
+      "roof_color": "#C7BCA8",
+      "tags": [
+        "anokha hub",
+        "anokha",
+        "festival hall",
+        "student hub",
+        "techfest"
+      ]
+    },
+    "way/380702842": {
+      "name": "Amenity Complex, General Store & Amrita Clinic",
+      "subtitle": "General Store, 24h Pharmacy, Medical Aid & Student Amenities",
+      "category": "admin",
+      "floors": 2,
+      "height_m": 7.4,
+      "roof_style": "flat",
+      "tags": [
+        "amenity complex",
+        "general store",
+        "departmental store",
+        "amrita clinic",
+        "clinic",
+        "dispensary",
+        "medical aid",
+        "pharmacy",
+        "ambulance yard",
+        "stores"
+      ]
+    },
+    "way/380702809": {
+      "name": "Central Kitchen",
+      "subtitle": "Campus Central Dining Kitchen & Stores",
+      "category": "food",
+      "floors": 2,
+      "height_m": 8.4,
+      "roof_color": "#C2A487",
+      "tags": [
+        "central kitchen",
+        "kitchen",
+        "mess",
+        "dining",
+        "food"
+      ]
+    },
+    "way/380702810": {
+      "name": "Central Kitchen (Cooking Wing)",
+      "subtitle": "Steam Cooking & Kitchen Service Wing",
+      "category": "food",
+      "floors": 1,
+      "height_m": 6.6,
+      "roof_color": "#B06046",
+      "tags": [
+        "central kitchen",
+        "kitchen",
+        "mess"
+      ]
+    },
+    "way/531088134": {
+      "name": "Department of Physical Education & Boys Gym",
+      "subtitle": "Campus Gym & Physical Education Office",
+      "category": "sports",
+      "floors": 1,
+      "height_m": 5.6,
+      "roof_style": "flat",
+      "roof_color": "#CCC6BA",
+      "tags": [
+        "boys gym",
+        "gym",
+        "physical education",
+        "fitness"
+      ]
+    },
+    "way/531088132": {
+      "name": "Physical Education Annex",
+      "subtitle": "Sports Room & Indoor Fitness Hall",
+      "category": "sports",
+      "floors": 1,
+      "height_m": 5.6,
+      "roof_style": "flat",
+      "roof_color": "#CCC6BA",
+      "tags": [
+        "physical education",
+        "sports",
+        "gym"
+      ]
+    },
+    "overture/92ed51bd-ee0": {
+      "name": "Stores Parking & Ambulance Yard",
+      "subtitle": "Campus Ambulance Yard & Stores Parking Shed",
+      "category": "admin",
+      "floors": 1,
+      "height_m": 3.6,
+      "tags": [
+        "ambulance yard",
+        "ambulance",
+        "stores parking"
       ]
     },
     "way/380926300": {
@@ -227,31 +341,36 @@
         "main gate"
       ]
     },
-    "hero/students-parking": {
-      "name": "Student's Parking",
-      "subtitle": "Covered Two-Wheeler Parking Sheds",
-      "category": "landmark",
-      "floors": 1,
+    "way/531088187": {
+      "name": "Office Building, Dhanlaxmi Bank & Post Office",
+      "subtitle": "Amrita Nagar Post Office, Dhanlaxmi Bank (AIT Branch) & Campus Offices",
+      "category": "admin",
+      "floors": 2,
       "tags": [
-        "parking",
-        "student parking",
-        "students parking",
-        "two wheeler",
-        "bike parking",
-        "sheds"
+        "post office",
+        "amrita nagar post office",
+        "dhanlaxmi bank",
+        "bank",
+        "atm",
+        "office",
+        "admin",
+        "main gate"
+      ],
+      "departments": [
+        "Amrita Nagar Post Office",
+        "Dhanlaxmi Bank"
       ]
     },
     "hero/visitor-parking": {
-      "name": "Visitor / Car Parking",
-      "subtitle": "Main Gate Paved Car & Visitor Parking Lot",
+      "name": "Bank & Post Office Forecourt",
+      "subtitle": "Main Gate Courtyard beside Dhanlaxmi Bank & Post Office",
       "category": "landmark",
       "floors": 1,
       "tags": [
-        "parking",
-        "car parking",
-        "visitor parking",
-        "visitors",
-        "parking lot",
+        "forecourt",
+        "courtyard",
+        "bank",
+        "post office",
         "main gate"
       ]
     }
@@ -555,6 +674,194 @@
       "points": [
         [10.9003302, 76.9017035],
         [10.9000245, 76.9017035]
+      ]
+    },
+    {
+      "id": "road/ab1-north-sbi-walk",
+      "name": "AB-1 North Courtyard & SBI ATM Walk",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.901164, 76.902722],
+        [10.901043, 76.902759],
+        [10.900849, 76.902796],
+        [10.900903, 76.902549]
+      ]
+    },
+    {
+      "id": "road/ab1-north-east-hall-link",
+      "name": "AB-1 North Hub to Hall Rd East Walk",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.900849, 76.902796],
+        [10.900921, 76.903052],
+        [10.900936, 76.903445]
+      ]
+    },
+    {
+      "id": "road/staff-parking-walk",
+      "name": "Staff Parking Lot & AB-1 West Wing Walk",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.901121, 76.902320],
+        [10.900939, 76.902315],
+        [10.900706, 76.902331],
+        [10.900562, 76.902393]
+      ]
+    },
+    {
+      "id": "road/staff-parking-road-entry",
+      "name": "Staff Parking Driveway",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.900840, 76.902050],
+        [10.900825, 76.902315]
+      ]
+    },
+    {
+      "id": "road/viruksa-workshops-walk",
+      "name": "Viruksa Garden & Workshops Spine",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.901196, 76.902755],
+        [10.901415, 76.902731],
+        [10.901725, 76.902692]
+      ]
+    },
+    {
+      "id": "road/workshops-ew-service-walk",
+      "name": "Workshops Hall Rd Parallel Walk",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.901105, 76.902040],
+        [10.901190, 76.902720],
+        [10.901270, 76.903420]
+      ]
+    },
+    {
+      "id": "road/amriteshwari-canteen-walk",
+      "name": "Amriteshwari Hall to Main Canteen Plaza",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.900526, 76.903445],
+        [10.900526, 76.903610],
+        [10.900359, 76.903590],
+        [10.900133, 76.903582],
+        [10.900133, 76.903495]
+      ]
+    },
+    {
+      "id": "road/shankaracharya-park-walk",
+      "name": "Shankaracharya Park Footpath",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.899794, 76.902168],
+        [10.899825, 76.902265],
+        [10.900018, 76.902448],
+        [10.899825, 76.902265],
+        [10.899695, 76.902235],
+        [10.899560, 76.902195]
+      ]
+    },
+    {
+      "id": "road/ab1-front-east-walk",
+      "name": "AB-1 Front East to Main Canteen Walk",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.900194, 76.903065],
+        [10.900192, 76.903198],
+        [10.900203, 76.903340],
+        [10.900203, 76.903486]
+      ]
+    },
+    {
+      "id": "road/ab1-front-east-lawn-loop",
+      "name": "AB-1 East Garden Scenic Path",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.900192, 76.903198],
+        [10.900005, 76.903253],
+        [10.899830, 76.903267],
+        [10.899641, 76.903258],
+        [10.899459, 76.903239]
+      ]
+    },
+    {
+      "id": "road/ab1-front-west-lawn-walk",
+      "name": "AB-1 West Garden & Shankaracharya Park Walk",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.900180, 76.902658],
+        [10.900054, 76.902530],
+        [10.900019, 76.902450],
+        [10.899933, 76.902425],
+        [10.899789, 76.902457],
+        [10.899640, 76.902471],
+        [10.899595, 76.902622],
+        [10.899595, 76.902754],
+        [10.899587, 76.902850]
+      ]
+    },
+    {
+      "id": "road/amrita-ashram-rd",
+      "name": "Amrita Ashram Road",
+      "subtype": "service",
+      "render": false,
+      "points": [
+        [10.902062, 76.902009],
+        [10.902085, 76.901917],
+        [10.902179, 76.901780],
+        [10.902260, 76.901561],
+        [10.902305, 76.901332],
+        [10.902215, 76.901167],
+        [10.902044, 76.901048],
+        [10.901730, 76.900966],
+        [10.901564, 76.900952]
+      ]
+    },
+    {
+      "id": "road/ambulance-yard-driveway",
+      "name": "Ambulance Yard & Stores Parking Driveway",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.901945, 76.901808],
+        [10.902026, 76.901917],
+        [10.902062, 76.902009]
+      ]
+    },
+    {
+      "id": "road/amenity-main-rd-walk",
+      "name": "Amenity Complex, Clinic & Anokha Hub Sidewalk",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.901936, 76.901945],
+        [10.901640, 76.901954],
+        [10.901370, 76.901936],
+        [10.901079, 76.901931]
+      ]
+    },
+    {
+      "id": "road/central-kitchen-service-walk",
+      "name": "Central Kitchen & Anokha Hub Service Walk",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.901586, 76.901533],
+        [10.901370, 76.901547],
+        [10.901155, 76.901547],
+        [10.901128, 76.901679]
       ]
     }
   ],

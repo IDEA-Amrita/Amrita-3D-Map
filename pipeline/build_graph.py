@@ -62,10 +62,9 @@ class TerrainSampler:
         self.min_y = float(self.ys[0])
         self.max_y = float(self.ys[-1])
 
-    def sample_gltf_y(self, x_east: float, z_south: float) -> float:
-        """Sample glTF Y elevation at local (x_east, z_south) coordinates."""
-        bx = min(max(x_east, self.min_x), self.max_x)
-        by = min(max(-z_south, self.min_y), self.max_y)
+    def _sample_grid(self, bx: float, by: float) -> float:
+        bx = min(max(bx, self.min_x), self.max_x)
+        by = min(max(by, self.min_y), self.max_y)
 
         nx = len(self.xs)
         ny = len(self.ys)
@@ -84,6 +83,12 @@ class TerrainSampler:
 
         z = z00 + u * (z10 - z00) + v * (z11 - z10) if u >= v else z00 + v * (z01 - z00) + u * (z11 - z01)
         return float(z) + campus_frame.rise_offset(bx, by)
+
+    def sample_gltf_y(self, x_east: float, z_south: float) -> float:
+        """Sample glTF Y elevation at local (x_east, z_south) coordinates."""
+        bx = min(max(x_east, self.min_x), self.max_x)
+        by = min(max(-z_south, self.min_y), self.max_y)
+        return terrain_utils.apply_ab1_grade(bx, by, self._sample_grid(bx, by), self._sample_grid, self)
 
 
 def _add_footbridge_line(lines: list[LineString], bridge: footbridges.Footbridge) -> None:

@@ -16,7 +16,7 @@ import bpy
 from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
 
-from hero_models.ab1_hero import AB1_AXIS_X, AB1_PORTE_Y1, get_ab1_plaza_ring
+from hero_models.ab1_hero import AB1_AXIS_X, AB1_PORTE_ROOF_OFFSET, AB1_PORTE_Y1, get_ab1_plaza_ring
 from hero_models.geom_helpers import add_box_vc, add_quad_vc, add_tri_vc, srgb_hex_to_linear_rgba
 
 Point = tuple[float, float]
@@ -27,22 +27,22 @@ LAWN_NORTH_Y = -273.0
 # The road south of the garden runs at a slant; nothing planted goes below this line (x0, y0, rise per metre)
 SOUTH_EDGE: tuple[float, float, float] = (202.0, -367.1, 0.0798)
 LAWN_OFFSET_M = 2.0
-LAWN_MAX_EDGE_M = 6.0
+LAWN_MAX_EDGE_M = 8.0
 LAWN_STRIPE_M = 6.5
 LAWN_SHADES = ("#8DC63F", "#7AB534")
 
 # Rounded hedge cross-section: (distance beyond the paving edge, height)
 HEDGE_PROFILE: tuple[tuple[float, float], ...] = ((2.15, -0.2), (2.15, 0.45), (2.65, 0.72), (3.15, 0.45), (3.15, -0.2))
 HEDGE_SHADES = ("#5F9E2C", "#8CC845", "#7DBB3B", "#5F9E2C")
-HEDGE_SEGMENT_M = 4.5
-KERB_DASH_M = 2.0
+HEDGE_SEGMENT_M = 7.5
+KERB_DASH_M = 3.0
 
 # Topiary rows follow these stretches of paving edge (indices into the plaza ring), set back on the lawn
 TOPIARY_EDGES: tuple[tuple[int, int], ...] = ((3, 6), (17, 21))
 TOPIARY_SETBACK_M = 5.6
 TOPIARY_SPACING_M = 3.6
-# x positions of the row of balls along the south road
-SOUTH_ROW_X: tuple[float, ...] = (210.0, 215.0, 220.0, 225.0, 230.0, 235.0, 262.5, 267.5, 272.5, 277.5, 282.5, 287.5)
+# x positions of the row of balls along the south road (gap left near x=288 for East Garden Path B exit)
+SOUTH_ROW_X: tuple[float, ...] = (210.0, 215.0, 220.0, 225.0, 230.0, 235.0, 262.5, 267.5, 272.5, 277.5, 282.5)
 # (x, y, radius) of the other clipped balls
 TOPIARY: tuple[tuple[float, float, float], ...] = (
     (262.0, -327.0, 1.25), (264.8, -329.2, 0.9), (236.5, -330.0, 1.25), (233.8, -332.4, 0.9),
@@ -50,16 +50,30 @@ TOPIARY: tuple[tuple[float, float, float], ...] = (
 )
 # Planted beds: (centre x, centre y, half length, half width, angle degrees, flower colour)
 BEDS: tuple[tuple[float, float, float, float, float, str], ...] = (
-    (270.0, -321.8, 4.2, 1.7, 8.0, "#E5453C"), (284.5, -337.0, 4.6, 2.1, 70.0, "#F2A52B"),
-    (266.0, -355.0, 3.8, 1.8, -15.0, "#E95C9C"), (229.0, -322.5, 3.4, 1.6, -35.0, "#F5D436"),
+    (274.0, -326.8, 3.6, 1.5, 10.0, "#E5453C"), (284.5, -337.0, 4.6, 2.1, 70.0, "#F2A52B"),
+    (266.0, -355.0, 3.8, 1.8, -15.0, "#E95C9C"), (226.5, -329.5, 3.2, 1.5, -35.0, "#F5D436"),
     (213.0, -333.0, 4.4, 2.0, 80.0, "#E5453C"), (232.0, -354.5, 4.0, 1.8, 12.0, "#F2A52B"),
 )
-# Winding red-earth paths across the lawns
-PATHS: tuple[tuple[Point, ...], ...] = (
-    ((294.0, -313.0), (285.0, -326.0), (275.0, -330.5), (268.0, -338.0), (269.0, -346.0), (278.0, -354.0), (294.0, -356.0)),
-    ((204.0, -318.0), (214.0, -324.0), (222.0, -333.0), (234.0, -337.0), (239.5, -347.0)),
+# Connected stone walkway (AB-1 NE plaza -> Hall Rd / Main Canteen) & winding red-earth lawn paths
+STONE_PATHS: tuple[tuple[Point, ...], ...] = (
+    ((269.5, -279.0), (284.0, -279.2), (299.5, -278.0), (315.5, -278.0)),
 )
-PATH_HALF_M = 0.45
+PATHS: tuple[tuple[Point, ...], ...] = (
+    ((284.0, -279.2), (290.0, -300.0), (291.5, -319.5), (290.5, -340.5), (288.5, -360.8)),
+    ((291.5, -319.5), (282.0, -315.5), (272.65, -312.9)),
+    ((224.2, -283.0), (217.0, -287.5), (210.0, -294.5), (202.2, -298.5)),
+    ((199.5, -308.0), (203.0, -324.0), (204.5, -340.5), (221.0, -345.5), (235.5, -345.5), (246.0, -346.5)),
+)
+WEST_GAPS: tuple[tuple[float, float, float], ...] = (
+    (222.8, -283.8, 2.6),  # Path C mouth -> Shankaracharya Park
+    (245.8, -346.5, 2.2),  # Path D mouth -> AB-1 entry road
+)
+EAST_GAPS: tuple[tuple[float, float, float], ...] = (
+    (271.8, -279.1, 2.4),  # Stone Path A mouth -> Hall Rd / Main Canteen
+    (272.3, -312.9, 2.1),  # Path B spur mouth -> East garden
+)
+PATH_HALF_M = 0.55
+STONE_PATH_HALF_M = 1.05
 # (x, y, tree type, scale range, shade): 4 and 5 are the light garden greens in the web viewer
 TREE_SPOTS: tuple[tuple[float, float, int, tuple[float, float], int], ...] = (
     # large trees closing in both sides of the garden
@@ -96,7 +110,7 @@ BELT_SPOTS: tuple[Point, ...] = (
     (299.6, -370.2), (304.9, -370.5), (313.8, -370.0),
 )
 BELT_SHADES = (4, 1, 4, 2)  # mostly light greens with darker crowns between them for depth
-FLAG_EAST_OF_AXIS_M = 7.9
+FLAG_EAST_OF_AXIS_M = 0.0
 FLAG_POLE_M = 8.5
 
 
@@ -112,9 +126,10 @@ def build_hero(context: dict[str, Any]) -> None:
     garden.lawn(_clip_south([
         *_offset(east, LAWN_OFFSET_M), (LAWN_EAST_X, LAWN_NORTH_Y), (LAWN_EAST_X, _south_y(LAWN_EAST_X)),
     ]))
-    for edge in (west, east):
-        garden.hedge([_offset(edge, d) for d, _ in HEDGE_PROFILE])
-        garden.kerb(edge)
+    for edge, gaps in ((west, WEST_GAPS), (east, EAST_GAPS)):
+        for sub in _split_edge_gaps(edge, gaps):
+            garden.hedge([_offset(sub, d) for d, _ in HEDGE_PROFILE])
+            garden.kerb(sub)
     for first, last in TOPIARY_EDGES:
         row = _offset((ring + ring[:1])[first:last + 1], TOPIARY_SETBACK_M)
         for i, (x, y) in enumerate(_spaced(row, TOPIARY_SPACING_M)):
@@ -125,6 +140,8 @@ def build_hero(context: dict[str, Any]) -> None:
         garden.ball(x, _south_y(x) + 1.5, 0.8)
     for bed in BEDS:
         garden.bed(*bed)
+    for spath in STONE_PATHS:
+        garden.stone_path(list(spath))
     for path in PATHS:
         garden.path(list(path))
     garden.flag()
@@ -162,6 +179,80 @@ def _flag_material() -> Any:
     shader.inputs["Emission Color"].default_value = (1.0, 1.0, 0.97, 1.0)
     shader.inputs["Emission Strength"].default_value = 0.35
     return material
+
+
+def _split_edge_gaps(
+    edge: list[Point],
+    gaps: tuple[tuple[float, float, float], ...],
+) -> list[list[Point]]:
+    """Split a polyline around circular walkway portals so hedges/kerbs leave clean openings."""
+    def _clip_seg(a: Point, b: Point) -> list[tuple[float, float]]:
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        a2 = dx * dx + dy * dy
+        if a2 < 1e-8:
+            return []
+        excluded: list[tuple[float, float]] = []
+        for gx, gy, r in gaps:
+            fx, fy = a[0] - gx, a[1] - gy
+            b2 = 2.0 * (fx * dx + fy * dy)
+            c2 = fx * fx + fy * fy - r * r
+            disc = b2 * b2 - 4.0 * a2 * c2
+            if disc <= 0.0:
+                continue
+            sd = math.sqrt(disc)
+            t0 = max(0.0, (-b2 - sd) / (2.0 * a2))
+            t1 = min(1.0, (-b2 + sd) / (2.0 * a2))
+            if t1 - t0 > 1e-4:
+                excluded.append((t0, t1))
+        if not excluded:
+            return [(0.0, 1.0)]
+        excluded.sort()
+        merged: list[list[float]] = []
+        for s0, s1 in excluded:
+            if merged and s0 <= merged[-1][1] + 1e-4:
+                merged[-1][1] = max(merged[-1][1], s1)
+            else:
+                merged.append([s0, s1])
+        keep: list[tuple[float, float]] = []
+        cur = 0.0
+        for s0, s1 in merged:
+            if s0 - cur > 1e-4:
+                keep.append((cur, s0))
+            cur = max(cur, s1)
+        if 1.0 - cur > 1e-4:
+            keep.append((cur, 1.0))
+        return keep
+
+    out: list[list[Point]] = []
+    cur_line: list[Point] = []
+    for a, b in zip(edge, edge[1:]):
+        segs = _clip_seg(a, b)
+        if not segs:
+            if len(cur_line) >= 2:
+                out.append(cur_line)
+            cur_line = []
+            continue
+        for t0, t1 in segs:
+            pa = (a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0)
+            pb = (a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1)
+            if t0 <= 1e-4 and cur_line:
+                if math.dist(cur_line[-1], pa) < 1e-3:
+                    cur_line.append(pb)
+                else:
+                    if len(cur_line) >= 2:
+                        out.append(cur_line)
+                    cur_line = [pa, pb]
+            else:
+                if len(cur_line) >= 2:
+                    out.append(cur_line)
+                cur_line = [pa, pb]
+            if t1 < 1.0 - 1e-4:
+                if len(cur_line) >= 2:
+                    out.append(cur_line)
+                cur_line = []
+    if len(cur_line) >= 2:
+        out.append(cur_line)
+    return [line for line in out if sum(math.dist(u, v) for u, v in zip(line, line[1:])) >= 0.6]
 
 
 def _offset(line: list[Point], distance: float) -> list[Point]:
@@ -226,16 +317,23 @@ class _Garden:
         self.tri([(*a, lift), (*b, lift), (*c, lift)], hex_colour)
 
     def lawn(self, outline: list[Point]) -> None:
-        """Draped lawn, split finely enough to follow the slope and shaded in mown stripes."""
+        """Draped lawn, split finely along slopes/embankments and shaded in mown stripes."""
 
         def split(a: Point, b: Point, c: Point) -> None:
-            for p, q, r in ((a, b, c), (b, c, a), (c, a, b)):
-                longest = max(math.dist(a, b), math.dist(b, c), math.dist(c, a))
-                if longest > LAWN_MAX_EDGE_M and math.dist(p, q) == longest:
-                    mid = ((p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0)
-                    split(p, mid, r)
-                    split(mid, q, r)
-                    return
+            longest = max(math.dist(a, b), math.dist(b, c), math.dist(c, a))
+            if longest > 3.5:
+                for p, q, r in ((a, b, c), (b, c, a), (c, a, b)):
+                    if math.dist(p, q) == longest:
+                        mid = ((p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0)
+                        mid_clear = (
+                            self.terrain.sample(*mid)
+                            > 0.5 * (self.terrain.sample(*p) + self.terrain.sample(*q)) + 0.05
+                        )
+                        if longest > LAWN_MAX_EDGE_M or mid_clear:
+                            split(p, mid, r)
+                            split(mid, q, r)
+                            return
+                        break
             cx, cy = (a[0] + b[0] + c[0]) / 3.0, (a[1] + b[1] + c[1]) / 3.0
             shade = LAWN_SHADES[int((cx * 0.45 + cy) // LAWN_STRIPE_M) % 2]
             self.flat_tri(a, b, c, 0.13, shade)
@@ -276,14 +374,22 @@ class _Garden:
             self.quad(((*inner[i + 1], 0.34), (*inner[i], 0.34), (*outer[i], 0.34), (*outer[i + 1], 0.34)), shade)
 
     def ball(self, x: float, y: float, radius: float) -> None:
-        """Clipped topiary ball, lighter towards the top."""
-        sides = 7
-        tiers = ((0.72, 0.0), (1.0, 0.55), (0.74, 1.2))  # (radius factor, height factor)
+        """Clipped topiary ball, lighter towards the top and seated into sloped lawns."""
+        sides = 5
         angles = [2.0 * math.pi * i / sides for i in range(sides)]
         ground = self.terrain.sample(x, y)
-        loops = [
+        base_loop = [
+            self.bm.verts.new((
+                x + radius * 0.72 * math.cos(a),
+                y + radius * 0.72 * math.sin(a),
+                self.terrain.sample(x + radius * 0.72 * math.cos(a), y + radius * 0.72 * math.sin(a)) - 0.10,
+            ))
+            for a in angles
+        ]
+        loops = [base_loop] + [
             [self.bm.verts.new((x + radius * r * math.cos(a), y + radius * r * math.sin(a), ground + radius * h))
-             for a in angles] for r, h in tiers
+             for a in angles]
+            for r, h in ((1.0, 0.55), (0.74, 1.2))
         ]
         apex = self.bm.verts.new((x, y, ground + radius * 1.5))
         for i in range(sides):
@@ -297,35 +403,38 @@ class _Garden:
         """Oval red-earth bed filled with low flowering clumps."""
         ca, sa = math.cos(math.radians(angle)), math.sin(math.radians(angle))
         to_xy = lambda u, v: (cx + u * ca - v * sa, cy + u * sa + v * ca)
-        sides = 12
+        sides = 8
         rim = [to_xy(half_len * math.cos(2 * math.pi * i / sides), half_wid * math.sin(2 * math.pi * i / sides))
                for i in range(sides)]
         for a, b in zip(rim, rim[1:] + rim[:1]):
-            self.flat_tri((cx, cy), a, b, 0.18, "#A8603F")
-        clumps = 13
+            self.flat_tri((cx, cy), a, b, 0.34, "#A8603F")
+        clumps = 6
         for k in range(clumps):
             spread = math.sqrt((k + 0.5) / clumps) * 0.82
             turn = k * 2.39996  # golden angle, for an even but irregular fill
             x, y = to_xy(half_len * spread * math.cos(turn), half_wid * spread * math.sin(turn))
             shade = "#78B83A" if k % 4 == 3 else flower
-            base = [(x + 0.55 * math.cos(turn + 2 * math.pi * i / 5), y + 0.55 * math.sin(turn + 2 * math.pi * i / 5))
-                    for i in range(5)]
+            base = [(x + 0.55 * math.cos(turn + 2 * math.pi * i / 4), y + 0.55 * math.sin(turn + 2 * math.pi * i / 4))
+                    for i in range(4)]
             for a, b in zip(base, base[1:] + base[:1]):
-                self.tri(((*a, 0.18), (*b, 0.18), (x, y, 0.68)), shade)
+                self.tri(((*a, 0.34), (*b, 0.34), (x, y, 0.82)), shade)
 
-    def path(self, points: list[Point]) -> None:
+    def path(self, points: list[Point], half_w: float = PATH_HALF_M, hex_col: str = "#B99068", lift: float = 0.28) -> None:
         line = _smooth(points)
-        left, right = _offset(line, -PATH_HALF_M), _offset(line, PATH_HALF_M)
+        left, right = _offset(line, -half_w), _offset(line, half_w)
         for i in range(len(line) - 1):
-            self.quad(((*right[i], 0.17), (*right[i + 1], 0.17), (*left[i + 1], 0.17), (*left[i], 0.17)), "#B99068")
+            self.quad(((*right[i], lift), (*right[i + 1], lift), (*left[i + 1], lift), (*left[i], lift)), hex_col)
+
+    def stone_path(self, points: list[Point]) -> None:
+        self.path(points, half_w=STONE_PATH_HALF_M, hex_col="#B6B2AA", lift=0.30)
 
     def flag(self) -> None:
-        """Pole on the east end of the entrance canopy roof with a rippling white flag flying east.
+        """Pole centered on the entrance canopy roof with a rippling white flag flying east.
 
         The cloth is its own object with a faint glow, so its shaded side still reads as white.
         """
         x, y = AB1_AXIS_X + FLAG_EAST_OF_AXIS_M, AB1_PORTE_Y1 + 1.6
-        roof = self.terrain.sample(AB1_AXIS_X, AB1_PORTE_Y1 + 1.0) + 5.84  # canopy roof height used by `ab1_hero`
+        roof = self.terrain.sample(AB1_AXIS_X, AB1_PORTE_Y1 + 1.0) + AB1_PORTE_ROOF_OFFSET
         pole = srgb_hex_to_linear_rgba("#E8EAEC")
         add_box_vc(self.bm, self.col, x, y, roof, roof + 0.4, 0.4, 0.4, pole)
         add_box_vc(self.bm, self.col, x, y, roof + 0.4, roof + FLAG_POLE_M, 0.12, 0.12, pole)

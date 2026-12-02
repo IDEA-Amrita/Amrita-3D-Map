@@ -366,3 +366,155 @@ def is_point_in_campus(
             return False
 
     return True
+
+
+# ---------------------------------------------------------------------------
+# AB-1 Uphill Approach Road & Flat Fountain Roundabout Plateau Grading
+# ---------------------------------------------------------------------------
+# Scalloped AB-1 asphalt forecourt + straight South entry road (Blender XY)
+AB1_PLAZA_RING: tuple[tuple[float, float], ...] = (
+    (246.0, -364.85),
+    (253.0, -364.29),
+    (253.3, -318.8),
+    (264.0, -318.5),
+    (269.5, -318.0),
+    (274.4, -309.2),
+    (265.4, -299.0),
+    (266.5, -291.0),
+    (270.5, -284.5),
+    (272.0, -278.5),
+    (268.5, -271.2),
+    (261.5, -268.9),
+    (246.8, -268.9),
+    (232.0, -268.9),
+    (225.5, -273.6),
+    (222.0, -279.5),
+    (223.5, -286.5),
+    (228.5, -293.5),
+    (232.2, -297.5),
+    (232.5, -305.0),
+    (223.5, -312.0),
+    (232.5, -323.5),
+    (238.5, -321.0),
+    (245.5, -320.0),
+)
+
+# Upper roundabout + forecourt + portico plateau (all strictly level at AB1_PORCH_LEVEL_XY height)
+AB1_PLATEAU_RING: list[tuple[float, float]] = [
+    (245.5, -321.5),
+    (253.3, -321.5),
+    *AB1_PLAZA_RING[2:],
+]
+
+AB1_PORCH_LEVEL_XY: tuple[float, float] = (246.8, -278.0)
+AB1_JUNCTION_XY: tuple[float, float] = (249.5, -367.0)
+AB1_RAMP_START_Y: float = -363.2
+AB1_RAMP_END_Y: float = -323.6
+AB1_GRADE_BBOX: tuple[float, float, float, float] = (186.0, -366.0, 304.0, -263.0)
+
+
+def _ab1_south_road_north_edge(x: float) -> float:
+    """North kerb line of the south main avenue (`way/528938320`) parallel to `ab1_garden.SOUTH_EDGE`."""
+    return -363.6 + 0.0798 * (x - 249.5)
+
+
+def _ab1_approach_half_profile(y: float) -> tuple[float, float]:
+    """(center_x, half_width) of the straight palm-lined approach stem at Blender Y."""
+    t = max(0.0, min(1.0, (y - (-367.0)) / ((-320.0) - (-367.0))))
+    xl = 246.0 + t * (245.5 - 246.0)
+    xr = 253.0 + t * (253.3 - 253.0)
+    return 0.5 * (xl + xr), 0.5 * (xr - xl)
+
+
+def _ab1_ramp_fraction(y: float) -> float:
+    """Monotonic C1-smooth uphill profile 0->1 from main road junction to the flat roundabout plateau."""
+    if y <= AB1_RAMP_START_Y:
+        return 0.0
+    if y >= AB1_RAMP_END_Y:
+        return 1.0
+    t = (y - AB1_RAMP_START_Y) / (AB1_RAMP_END_Y - AB1_RAMP_START_Y)
+    e = 0.22
+    if t < e:
+        return (t * t) / (2.0 * e * (1.0 - e))
+    if t > 1.0 - e:
+        u = 1.0 - t
+        return 1.0 - (u * u) / (2.0 * e * (1.0 - e))
+    return (t - 0.5 * e) / (1.0 - e)
+
+
+def ab1_approach_plateau_grade(
+    x: float,
+    y: float,
+    plateau_z: float,
+    junction_z: float,
+) -> tuple[float, float]:
+    """(weight, target_z) for the uphill AB-1 approach road, flat fountain/portico plateau, and lawn embankments."""
+    gx0, _, gx1, gy1 = AB1_GRADE_BBOX
+    if x <= gx0 or x >= gx1 or y >= gy1:
+        return 0.0, 0.0
+    y_edge = _ab1_south_road_north_edge(x)
+    if y <= y_edge:
+        return 0.0, 0.0
+
+    in_plat = point_in_ring_2d(x, y, AB1_PLATEAU_RING)
+    d_plat = 0.0 if in_plat else dist_point_to_ring_2d(x, y, AB1_PLATEAU_RING)
+
+    xc, hw = _ab1_approach_half_profile(y)
+    dx_app = max(0.0, abs(x - xc) - hw)
+    dy_app = 0.0 if AB1_RAMP_START_Y <= y <= -320.0 else (AB1_RAMP_START_Y - y if y < AB1_RAMP_START_Y else y + 320.0)
+    d_app = math.hypot(dx_app, dy_app)
+    d = min(d_plat, d_app)
+
+    target_z = junction_z + _ab1_ramp_fraction(y) * (plateau_z - junction_z)
+
+    if d <= 0.001:
+        w = 1.0
+    else:
+        apron = 2.6 if y >= -322.0 else 3.2
+        blend = 22.0
+        if d >= apron + blend:
+            return 0.0, 0.0
+        w = 1.0 if d <= apron else 1.0 - smoothstep(apron, apron + blend, d)
+        if y > -268.5:
+            w *= 1.0 - smoothstep(-268.5, -263.5, y)
+
+    # Preserve SE wing corner (271.2, -267.5) natural elevation so AB-1 building plinth/height stays unchanged
+    if y > -271.2 and x > 261.5:
+        d_ne = ((x - 261.5) * 2.3 + (y + 268.9) * 7.0) / 7.368
+        if d_ne > 0.4:
+            w *= 1.0 - smoothstep(0.4, 3.6, d_ne)
+
+    # Smooth fade to zero inside AB1_GRADE_BBOX so fine/coarse terrain boundaries stay watertight
+    w *= smoothstep(gx0, gx0 + 10.0, x)
+    w *= 1.0 - smoothstep(gx1 - 10.0, gx1, x)
+    w *= smoothstep(0.0, 2.5 if d <= 3.2 else 10.0, y - y_edge)
+    return w, target_z
+
+
+def apply_ab1_grade(
+    x: float,
+    y: float,
+    base_z: float,
+    grid_sample_fn: Any,
+    cache_owner: Any = None,
+) -> float:
+    """Apply the AB-1 approach road & flat plateau grade to a base grid sample."""
+    gx0, gy0, gx1, gy1 = AB1_GRADE_BBOX
+    if not (gx0 < x < gx1 and gy0 < y < gy1):
+        return base_z
+    if cache_owner is not None:
+        cached = getattr(cache_owner, "_ab1_grade_refs", None)
+        if cached is None:
+            cached = (
+                float(grid_sample_fn(*AB1_PORCH_LEVEL_XY)),
+                float(grid_sample_fn(*AB1_JUNCTION_XY)),
+            )
+            cache_owner._ab1_grade_refs = cached
+        plateau_z, junction_z = cached
+    else:
+        plateau_z = float(grid_sample_fn(*AB1_PORCH_LEVEL_XY))
+        junction_z = float(grid_sample_fn(*AB1_JUNCTION_XY))
+    w, target_z = ab1_approach_plateau_grade(x, y, plateau_z, junction_z)
+    if w > 0.0:
+        return base_z + w * (target_z - base_z)
+    return base_z
