@@ -123,6 +123,7 @@
     }
   ],
   "rename_or_retag": {
+    "way/380702807": {"name": "Maitheyi Bhavanam", "subtitle": "UG girls' hostel", "category": "hostel", "floors": 3, "height_m": 10.7, "tags": ["Mythreyi Bhavanam", "Maitreyi Bhavanam", "UG girls hostel", "girls hostel"]},
     "way/380925379": {"name": "Aerospace Engineering Labs (North Block)", "subtitle": "Department of Aerospace Engineering", "category": "academic", "floors": 3, "tags": ["aerospace", "aerospace engineering", "aerospace labs", "aero labs"], "departments": ["Aerospace Engineering"], "roof_color": "#C77A63"},
     "way/380925380": {"name": "Aerospace Engineering Labs (Centre Block)", "subtitle": "Department of Aerospace Engineering", "category": "academic", "floors": 3, "tags": ["aerospace", "aerospace engineering", "aerospace labs", "aero labs"], "departments": ["Aerospace Engineering"], "roof_color": "#D9D4C8", "roof_style": "flat"},
     "way/380829758": {"name": "Amrita Pandal", "subtitle": "Open-sided convocation and event hall", "category": "landmark", "floors": 1, "height_m": 8.2, "tags": ["pandal", "convocation hall", "convocation"]},
@@ -512,6 +513,45 @@
       "points": [
         [10.9022567, 76.9019000],
         [10.9022620, 76.9019580]
+      ]
+    },
+    {
+      "id": "road/maitheyi-tennis-loop",
+      "name": "Maitheyi - Tennis Court Loop Road",
+      "subtype": "service",
+      "points": [
+        [10.9003087, 76.9021314],
+        [10.9003015, 76.9018808],
+        [10.9002943, 76.9016063],
+        [10.9002880, 76.9014050],
+        [10.9002817, 76.9013593],
+        [10.9002656, 76.9013337],
+        [10.9002341, 76.9013245],
+        [10.9000051, 76.9013255],
+        [10.8997356, 76.9013309],
+        [10.8994661, 76.9013364],
+        [10.8993583, 76.9013410],
+        [10.8992927, 76.9013433]
+      ]
+    },
+    {
+      "id": "road/maitheyi-entrance-walk",
+      "name": "Maitheyi Bhavanam Entrance Walk",
+      "subtype": "footway",
+      "points": [
+        [10.9003454, 76.9010079],
+        [10.9003140, 76.9010062],
+        [10.9003060, 76.9011489],
+        [10.9002692, 76.9013730]
+      ]
+    },
+    {
+      "id": "road/maitheyi-garden-path",
+      "name": "Hostel Garden Path",
+      "subtype": "footway",
+      "points": [
+        [10.9003105, 76.9017035],
+        [10.9000245, 76.9017035]
       ]
     }
   ],

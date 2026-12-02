@@ -141,6 +141,8 @@ def _make_chainlink_material() -> Any:
 _ROADS_XY: tuple[tuple[tuple[float, float], ...], ...] = (
     ((1.0, -382.0), (112.0, -378.0), (162.0, -374.0), (171.0, -373.0)),
     ((171.0, -373.0), (172.0, -354.0), (172.0, -321.0)),
+    # Maitheyi - tennis loop road (overrides.json road/maitheyi-tennis-loop), west side of the courts
+    ((83.0, -269.2), (80.2, -271.0), (79.2, -274.5), (79.3, -300.0), (79.9, -330.0), (80.5, -360.0), (81.0, -372.0), (81.2, -378.8)),
 )
 ROAD_CLEAR = 6.0  # tree trunk to road centreline (asphalt half-width ~3.5 m + canopy)
 
@@ -186,7 +188,11 @@ def get_tennis_feature_trees(existing_xy: list[tuple[float, float]] | None = Non
     out: list[tuple[float, float, int, float]] = []
     taken: list[tuple[float, float]] = list(existing_xy or [])
 
+    from heroes.maitheyi_garden import in_garden  # lazy: the garden module imports this one
+
     def _clear(x: float, y: float) -> bool:
+        if in_garden(x, y):
+            return False
         if any(_seg_dist(x, y, a, b) < ROAD_CLEAR for road in _ROADS_XY for a, b in zip(road, road[1:])):
             return False
         dx, dy = x - CENTER_XY[0], y - CENTER_XY[1]
