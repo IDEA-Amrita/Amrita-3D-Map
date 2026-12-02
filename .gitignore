@@ -22,6 +22,7 @@ venv/
 *.blend2
 pipeline/renders/
 pipeline/debug_campus.blend
+pipeline/cache/
 
 # OS
 .DS_Store

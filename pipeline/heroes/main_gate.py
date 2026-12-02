@@ -49,13 +49,19 @@ GATE_CY = -395.2
 SEC_CX = -18.6
 SEC_CY = -382.2
 
-EAST_SHED_CX = -26.8
-EAST_SHED_CY = -336.1
-EAST_SHED_ROT = 0.24
+# Office Building, Dhanlaxmi Bank & Amrita Nagar Post Office (way/531088187 + way/531088194)
+# Calibrated from `pipeline/refs/main_gate_postoffice_sat.jpg` (2026) & `main_gate_postoffice_irl.jpg` (Feb 2026)
+OFFICE_CX = -26.8
+OFFICE_CY = -338.0
+OFFICE_ROT = 0.19
 
-WEST_SHED_CX = -42.8
-WEST_SHED_CY = -320.0
-WEST_SHED_ROT = 0.144
+POST_ANNEX_CX = -35.6
+POST_ANNEX_CY = -333.4
+POST_ANNEX_ROT = 0.19
+
+WEST_SHED_CX = -43.0
+WEST_SHED_CY = -314.0
+WEST_SHED_ROT = 0.15
 
 CAR_LOT_CX = 11.1
 CAR_LOT_CY = -327.1
@@ -720,220 +726,329 @@ def _append_south_kerb_fence(bm: bmesh.types.BMesh, col_layer: Any, terrain: Any
 
 
 def _build_students_parking_object(terrain: Any, mat: bpy.types.Material) -> list[tuple[float, float, float]]:
-    """Build two open-sided corrugated-roof two-wheeler sheds matching `main_gate_sat.jpg` (zero walls/windows)."""
+    """Build single low-profile west covered utility shelter under the trees (circled east shed removed)."""
     bm = bmesh.new()
     col_layer = bm.loops.layers.color.new("Color")
 
-    cx_b = 0.5 * (EAST_SHED_CX + WEST_SHED_CX)
-    cy_b = 0.5 * (EAST_SHED_CY + WEST_SHED_CY)
+    cx_b, cy_b, hx, hy, srot = WEST_SHED_CX, WEST_SHED_CY, 3.1, 7.6, WEST_SHED_ROT
     cz_b = terrain.sample(cx_b, cy_b) + 1.8
     offset_xyz = (cx_b, cy_b, cz_b)
 
-    c_slab = srgb_hex_to_linear_rgba("#B6B4AD")
-    c_curb = srgb_hex_to_linear_rgba("#8F8D86")
+    c_slab = srgb_hex_to_linear_rgba("#B2AEA6")
+    c_curb = srgb_hex_to_linear_rgba("#8A8780")
     c_steel = srgb_hex_to_linear_rgba("#383E46")
-    c_roof_top = srgb_hex_to_linear_rgba("#DCE0E5")
-    c_roof_rib = srgb_hex_to_linear_rgba("#B9C0C8")
-    c_roof_under = srgb_hex_to_linear_rgba("#9CA2AA")
+    c_roof_top = srgb_hex_to_linear_rgba("#9E5B45")
+    c_roof_under = srgb_hex_to_linear_rgba("#7A5244")
 
-    sheds = (
-        (EAST_SHED_CX, EAST_SHED_CY, 4.0, 13.75, EAST_SHED_ROT),
-        (WEST_SHED_CX, WEST_SHED_CY, 4.2, 15.25, WEST_SHED_ROT),
+    zs = [
+        terrain.sample(*local_to_world_2d(cx_b, cy_b, lx, ly, srot))
+        for lx in (-hx, hx)
+        for ly in (-hy, 0.0, hy)
+    ]
+    z_pad = max(zs) + 0.14
+    z_bot = min(zs) - 1.5
+    add_box_vc(bm, col_layer, cx_b, cy_b, z_bot, z_pad, hx, hy, c_curb, c_slab, rot_rad=srot, offset_xyz=offset_xyz)
+
+    n_bays = 4
+    for i in range(n_bays + 1):
+        ly = -hy + 0.7 + (2.0 * hy - 1.4) * (i / n_bays)
+        for lx in (-hx + 0.4, hx - 0.4):
+            px, py = local_to_world_2d(cx_b, cy_b, lx, ly, srot)
+            add_cylinder_vc(
+                bm, col_layer, px, py, z_pad - 0.05, z_pad + 2.75,
+                0.09, 0.09, 5, c_steel, c_steel, offset_xyz=offset_xyz,
+            )
+
+    z_eave = z_pad + 2.72
+    z_peak = z_pad + 3.55
+    add_gabled_roof_vc(
+        bm, col_layer, cx_b, cy_b, z_eave, z_peak,
+        hx + 0.45, hy + 0.35, c_roof_top, c_roof_under,
+        rot_rad=srot, ridge_along_x=False, soffit_rgba=c_roof_under, offset_xyz=offset_xyz,
     )
-    for scx, scy, hx, hy, srot in sheds:
-        zs = [
-            terrain.sample(*local_to_world_2d(scx, scy, lx, ly, srot))
-            for lx in (-hx, hx)
-            for ly in (-hy, 0.0, hy)
-        ]
-        z_pad = max(zs) + 0.14
-        z_bot = min(zs) - 1.5
-        # Concrete floor apron
-        add_box_vc(bm, col_layer, scx, scy, z_bot, z_pad, hx, hy, c_curb, c_slab, rot_rad=srot, offset_xyz=offset_xyz)
-
-        # Open perimeter dark steel columns (6 bays along length, ZERO side walls)
-        n_bays = 5
-        for i in range(n_bays + 1):
-            ly = -hy + 0.8 + (2.0 * hy - 1.6) * (i / n_bays)
-            for lx in (-hx + 0.45, hx - 0.45):
-                px, py = local_to_world_2d(scx, scy, lx, ly, srot)
-                add_cylinder_vc(
-                    bm, col_layer, px, py, z_pad - 0.05, z_pad + 2.95,
-                    0.10, 0.10, 5, c_steel, c_steel, offset_xyz=offset_xyz,
-                )
-
-        # Lightweight pitched corrugated metal canopy & subtle purlin ribs
-        z_eave = z_pad + 2.92
-        z_peak = z_pad + 3.95
-        add_gabled_roof_vc(
-            bm, col_layer, scx, scy, z_eave, z_peak,
-            hx + 0.55, hy + 0.45, c_roof_top, c_roof_under,
-            rot_rad=srot, ridge_along_x=False, soffit_rgba=c_roof_under, offset_xyz=offset_xyz,
-        )
-        # Raised roof ridge cap so shed roof reads crisply from top & 3/4 views
-        add_box_vc(
-            bm, col_layer, scx, scy, z_peak - 0.05, z_peak + 0.10,
-            0.22, hy + 0.46, c_roof_rib, c_roof_rib, rot_rad=srot, offset_xyz=offset_xyz,
-        )
-
-    # Paved concrete apron linking East & West sheds smoothly
-    ax, ay = -34.2, -330.0
-    az = terrain.sample(ax, ay)
-    add_box_vc(bm, col_layer, ax, ay, az - 1.5, az + 0.12, 4.5, 6.0, c_curb, c_slab, rot_rad=0.20, offset_xyz=offset_xyz)
 
     _link_bmesh_object("BLDG_hero_students_parking", bm, mat, location=offset_xyz)
     return [
-        (-48.5, -350.0, cz_b - 2.0),
-        (-22.0, -350.0, cz_b + 4.5),
-        (-22.0, -304.0, cz_b + 4.5),
-        (-48.5, -304.0, cz_b - 2.0),
+        (-48.0, -323.0, cz_b - 2.0),
+        (-38.0, -323.0, cz_b + 3.6),
+        (-38.0, -305.0, cz_b + 3.6),
+        (-48.0, -305.0, cz_b - 2.0),
+    ]
+
+
+def _build_office_post_office_object(terrain: Any, mat: bpy.types.Material) -> list[tuple[float, float, float]]:
+    """Build 2-storey Office, Dhanlaxmi Bank & Amrita Nagar Post Office (`way/531088187`) + west Post annex."""
+    bm = bmesh.new()
+    col_layer = bm.loops.layers.color.new("Color")
+
+    cx_b, cy_b, rot = OFFICE_CX, OFFICE_CY, OFFICE_ROT
+    zs_base = [
+        terrain.sample(*local_to_world_2d(cx_b, cy_b, lx, ly, rot))
+        for lx in (-3.8, 3.8)
+        for ly in (-12.2, 0.0, 12.2)
+    ]
+    z_bot = min(zs_base) - 2.0
+    z_plinth = max(zs_base) + 0.38
+    offset_xyz = (cx_b, cy_b, z_plinth + 3.2)
+
+    c_plinth = srgb_hex_to_linear_rgba("#9B958B")
+    c_step = srgb_hex_to_linear_rgba("#C2BBAE")
+    c_cream = srgb_hex_to_linear_rgba("#EDE6D8")
+    c_shade = srgb_hex_to_linear_rgba("#DDD5C5")
+    c_frame = srgb_hex_to_linear_rgba("#F5F2EA")
+    c_glass = srgb_hex_to_linear_rgba("#273038")
+    c_roof = srgb_hex_to_linear_rgba("#B8B3AA")
+    c_post_red = srgb_hex_to_linear_rgba("#B53226")
+    c_post_gold = srgb_hex_to_linear_rgba("#E0B84C")
+    c_bank_plum = srgb_hex_to_linear_rgba("#5C274C")
+    c_steel = srgb_hex_to_linear_rgba("#2A2E33")
+    c_tile = srgb_hex_to_linear_rgba("#A95B45")
+    c_soffit = srgb_hex_to_linear_rgba("#8A533E")
+
+    def box_l(lx: float, ly: float, z0: float, z1: float, hx: float, hy: float, wall, cap=None, bottom=False) -> None:
+        wx, wy = local_to_world_2d(cx_b, cy_b, lx, ly, rot)
+        add_box_vc(bm, col_layer, wx, wy, z0, z1, hx, hy, wall, cap, rot_rad=rot, emit_bottom=bottom, offset_xyz=offset_xyz)
+
+    # 1. Foundation plinth + 2 east-facing front veranda steps
+    hx, hy = 3.75, 12.2
+    box_l(0.0, 0.0, z_bot, z_plinth, hx + 0.35, hy + 0.3, c_plinth, c_step)
+    box_l(hx + 0.55, 0.0, z_bot, z_plinth - 0.16, 0.45, hy + 0.1, c_plinth, c_step)
+
+    z_mid = z_plinth + 3.22
+    z_up = z_mid + 0.30
+    z_roof = z_up + 3.05
+
+    # 2. Ground floor: enclosed west/rear core + recessed 2.0m east veranda porch
+    box_l(-1.05, 0.0, z_plinth, z_mid, 2.7, hy, c_cream, c_cream)
+    # Recessed shaded inner wall & counter bays inside veranda
+    box_l(1.68, -6.5, z_plinth + 0.85, z_plinth + 2.35, 0.06, 2.8, c_glass, c_frame)  # Post office counter grille
+    box_l(1.68, -1.6, z_plinth, z_plinth + 2.45, 0.07, 1.0, c_shade, c_frame)        # Post office entrance door
+    box_l(1.68, 5.2, z_plinth + 0.85, z_plinth + 2.45, 0.06, 4.4, c_glass, c_frame)   # Bank counter windows
+    # Red India Post wall postbox accent inside south veranda
+    box_l(1.78, -3.1, z_plinth + 1.05, z_plinth + 1.65, 0.12, 0.20, c_post_red, c_post_red)
+
+    # Ground-floor veranda columns + overhang fascia slab + side return header beams
+    for py_col in (-11.5, -4.0, 3.6, 11.5):
+        box_l(3.48, py_col, z_plinth, z_mid, 0.20, 0.20, c_cream, c_cream)
+    box_l(2.65, 0.0, z_mid, z_up, 1.12, hy, c_shade, c_roof, bottom=True)
+    for py_end in (-hy + 0.22, hy - 0.22):
+        box_l(2.65, py_end, z_mid - 0.18, z_mid, 1.05, 0.22, c_cream, c_shade, bottom=True)
+
+    # Authentic 2026 fascia signs on east veranda lintel (India Post upper red + Dhanlaxmi Bank plum boards)
+    box_l(3.79, -7.2, z_up - 0.12, z_up + 0.65, 0.06, 3.1, c_post_red, c_shade)       # Amritanagar Post Office red fascia (neutral top edge)
+    box_l(3.81, -7.2, z_mid - 0.65, z_mid + 0.05, 0.06, 3.2, c_bank_plum, c_bank_plum) # Dhanlaxmi Bank left sign
+    box_l(3.81, 5.2, z_mid - 0.45, z_mid + 0.65, 0.06, 4.6, c_bank_plum, c_bank_plum)  # Dhanlaxmi Bank main sign
+
+    # Exterior dark-steel spiral staircase climbing outside veranda edge to 2nd-floor terrace opening (`lx = 3.92, ly = -2.5`)
+    sx_w, sy_w = local_to_world_2d(cx_b, cy_b, 3.92, -2.5, rot)
+    add_cylinder_vc(bm, col_layer, sx_w, sy_w, z_plinth, z_up + 1.02, 0.08, 0.08, 6, c_steel, c_steel, offset_xyz=offset_xyz)
+    rail_pts: list[tuple[float, float, float]] = []
+    for k in range(9):
+        ang = rot - 0.35 + k * (math.pi / 3.8)
+        tx = sx_w + 0.44 * math.cos(ang)
+        ty = sy_w + 0.44 * math.sin(ang)
+        tz = z_plinth + 0.34 + k * 0.40
+        if k < 8:
+            add_box_vc(bm, col_layer, tx, ty, tz, tz + 0.05, 0.40, 0.14, c_steel, c_steel, rot_rad=ang, emit_bottom=True, offset_xyz=offset_xyz)
+        rx = sx_w + 0.80 * math.cos(ang)
+        ry = sy_w + 0.80 * math.sin(ang)
+        rz = tz + 0.88
+        rail_pts.append((rx, ry, rz))
+        if k in (0, 2, 4, 6, 8):
+            add_box_vc(bm, col_layer, rx, ry, tz + 0.02, rz, 0.025, 0.025, c_steel, c_steel, rot_rad=ang, offset_xyz=offset_xyz)
+    ox_loc, oy_loc, oz_loc = offset_xyz
+    r_w = 0.032
+    for k in range(len(rail_pts) - 1):
+        p0, p1 = rail_pts[k], rail_pts[k + 1]
+        dx_r, dy_r = p1[0] - p0[0], p1[1] - p0[1]
+        ln_r = max(1e-4, math.hypot(dx_r, dy_r))
+        px_n, py_n = -dy_r / ln_r * r_w, dx_r / ln_r * r_w
+        v0a = bm.verts.new((p0[0] - px_n - ox_loc, p0[1] - py_n - oy_loc, p0[2] - r_w - oz_loc))
+        v0b = bm.verts.new((p0[0] + px_n - ox_loc, p0[1] + py_n - oy_loc, p0[2] - r_w - oz_loc))
+        v0c = bm.verts.new((p0[0] + px_n - ox_loc, p0[1] + py_n - oy_loc, p0[2] + r_w - oz_loc))
+        v0d = bm.verts.new((p0[0] - px_n - ox_loc, p0[1] - py_n - oy_loc, p0[2] + r_w - oz_loc))
+        v1a = bm.verts.new((p1[0] - px_n - ox_loc, p1[1] - py_n - oy_loc, p1[2] - r_w - oz_loc))
+        v1b = bm.verts.new((p1[0] + px_n - ox_loc, p1[1] + py_n - oy_loc, p1[2] - r_w - oz_loc))
+        v1c = bm.verts.new((p1[0] + px_n - ox_loc, p1[1] + py_n - oy_loc, p1[2] + r_w - oz_loc))
+        v1d = bm.verts.new((p1[0] - px_n - ox_loc, p1[1] - py_n - oy_loc, p1[2] + r_w - oz_loc))
+        add_quad_vc(bm, col_layer, v0d, v0c, v1c, v1d, c_steel)
+        add_quad_vc(bm, col_layer, v0b, v0a, v1a, v1b, c_steel)
+        add_quad_vc(bm, col_layer, v0c, v0b, v1b, v1c, c_steel)
+        add_quad_vc(bm, col_layer, v0a, v0d, v1d, v1a, c_steel)
+    # 2nd-floor semicircular steel landing & safety cage rail resting flush on overhang slab `z_up`
+    box_l(3.55, -2.50, z_up - 0.04, z_up + 0.04, 0.55, 0.65, c_steel, c_steel, bottom=True)
+    for k_c in range(4):
+        cx_c = 4.05 if k_c in (1, 2) else 3.65
+        cy_c = -3.12 + k_c * 0.42
+        box_l(cx_c, cy_c, z_up + 0.04, z_up + 0.96, 0.03, 0.03, c_steel, c_steel)
+    box_l(4.05, -2.50, z_up + 0.92, z_up + 0.98, 0.03, 0.58, c_steel, c_steel)
+    box_l(3.85, -3.10, z_up + 0.92, z_up + 0.98, 0.24, 0.03, c_steel, c_steel)
+    box_l(3.85, -1.90, z_up + 0.92, z_up + 0.98, 0.24, 0.03, c_steel, c_steel)
+
+    # 3. Second floor office wing + stepped south-east upper terrace balcony parapet (`main_gate_postoffice_sat.jpg`)
+    box_l(-0.55, 0.0, z_up, z_roof, 3.20, hy, c_cream, c_cream)
+    # Upper terrace balcony parapet bounded cleanly to south-east wing (`ly = -12.0..-3.5`), leaving `-3.5..-1.8` open at landing
+    box_l(3.62, -7.75, z_up, z_up + 0.98, 0.11, 4.25, c_cream, c_shade)
+    box_l(3.15, -12.0, z_up, z_up + 0.98, 0.48, 0.11, c_cream, c_shade)
+    box_l(3.15, -3.50, z_up, z_up + 0.98, 0.48, 0.11, c_cream, c_shade)
+    # Second-floor framed windows (East & West facades + South/North ends)
+    for wy_u in (-9.2, -5.0, 1.4, 5.4, 9.4):
+        box_l(2.68, wy_u, z_up + 0.85, z_up + 2.25, 0.05, 1.05, c_glass, c_frame)
+        box_l(-3.78, wy_u, z_up + 0.85, z_up + 2.25, 0.05, 1.05, c_glass, c_frame)
+    for wx_u in (-1.9, 0.8):
+        box_l(wx_u, -hy - 0.04, z_up + 0.90, z_up + 2.25, 0.85, 0.05, c_glass, c_frame)
+        box_l(wx_u, hy + 0.04, z_up + 0.90, z_up + 2.25, 0.85, 0.05, c_glass, c_frame)
+
+    # 4. Flat weathered concrete parapet terrace roof + compact rooftop stairhead (`main_gate_postoffice_sat.jpg`)
+    box_l(-0.55, 0.0, z_roof, z_roof + 0.18, 3.35, hy + 0.15, c_cream, c_roof)
+    box_l(-0.55, -hy - 0.02, z_roof + 0.18, z_roof + 0.62, 3.35, 0.13, c_cream, c_cream)
+    box_l(-0.55, hy + 0.02, z_roof + 0.18, z_roof + 0.62, 3.35, 0.13, c_cream, c_cream)
+    box_l(-3.76, 0.0, z_roof + 0.18, z_roof + 0.62, 0.13, hy + 0.15, c_cream, c_cream)
+    box_l(2.66, 0.0, z_roof + 0.18, z_roof + 0.62, 0.13, hy + 0.15, c_cream, c_cream)
+    # Compact terrace stairhead box near center-south (`main_gate_postoffice_sat.jpg`)
+    box_l(-1.2, -3.8, z_roof + 0.18, z_roof + 1.55, 1.35, 1.45, c_cream, c_roof)
+
+    # 5. Small terracotta-roofed Post Office service annex immediately west beside Staff Quarters Rd
+    ax, ay, arot = POST_ANNEX_CX, POST_ANNEX_CY, POST_ANNEX_ROT
+    az = terrain.sample(ax, ay)
+    add_box_vc(bm, col_layer, ax, ay, az - 1.0, az + 0.25, 2.15, 3.75, c_plinth, c_step, rot_rad=arot, offset_xyz=offset_xyz)
+    add_box_vc(bm, col_layer, ax, ay, az + 0.25, az + 2.80, 2.00, 3.60, c_cream, c_cream, rot_rad=arot, offset_xyz=offset_xyz)
+    add_hipped_roof_vc(bm, col_layer, ax, ay, az + 2.78, az + 3.95, 2.50, 4.10, c_tile, soffit_rgba=c_soffit, rot_rad=arot, offset_xyz=offset_xyz)
+    # Paved stone threshold link tying annex to main Bank/Post Office terrace
+    add_box_vc(bm, col_layer, -31.8, -334.0, az - 0.8, az + 0.16, 3.4, 2.4, c_plinth, c_step, rot_rad=rot, offset_xyz=offset_xyz)
+
+    _link_bmesh_object("BLDG_way_531088187", bm, mat, location=offset_xyz)
+    return [
+        (-39.5, -351.0, z_plinth),
+        (-19.8, -350.0, z_plinth + 7.2),
+        (-22.5, -324.5, z_plinth + 7.2),
+        (-39.5, -325.5, z_plinth),
     ]
 
 
 def _build_visitor_parking_object(terrain: Any, mat: bpy.types.Material) -> list[tuple[float, float, float]]:
-    """Build sloped-to-grade Visitor / Car Parking lot, short NW-road connector driveway & low-poly parked cars."""
+    """Build terrain-hugging sandy Bank & Post Office Forecourt, flush west veranda apron, and road driveway."""
     bm = bmesh.new()
     col_layer = bm.loops.layers.color.new("Color")
 
     cx_b, cy_b = CAR_LOT_CX, CAR_LOT_CY
     hx, hy, rot = 26.8, 11.4, CAR_LOT_ROT
-
-    # Fit an exact planar slope to terrain across the lot so edges stay ~0.16-0.35m above grade (no cliff)
-    z_sw = terrain.sample(*local_to_world_2d(cx_b, cy_b, -hx, -hy, rot))
-    z_se = terrain.sample(*local_to_world_2d(cx_b, cy_b, hx, -hy, rot))
-    z_nw = terrain.sample(*local_to_world_2d(cx_b, cy_b, -hx, hy, rot))
-    z_ne = terrain.sample(*local_to_world_2d(cx_b, cy_b, hx, hy, rot))
-    z0 = 0.25 * (z_sw + z_se + z_nw + z_ne)
-    dz_dlx = ((z_ne + z_se) - (z_nw + z_sw)) / (4.0 * hx)
-    dz_dly = ((z_ne + z_nw) - (z_se + z_sw)) / (4.0 * hy)
-
-    max_err = -1e9
-    for ix in range(5):
-        lx = -hx + (2.0 * hx) * (ix / 4.0)
-        for iy in range(5):
-            ly = -hy + (2.0 * hy) * (iy / 4.0)
-            wx, wy = local_to_world_2d(cx_b, cy_b, lx, ly, rot)
-            tz = terrain.sample(wx, wy) + 0.16
-            pz = z0 + dz_dlx * lx + dz_dly * ly
-            max_err = max(max_err, tz - pz)
-    z0 += max(0.0, max_err)
-
-    def _z_lot(lx: float, ly: float) -> float:
-        return z0 + dz_dlx * lx + dz_dly * ly
-
-    cz_b = z0 + 0.7
+    z_ref = terrain.sample(cx_b, cy_b)
+    cz_b = z_ref + 0.7
     offset_xyz = (cx_b, cy_b, cz_b)
     ox, oy, oz = offset_xyz
 
-    c_lot = srgb_hex_to_linear_rgba("#ACA89F")
-    c_curb = srgb_hex_to_linear_rgba("#87857F")
-    c_line = srgb_hex_to_linear_rgba("#ECEAE4")
-    c_glass = srgb_hex_to_linear_rgba("#27313C")
-    car_colors = (
-        srgb_hex_to_linear_rgba("#F2F1ED"),
-        srgb_hex_to_linear_rgba("#9AA3AD"),
-        srgb_hex_to_linear_rgba("#4E5863"),
-        srgb_hex_to_linear_rgba("#2E4460"),
-        srgb_hex_to_linear_rgba("#7C343A"),
-        srgb_hex_to_linear_rgba("#D3CBB8"),
-    )
+    c_lot = srgb_hex_to_linear_rgba("#BEB39E")
+    c_curb = srgb_hex_to_linear_rgba("#968C79")
 
-    # 1. Planar terrain-matched parking terrace + grounded perimeter retaining skirt
-    lot_corners_local = ((-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy))
-    top_v: list[bmesh.types.BMVert] = []
-    bot_v: list[bmesh.types.BMVert] = []
-    for lx, ly in lot_corners_local:
-        wx, wy = local_to_world_2d(cx_b, cy_b, lx, ly, rot)
-        top_v.append(bm.verts.new((wx - ox, wy - oy, _z_lot(lx, ly) - oz)))
-        bot_v.append(bm.verts.new((wx - ox, wy - oy, terrain.sample(wx, wy) - 1.5 - oz)))
-    add_quad_vc(bm, col_layer, top_v[0], top_v[1], top_v[2], top_v[3], c_lot)
-    for i in range(4):
-        j = (i + 1) % 4
-        add_quad_vc(bm, col_layer, bot_v[i], bot_v[j], top_v[j], top_v[i], c_curb)
+    def _z_surf(wx: float, wy: float) -> float:
+        return terrain.sample(wx, wy) + 0.14
 
-    # 1B. Short terrain-draped connector driveway from SW lot edge (-9.5, -342.4) to NW branch road (-11.2, -361.8)
-    # Stops cleanly north of the NW branch road (never crosses it or touches Security Office)
+    def _z_skirt(wx: float, wy: float) -> float:
+        return terrain.sample(wx, wy) - 0.8
+
+    # 1. Subdivided terrain-draped sandy forecourt grid (8x4 quads, hugs grade with zero cliff)
+    nx_g, ny_g = 8, 4
+    grid_top: list[list[bmesh.types.BMVert]] = []
+    grid_bot: list[list[bmesh.types.BMVert]] = []
+    for ix in range(nx_g + 1):
+        lx = -hx + (2.0 * hx) * (ix / nx_g)
+        col_top: list[bmesh.types.BMVert] = []
+        col_bot: list[bmesh.types.BMVert] = []
+        for iy in range(ny_g + 1):
+            ly = -hy + (2.0 * hy) * (iy / ny_g)
+            wx, wy = local_to_world_2d(cx_b, cy_b, lx, ly, rot)
+            col_top.append(bm.verts.new((wx - ox, wy - oy, _z_surf(wx, wy) - oz)))
+            if ix in (0, nx_g) or iy in (0, ny_g):
+                col_bot.append(bm.verts.new((wx - ox, wy - oy, _z_skirt(wx, wy) - oz)))
+            else:
+                col_bot.append(col_top[-1])
+        grid_top.append(col_top)
+        grid_bot.append(col_bot)
+
+    for ix in range(nx_g):
+        for iy in range(ny_g):
+            add_quad_vc(
+                bm, col_layer,
+                grid_top[ix][iy], grid_top[ix + 1][iy],
+                grid_top[ix + 1][iy + 1], grid_top[ix][iy + 1], c_lot,
+            )
+    # Perimeter retaining skirt on S, E, N edges (full W edge grid_top[0][0..4] joins the veranda apron seamlessly)
+    for ix in range(nx_g):
+        add_quad_vc(bm, col_layer, grid_bot[ix][0], grid_bot[ix + 1][0], grid_top[ix + 1][0], grid_top[ix][0], c_curb)
+        add_quad_vc(bm, col_layer, grid_top[ix][ny_g], grid_top[ix + 1][ny_g], grid_bot[ix + 1][ny_g], grid_bot[ix][ny_g], c_curb)
+    for iy in range(ny_g):
+        add_quad_vc(bm, col_layer, grid_top[nx_g][iy], grid_bot[nx_g][iy], grid_bot[nx_g][iy + 1], grid_top[nx_g][iy + 1], c_curb)
+
+    # 2. Full-frontage west threshold apron running flush along the ENTIRE East plinth of Bank & Post Office
+    nx_a = 3
+    apron_top: list[list[bmesh.types.BMVert]] = []
+    apron_bot: list[list[bmesh.types.BMVert]] = []
+    # 5 stations matching ny_g+1 = 5 forecourt west-edge vertices, extending ~1.2m past S & N plinth corners
+    office_ly_vals = [-13.4, -6.7, 0.0, 6.7, 13.4]
+    for ix in range(nx_a + 1):
+        u = ix / nx_a
+        col_t: list[bmesh.types.BMVert] = []
+        col_b: list[bmesh.types.BMVert] = []
+        for iy in range(ny_g + 1):
+            if ix == nx_a:
+                col_t.append(grid_top[0][iy])
+                col_b.append(grid_bot[0][iy])
+            else:
+                # Start tucked under east plinth/steps (lx = +2.6) so zero green gap appears at S or N step corners
+                ox_e, oy_e = local_to_world_2d(OFFICE_CX, OFFICE_CY, 2.6, office_ly_vals[iy], OFFICE_ROT)
+                fx_w, fy_w = local_to_world_2d(cx_b, cy_b, -hx, -hy + (2.0 * hy) * (iy / ny_g), rot)
+                wx = ox_e * (1.0 - u) + fx_w * u
+                wy = oy_e * (1.0 - u) + fy_w * u
+                col_t.append(bm.verts.new((wx - ox, wy - oy, _z_surf(wx, wy) - oz)))
+                col_b.append(bm.verts.new((wx - ox, wy - oy, _z_skirt(wx, wy) - oz)))
+        apron_top.append(col_t)
+        apron_bot.append(col_b)
+
+    for ix in range(nx_a):
+        for iy in range(ny_g):
+            add_quad_vc(
+                bm, col_layer,
+                apron_top[ix][iy], apron_top[ix + 1][iy],
+                apron_top[ix + 1][iy + 1], apron_top[ix][iy + 1], c_lot,
+            )
+        add_quad_vc(bm, col_layer, apron_bot[ix][0], apron_bot[ix + 1][0], apron_top[ix + 1][0], apron_top[ix][0], c_curb)
+        add_quad_vc(bm, col_layer, apron_top[ix][ny_g], apron_top[ix + 1][ny_g], apron_bot[ix + 1][ny_g], apron_bot[ix][ny_g], c_curb)
+    for iy in range(ny_g):
+        add_quad_vc(bm, col_layer, apron_bot[0][iy + 1], apron_bot[0][iy], apron_top[0][iy], apron_top[0][iy + 1], c_curb)
+
+    # 3. Seamless SW connector driveway sharing forecourt edge `grid_top[1][0]..grid_top[2][0]` down to way/85242112
     n_seg = 6
-    x_start, y_start = local_to_world_2d(cx_b, cy_b, -hx + 6.8, -hy, rot)
-    z_start = _z_lot(-hx + 6.8, -hy)
-    x_end, y_end = -11.2, -361.8
-    z_end = terrain.sample(x_end, y_end) + 0.14
-    seg_dx, seg_dy = x_end - x_start, y_end - y_start
-    seg_len = math.hypot(seg_dx, seg_dy)
-    nx_d, ny_d = (-seg_dy / seg_len) * 3.4, (seg_dx / seg_len) * 3.4
-    prev_l = prev_r = prev_bl = prev_br = None
-    for si in range(n_seg + 1):
+    x_s0, y_s0 = local_to_world_2d(cx_b, cy_b, -hx + (2.0 * hx) * (1 / nx_g), -hy, rot)
+    x_s1, y_s1 = local_to_world_2d(cx_b, cy_b, -hx + (2.0 * hx) * (2 / nx_g), -hy, rot)
+    x_e0, y_e0 = -14.6, -366.8
+    x_e1, y_e1 = -7.9, -368.1
+    prev_l = grid_top[1][0]
+    prev_r = grid_top[2][0]
+    prev_bl = grid_bot[1][0]
+    prev_br = grid_bot[2][0]
+    for si in range(1, n_seg + 1):
         t = si / n_seg
-        cx_s = x_start + seg_dx * t
-        cy_s = y_start + seg_dy * t
-        lx_s, ly_s = cx_s - nx_d, cy_s - ny_d
-        rx_s, ry_s = cx_s + nx_d, cy_s + ny_d
-        if si == 0:
-            zl = _z_lot(-hx + 3.4, -hy)
-            zr = _z_lot(-hx + 10.2, -hy)
-        elif si == n_seg:
-            zl = terrain.sample(lx_s, ly_s) + 0.14
-            zr = terrain.sample(rx_s, ry_s) + 0.14
-        else:
-            z_lin = z_start * (1.0 - t) + z_end * t
-            zl = max(z_lin, terrain.sample(lx_s, ly_s) + 0.14)
-            zr = max(z_lin, terrain.sample(rx_s, ry_s) + 0.14)
-        vl = bm.verts.new((lx_s - ox, ly_s - oy, zl - oz))
-        vr = bm.verts.new((rx_s - ox, ry_s - oy, zr - oz))
-        vbl = bm.verts.new((lx_s - ox, ly_s - oy, terrain.sample(lx_s, ly_s) - 0.8 - oz))
-        vbr = bm.verts.new((rx_s - ox, ry_s - oy, terrain.sample(rx_s, ry_s) - 0.8 - oz))
-        if prev_l is not None:
-            add_quad_vc(bm, col_layer, prev_l, prev_r, vr, vl, c_lot)
-            add_quad_vc(bm, col_layer, prev_bl, prev_l, vl, vbl, c_curb)
-            add_quad_vc(bm, col_layer, prev_r, prev_br, vbr, vr, c_curb)
+        lx_s = x_s0 * (1.0 - t) + x_e0 * t
+        ly_s = y_s0 * (1.0 - t) + y_e0 * t
+        rx_s = x_s1 * (1.0 - t) + x_e1 * t
+        ry_s = y_s1 * (1.0 - t) + y_e1 * t
+        vl = bm.verts.new((lx_s - ox, ly_s - oy, _z_surf(lx_s, ly_s) - oz))
+        vr = bm.verts.new((rx_s - ox, ry_s - oy, _z_surf(rx_s, ry_s) - oz))
+        vbl = bm.verts.new((lx_s - ox, ly_s - oy, _z_skirt(lx_s, ly_s) - oz))
+        vbr = bm.verts.new((rx_s - ox, ry_s - oy, _z_skirt(rx_s, ry_s) - oz))
+        add_quad_vc(bm, col_layer, prev_l, prev_r, vr, vl, c_lot)
+        add_quad_vc(bm, col_layer, prev_bl, prev_l, vl, vbl, c_curb)
+        add_quad_vc(bm, col_layer, prev_r, prev_br, vbr, vr, c_curb)
         prev_l, prev_r, prev_bl, prev_br = vl, vr, vbl, vbr
-
-    # 2. Crisp white parking bay lines lying flush on the tilted lot plane
-    bay_w = 2.85
-    for row_sign, row_ly in ((1.0, hy - 3.2), (-1.0, -hy + 3.2)):
-        for bay_idx in range(15):
-            lx = -hx + 4.2 + bay_idx * bay_w
-            if row_sign < 0 and lx < -hx + 11.5:
-                continue  # leave SW entrance apron clear
-            line_verts = []
-            for dlx, dly in ((-0.08, -2.45), (0.08, -2.45), (0.08, 2.45), (-0.08, 2.45)):
-                wx, wy = local_to_world_2d(cx_b, cy_b, lx + dlx, row_ly + dly, rot)
-                line_verts.append(bm.verts.new((wx - ox, wy - oy, _z_lot(lx + dlx, row_ly + dly) + 0.035 - oz)))
-            add_quad_vc(bm, col_layer, line_verts[0], line_verts[1], line_verts[2], line_verts[3], c_line)
-
-    # 3. 11 minimal low-poly parked cars resting cleanly on the sloped lot surface
-    car_slots = (
-        (1, 0), (1, 1), (1, 3), (1, 5), (1, 8), (1, 10), (1, 12),
-        (-1, 5), (-1, 6), (-1, 9), (-1, 12),
-    )
-    for idx, (row_sign, bay_idx) in enumerate(car_slots):
-        lx = -hx + 4.2 + (bay_idx + 0.5) * bay_w
-        ly = (hy - 3.2) if row_sign > 0 else (-hy + 3.2)
-        px, py = local_to_world_2d(cx_b, cy_b, lx, ly, rot)
-        z_car_base = min(
-            _z_lot(lx - 0.88, ly - 2.05),
-            _z_lot(lx + 0.88, ly - 2.05),
-            _z_lot(lx - 0.88, ly + 2.05),
-            _z_lot(lx + 0.88, ly + 2.05),
-        ) - 0.02
-        z_car_mid = _z_lot(lx, ly) + 0.72
-        z_car_top = _z_lot(lx, ly) + 1.28
-        body_col = car_colors[idx % len(car_colors)]
-        add_box_vc(
-            bm, col_layer, px, py, z_car_base, z_car_mid,
-            0.88, 2.05, body_col, body_col, rot_rad=rot, offset_xyz=offset_xyz,
-        )
-        add_box_vc(
-            bm, col_layer, px, py, z_car_mid, z_car_top,
-            0.76, 1.08, c_glass, body_col, rot_rad=rot, offset_xyz=offset_xyz,
-        )
+    add_quad_vc(bm, col_layer, prev_l, prev_bl, prev_br, prev_r, c_curb)
 
     _link_bmesh_object("BLDG_hero_visitor_parking", bm, mat, location=offset_xyz)
     return [
-        (-17.8, -344.5, _z_lot(-hx, -hy)),
-        (40.5, -333.0, _z_lot(hx, -hy)),
-        (34.0, -309.5, _z_lot(hx, hy) + 1.5),
-        (-18.0, -322.0, _z_lot(-hx, hy) + 1.5),
+        (-17.8, -344.5, _z_surf(-17.8, -344.5)),
+        (40.5, -333.0, _z_surf(40.5, -333.0)),
+        (34.0, -309.5, _z_surf(34.0, -309.5) + 1.5),
+        (-18.0, -322.0, _z_surf(-18.0, -322.0) + 1.5),
     ]
 
 
@@ -947,6 +1062,7 @@ def _register_building_meta(
     default_tags: list[str],
     height_m: float,
     footprint_pts: list[tuple[float, float, float]],
+    is_named: bool = True,
 ) -> None:
     """Append modular hero landmark to `meta_buildings` and `inspectables` using overrides metadata."""
     overrides = context["overrides"]
@@ -971,7 +1087,7 @@ def _register_building_meta(
         "meshName": mesh_name,
         "name": str(ov_entry.get("name") or default_name),
         "source": "hero",
-        "isNamed": True,
+        "isNamed": bool(is_named),
         "category": str(ov_entry.get("category") or default_category),
         "tags": tags_list,
         "departments": list(ov_entry.get("departments") or []),
@@ -1034,6 +1150,7 @@ def build_hero(context: dict[str, Any]) -> None:
     gate_pts = _build_gatehouse_object(terrain, mat_body)
     sec_pts = _build_visitor_shelter_object(terrain, mat_body)
     shed_pts = _build_students_parking_object(terrain, mat_body)
+    office_pts = _build_office_post_office_object(terrain, mat_body)
     lot_pts = _build_visitor_parking_object(terrain, mat_body)
 
     _register_building_meta(
@@ -1046,23 +1163,30 @@ def build_hero(context: dict[str, Any]) -> None:
     )
     _register_building_meta(
         context, "hero/students-parking", "BLDG_hero_students_parking",
-        "Student's Parking", "landmark", 1, ["parking", "student parking", "sheds"], 4.0, shed_pts,
+        "Main Gate Covered Shelter", "landmark", 1, ["shelter", "main gate"], 3.55, shed_pts, is_named=False,
+    )
+    _register_building_meta(
+        context, "way/531088187", "BLDG_way_531088187",
+        "Office Building, Dhanlaxmi Bank & Post Office", "admin", 2,
+        ["post office", "amrita nagar post office", "dhanlaxmi bank", "bank", "atm", "office", "admin"],
+        7.3, office_pts,
     )
     _register_building_meta(
         context, "hero/visitor-parking", "BLDG_hero_visitor_parking",
-        "Visitor / Car Parking", "landmark", 1, ["parking", "car parking", "visitor parking"], 2.0, lot_pts,
+        "Bank & Office Visitor Forecourt", "landmark", 1, ["forecourt", "main gate", "bank", "post office"], 2.0, lot_pts,
     )
 
-    # Register strict tree-exclusion colliders for sheds, car lot, gate, security & compound wall
+    # Register strict tree-exclusion colliders for sheds, office/post office, forecourt, gate & compound wall
     extra_colliders = [
         [(-166.0, -402.5), (124.0, -392.0), (124.0, -386.5), (-166.0, -397.0)],  # Tilted compound wall
         [(-67.0, -398.5), (-44.0, -398.5), (-44.0, -393.0), (-67.0, -393.0)],    # Crossing piers & wing walls
         [(-47.0, -380.5), (-26.5, -380.5), (-26.5, -372.0), (-47.0, -372.0)],    # Visitor shelter (Security Office)
         [(-47.0, -391.5), (-23.0, -391.5), (-23.0, -389.0), (-47.0, -389.0)],    # South kerb fence
         [(-29.0, -392.0), (-12.5, -392.0), (-12.5, -368.5), (-29.0, -368.5)],    # Gatehouse + cabin (Main Gate)
-        [(-50.5, -352.0), (-20.0, -352.0), (-20.0, -302.5), (-50.5, -302.5)],    # Student's Parking sheds
-        [(-19.5, -346.5), (42.5, -346.5), (42.5, -307.5), (-19.5, -307.5)],      # Car Parking lot
-        [(-15.5, -362.5), (-4.5, -362.5), (-4.5, -340.0), (-15.5, -340.0)],      # Short sloped lot driveway
+        [(-48.5, -324.0), (-36.5, -324.0), (-36.5, -304.5), (-48.5, -304.5)],    # West covered shelter
+        [(-41.0, -352.5), (-18.5, -352.5), (-18.5, -323.5), (-41.0, -323.5)],    # 2-storey Office, Bank & Post Office + annex
+        [(-19.5, -346.5), (42.5, -346.5), (42.5, -307.5), (-19.5, -307.5)],      # Sandy forecourt lot
+        [(-16.0, -370.0), (-4.5, -370.0), (-4.5, -340.0), (-16.0, -340.0)],      # Sloped forecourt driveway
     ]
     for ring in extra_colliders:
         x0, y0 = min(p[0] for p in ring), min(p[1] for p in ring)

@@ -72,6 +72,7 @@ from hero_models import (  # noqa: E402
     workshops_hero,
     yagnavalkya_area_hero,
     gargi_area_hero,
+    amenity_area_hero,
 )
 
 FOUNDATION_SINK_M = 3.0
@@ -108,7 +109,7 @@ PALETTE: dict[str, str] = {
     "lawn_courtyard": "#56A14A",
     "plaza_sandstone": "#DED4C3",
     "plaza_charcoal": "#4A4E54",
-    "plaza_ab1": "#8E7A68",
+    "plaza_ab1": "#52565D",
     "planter_stone": "#C4B8A5",
     # Roads & Indian alternating curbs
     "retaining_wall": "#CFC6B8",
@@ -408,16 +409,7 @@ class TerrainSurface:
         z = self._sample_graded_grid(x, y)
         cx = min(max(x, self.min_x), self.max_x)
         cy = min(max(y, self.min_y), self.max_y)
-        gx0, gy0, gx1, gy1 = ab1_hero.PORCH_GRADE_BBOX
-        if gx0 < cx < gx1 and gy0 < cy < gy1:
-            level = getattr(self, "_ab1_porch_level", None)
-            if level is None:
-                level = self._ab1_porch_level = self._sample_graded_grid(*ab1_hero.PORCH_LEVEL_XY)
-            natural_end = self._sample_graded_grid(cx, ab1_hero.PORCH_RAMP_END_Y)
-            w, target = ab1_hero.porch_grade(cx, cy, level, natural_end)
-            if w > 0.0:
-                z += w * (target - z)
-        return z
+        return terrain_utils.apply_ab1_grade(cx, cy, z, self._sample_graded_grid, self)
 
     def _sample_graded_grid(self, x: float, y: float) -> float:
         """Grid height (triangle-interpolated) plus the campus_frame rise offsets."""
@@ -1098,20 +1090,33 @@ def build_terrain_object(
     return create_mesh_object("TERRAIN_Campus", bm, [mat_ground, mat_skirt]), green_entries
 
 
-FINE_TERRAIN_STEP_M = 2.5
+FINE_TERRAIN_STEP_M = 5.0
 
 
 def _fine_terrain_cells(terrain: TerrainSurface) -> set[tuple[int, int]]:
-    """Coarse terrain cells (row, col) overlapping local grading too fine for the ~30 m grid (AB-1 porch pad)."""
-    gx0, gy0, gx1, gy1 = ab1_hero.PORCH_GRADE_BBOX
+    """Coarse terrain cells (row, col) overlapping local AB-1 grading too fine for the ~30 m grid."""
+    gx0, gy0, gx1, gy1 = terrain_utils.AB1_GRADE_BBOX
     cells: set[tuple[int, int]] = set()
     for r in range(len(terrain.ys) - 1):
-        if terrain.ys[r + 1] < gy0 or terrain.ys[r] > gy1:
+        y0, y1 = float(terrain.ys[r]), float(terrain.ys[r + 1])
+        if y1 < gy0 or y0 > gy1:
             continue
         for c in range(len(terrain.xs) - 1):
-            if terrain.xs[c + 1] < gx0 or terrain.xs[c] > gx1:
+            x0, x1 = float(terrain.xs[c]), float(terrain.xs[c + 1])
+            if x1 < gx0 or x0 > gx1:
                 continue
-            cells.add((r, c))
+            has_grade = any(
+                terrain_utils.ab1_approach_plateau_grade(
+                    x0 + (x1 - x0) * (ix / 4.0),
+                    y0 + (y1 - y0) * (iy / 4.0),
+                    1.0,
+                    0.0,
+                )[0] > 0.0
+                for iy in range(5)
+                for ix in range(5)
+            )
+            if has_grade:
+                cells.add((r, c))
     return cells
 
 
@@ -1651,8 +1656,8 @@ def build_hero_accents_object(
     # 2. Main Sports Ground (Amrita Playground) is now built modularly by `pipeline/heroes/main_ground.py`.
 
     # 3. AB-1 Circular Lotus/Saraswati Fountain Roundabout & Forecourt Planters
+    # (Twin Staff Parking Lot covered sheds replace the old black AB1_PARKING slab via heroes/ab1_precinct.py)
     ab1_hero.append_ab1_fountain_plaza(bm, col_layer, terrain)
-    ab1_hero.append_ab1_parking_lot(bm, col_layer, terrain)
 
     # 4. ASB Curved Stone-Masonry Driveway Planter Island
     asb_hero.append_asb_driveway_planter(bm, col_layer, terrain)
@@ -1851,7 +1856,32 @@ def build_roads_object(
                     or (-215.0 <= mx <= -140.0 and 312.0 <= my <= 366.0)
                 )
                 if not in_ab2_courtyard_curb:
-                    _emit_curb_quad(q0, nq0, q1, nq1, col_rgba)
+                    # Clip road curb dashes across Staff Parking Lot, West Car Park, Ambulance Yard / Ashram Rd mouths
+                    in_parking_mouth = (
+                        (163.5 <= mx <= 166.8 and -211.5 <= my <= -202.0)
+                        or (156.5 <= mx <= 162.5 and ((-197.5 <= my <= -189.5) or (-223.0 <= my <= -214.5)))
+                        or (145.5 <= mx <= 151.8 and -79.5 <= my <= -64.5)
+                        or (34.5 <= mx <= 43.0 and -125.8 <= my <= -122.0)
+                    )
+                    if in_parking_mouth:
+                        pass
+                    # Clip main-road curb dashes against the AB-1 approach road mouth (x in [246.0, 253.0])
+                    elif -366.5 <= my <= -362.5 and max(q0[0], q1[0]) > 246.0 and min(q0[0], q1[0]) < 253.0:
+                        dx_q = q1[0] - q0[0]
+                        if abs(dx_q) > 1e-6:
+                            for seg_lo, seg_hi in ((min(q0[0], q1[0]), 246.0), (253.0, max(q0[0], q1[0]))):
+                                if seg_hi - seg_lo > 0.05:
+                                    u0 = (seg_lo - q0[0]) / dx_q
+                                    u1 = (seg_hi - q0[0]) / dx_q
+                                    if u0 > u1:
+                                        u0, u1 = u1, u0
+                                    cq0 = (q0[0] + u0 * dx_q, q0[1] + u0 * (q1[1] - q0[1]))
+                                    cq1 = (q0[0] + u1 * dx_q, q0[1] + u1 * (q1[1] - q0[1]))
+                                    cnq0 = (nq0[0] + u0 * (nq1[0] - nq0[0]), nq0[1] + u0 * (nq1[1] - nq0[1]))
+                                    cnq1 = (nq0[0] + u1 * (nq1[0] - nq0[0]), nq0[1] + u1 * (nq1[1] - nq0[1]))
+                                    _emit_curb_quad(cq0, cnq0, cq1, cnq1, col_rgba)
+                    else:
+                        _emit_curb_quad(q0, nq0, q1, nq1, col_rgba)
                 covered += step
                 rem -= step
                 if rem <= 1e-4:
@@ -2587,6 +2617,10 @@ def _append_amrita_building(
         return ab4_hero.build_ab4(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if gargi_area_hero.builds(fid):
         return gargi_area_hero.build(fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz)
+    if amenity_area_hero.builds(fid):
+        return amenity_area_hero.build_amenity_building(
+            fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz,
+        )
     if fid == HERO_ASB_ID:
         return asb_hero.build_asb(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if fid == HERO_CIR_ID:
@@ -3159,6 +3193,7 @@ def build_buildings(
             rec.get("roof_color")
             or yagnavalkya_area_hero.get_roof_hex(fid)
             or gargi_area_hero.get_roof_hex(fid)
+            or amenity_area_hero.get_roof_hex(fid)
             or cat_colors.get(category)
             or PALETTE[default_roof_key]
         )
@@ -3441,7 +3476,6 @@ def generate_trees_data(
         hero_clear_discs = (
             (ab1_hero.AB1_FOUNTAIN_CX, ab1_hero.AB1_FOUNTAIN_CY, 11.5 * 11.5),
             (132.5, 157.2, 6.5 * 6.5),
-            (ab1_hero.AB1_PARKING_CX, ab1_hero.AB1_PARKING_CY, 22.5 * 22.5),
         ) + (() if allow_ab3_front else tuple(ab3_hero.ab3_front_clear_discs()))
         hero_clear_discs += ((*ab2_hero.ab2_statue_xy(), 17.0 * 17.0),)
         hero_clear_discs += tuple((x, y, 6.5 * 6.5) for x, y, _, _ in library_hero.library_front_tree_spots())
@@ -3690,8 +3724,17 @@ def generate_trees_data(
             if _is_clear(jx2, jy2, min_tree_spacing=8.5, avoid_courtyards=True):
                 _place(jx2, jy2, 1, (0.88, 1.55))
 
-    # Clear scattered trees off the rebuilt Maitheyi area (after the last `rng` draw, so nothing reshuffles)
-    placed = [t for t in placed if maitheyi_hero.keep_scattered_tree(t[0], -t[2])]
+    # Clear scattered trees off the rebuilt Maitheyi area, Amenity NE awning & Maitheyi NE walkway (after last rng draw)
+    def _keep_post_scatter(tx: float, ty: float) -> bool:
+        if not maitheyi_hero.keep_scattered_tree(tx, ty):
+            return False
+        if 141.0 <= tx <= 149.0 and -90.0 <= ty <= -81.5:
+            return False
+        if 103.0 <= tx <= 116.0 and -183.5 <= ty <= -174.5:
+            return False
+        return True
+
+    placed = [t for t in placed if _keep_post_scatter(t[0], -t[2])]
     spatial_hash.clear()
     for t in placed:
         spatial_hash.setdefault((int(math.floor(t[0] / cell_size)), int(math.floor(-t[2] / cell_size))), []).append((t[0], -t[2]))
@@ -3901,6 +3944,7 @@ def main() -> None:
         "mat_glass_lit": mat_window_glass_lit,
         "mat_glass_dark": mat_window_glass_dark,
         "solid_colliders": solid_colliders,
+        "road_colliders": road_colliders,
         "courtyard_lawns": courtyard_lawns,
         "meta_buildings": meta_buildings,
         "inspectables": inspectables,
