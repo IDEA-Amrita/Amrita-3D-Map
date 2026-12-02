@@ -29,9 +29,9 @@
     "namedBuildings": 53,
     "bridges": 2,
     "inspectables": 156,
-    "trees": 2967,
+    "trees": 2972,
     "palms": 607,
-    "canopy": 2360,
+    "canopy": 2365,
     "overtureBuildings": 46,
     "overturePlaces": 17,
     "unmatchedPois": 2
@@ -1392,7 +1392,7 @@
           "rawCategory": "hostel"
         }
       ],
-      "nearestNodeId": 813
+      "nearestNodeId": 814
     },
     {
       "id": "way/380829760",
