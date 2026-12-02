@@ -45,6 +45,7 @@ from hero_models import (  # noqa: E402
     HERO_MAITHEYI_ID,
     HERO_NEW_HOSTEL_ID,
     HERO_VASISHTA_ID,
+    HERO_AGASTHYA_ID,
     HERO_PLAYGROUND_ID,
     HERO_POOL_DECK_ID,
     HERO_POOL_WATER_ID,
@@ -67,6 +68,7 @@ from hero_models import (  # noqa: E402
     library_hero,
     new_hostel_hero,
     vasishta_hero,
+    agasthya_hero,
     workshops_hero,
     yagnavalkya_area_hero,
     gargi_area_hero,
@@ -2373,6 +2375,8 @@ def _prepare_building_records(
             rec["rings"] = new_hostel_hero.normalize_hostel_footprint_rings()
         elif fid == HERO_VASISHTA_ID:
             rec["rings"] = vasishta_hero.normalize_vasishta_footprint_rings()
+        elif fid == HERO_AGASTHYA_ID:
+            rec["rings"] = agasthya_hero.normalize_agasthya_footprint_rings()
         elif fid == HERO_MAITHEYI_ID:
             rec["rings"] = maitheyi_hero.normalize_maitheyi_footprint_rings()
         elif fid == HERO_AB4_ID:
@@ -2575,6 +2579,8 @@ def _append_amrita_building(
         return new_hostel_hero.build_new_hostel(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if fid == HERO_VASISHTA_ID:
         return vasishta_hero.build_vasishta(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
+    if fid == HERO_AGASTHYA_ID:
+        return agasthya_hero.build_agasthya(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if fid == HERO_MAITHEYI_ID:
         return maitheyi_hero.build_maitheyi(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if fid == HERO_AB4_ID:
@@ -3131,6 +3137,9 @@ def build_buildings(
                     solid_colliders.append(((sbx0, sby0, sbx1, sby1), [shed_ring]))
             else:
                 solid_colliders.append(((bx0 - 2.6, by0 - 2.6, bx1 + 2.6, by1 + 2.6), rings))
+                if fid == HERO_AGASTHYA_ID:  # keep scattered trees off the paved forecourt
+                    fc = agasthya_hero.forecourt_ring()
+                    solid_colliders.append((bbox_of_ring(fc), [fc]))
                 if fid == HERO_MAITHEYI_ID:
                     maitheyi_hero.note_scatter_swap("collider_index", len(solid_colliders) - 1, None)
                 if category in {"academic", "landmark"} and fid != HERO_AB1_ID:

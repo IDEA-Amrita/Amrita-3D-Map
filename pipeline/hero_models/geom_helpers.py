@@ -70,6 +70,8 @@ HERO_PALETTE: dict[str, str] = {
     "vasishta_pink": "#E9A48F",
     "vasishta_tile": "#D47D60",
     "vasishta_sign": "#1F4FA8",
+    # Agasthya Bhavanam forecourt: weathered grey sandstone flags (owner's ground photo)
+    "forecourt_stone": "#B4AEA3",
     "vasishta_earth": "#C98B6E",
     "vasishta_roof": "#ADA79D",
     # Academic Block 4 (Google satellite; walls from the owner's photos across the sports ground)

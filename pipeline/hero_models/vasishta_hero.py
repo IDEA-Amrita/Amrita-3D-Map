@@ -240,17 +240,26 @@ def _projection(kit: Kit, rect: Rect, z_bottom: float, z_floor: float, z_top: fl
     kit.hip_roof((u0, u1, v0 - 2.0, v1), z_eave, 2.6, tile, overhang=0.8)
 
 
-def _porch(kit: Kit, rect: Rect, z_bottom: float, z_floor: float) -> None:
-    """Entrance porch: four white columns, a deep white slab carrying the blue name board, a tiled hip roof."""
+def _porch(
+    kit: Kit, rect: Rect, z_bottom: float, z_floor: float, text: str = "", *,
+    front: str = "n", column_rgba: tuple[float, float, float, float] | None = None,
+) -> None:
+    """Entrance porch: four columns, a deep white slab carrying the blue name board, a tiled hip roof.
+
+    `front` is the open side facing visitors ("n" or "s"); the board and the outer column row go there.
+    """
     u0, u1, v0, v1 = rect
     white = color("stucco_white")
     z_slab = z_floor + 3.4
+    outer, inner = (v1 - 0.9, v0 + 3.2) if front == "n" else (v0 + 0.5, v1 - 3.6)
     for u in (u0 + 0.5, u1 - 0.9):
-        for v in (v1 - 0.9, v0 + 3.2):
-            _column(kit, (u, u + 0.4, v, v + 0.4), z_bottom, z_slab, white)
+        for v in (outer, inner):
+            _column(kit, (u, u + 0.4, v, v + 0.4), z_bottom, z_slab, column_rgba or white)
     kit.box((u0, u1, v0, v1), z_slab, z_slab + 0.8, white)
-    _name_board(kit, (u0 + u1) / 2.0, v1, z_slab + 0.08, z_slab + 0.72)
-    kit.hip_roof((u0 + 0.6, u1 - 0.6, v0, v1 - 0.6), z_slab + 0.8, 1.6, color("vasishta_tile"), overhang=0.5)
+    _name_board(kit, (u0 + u1) / 2.0, v1 if front == "n" else v0, z_slab + 0.08, z_slab + 0.72,
+                text or BOARD_TEXT, side=front)
+    roof = (u0 + 0.6, u1 - 0.6, v0, v1 - 0.6) if front == "n" else (u0 + 0.6, u1 - 0.6, v0 + 0.6, v1)
+    kit.hip_roof(roof, z_slab + 0.8, 1.6, color("vasishta_tile"), overhang=0.5)
     kit.flat((u0, u1, v0, v1), z_floor + 0.02, color("sandstone_plinth"))
 
 
@@ -265,21 +274,26 @@ _FONT: dict[str, tuple[str, ...]] = {
     "B": ("11110", "10001", "10001", "11110", "10001", "10001", "11110"),
     "N": ("10001", "11001", "10101", "10011", "10001", "10001", "10001"),
     "M": ("10001", "11011", "10101", "10101", "10001", "10001", "10001"),
+    "G": ("01111", "10000", "10000", "10011", "10001", "10001", "01111"),
+    "Y": ("10001", "10001", "01010", "00100", "00100", "00100", "00100"),
     " ": ("00000",) * 7,
 }
 BOARD_TEXT = "VASISHTA BHAVANAM"  # as written on the real sign
 
 
-def _name_board(kit: Kit, u_mid: float, v_face: float, z0: float, z1: float) -> None:
-    """Blue board on the porch's north fascia with white block letters (one quad per run of lit pixels)."""
-    cols = len(BOARD_TEXT) * 6 - 1
+def _name_board(
+    kit: Kit, u_mid: float, v_face: float, z0: float, z1: float, text: str = BOARD_TEXT, side: str = "n",
+) -> None:
+    """Blue board on the porch's front fascia with white block letters (one quad per run of lit pixels)."""
+    cols = len(text) * 6 - 1
     px = (z1 - z0 - 0.12) / 7.0
     width = cols * px + 0.3
-    board: Rect = (u_mid - width / 2.0, u_mid + width / 2.0, v_face - 0.05, v_face)
-    kit.panel(board, "n", 0.0, width, z0, z1, color("vasishta_sign"), proud=0.03)
+    vb = (v_face - 0.05, v_face) if side == "n" else (v_face, v_face + 0.05)
+    board: Rect = (u_mid - width / 2.0, u_mid + width / 2.0, *vb)
+    kit.panel(board, side, 0.0, width, z0, z1, color("vasishta_sign"), proud=0.03)
     letter = color("stucco_white")
     u_start, z_top = board[0] + 0.15, z1 - 0.06
-    for i, ch in enumerate(BOARD_TEXT):
+    for i, ch in enumerate(text):
         for r, row in enumerate(_FONT[ch]):
             c = 0
             while c < 5:
@@ -292,8 +306,9 @@ def _name_board(kit: Kit, u_mid: float, v_face: float, z0: float, z1: float) -> 
                 ua = u_start + (i * 6 + c) * px
                 ub = u_start + (i * 6 + run) * px
                 za = z_top - (r + 1) * px
-                # a north wall's edge runs east -> west, i.e. left -> right for someone facing it
-                kit.panel(board, "n", ua - board[0], ub - board[0], za, za + px, letter, proud=0.06)
+                # a north edge runs east -> west and a south edge west -> east: both left -> right for a
+                # viewer facing that wall, so the distance along the edge grows with the letter index
+                kit.panel(board, side, ua - board[0], ub - board[0], za, za + px, letter, proud=0.06)
                 c = run
 
 
