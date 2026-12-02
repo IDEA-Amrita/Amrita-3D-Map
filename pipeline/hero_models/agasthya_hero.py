@@ -65,7 +65,7 @@ _ROAD_EDGE_V = ((-3.0, -26.0), (10.0, -24.0), (20.0, -20.7), (30.0, -20.0), (40.
 PARKING_DEPTH = 5.0
 PARKING_BAY_W = 2.6
 PARKING_ROWS = ((2.0, 31.0),)  # car bays west of the porch (u range)
-_PARKED = {1: "#B0302A", 4: "#E3E3E0", 6: "#2D3E5C", 9: "#7A7F86"}  # bay -> car colour
+_PARKED = {1: "#B0302A", 6: "#2D3E5C"}  # bay -> car colour (kept few: GLB size budget)
 CYCLE_STAND: Rect = (47.0, 72.0, -6.8, -1.2)  # east of the porch, per the owner
 CYCLE_Z_LOW, CYCLE_Z_HIGH = 2.3, 2.9  # mono-pitch sheet roof: low at the road side, high at the building
 _BIKE_FRAMES = ("#B33A2E", "#2E5FA3", "#2B2B2B", "#3C8A4A", "#C9A227")
@@ -225,15 +225,13 @@ def _cycle_stand(kit: Kit, z: float) -> None:
             continue  # about a third of the slots empty
         u = u0 + 0.8 + i * 1.3
         frame = srgb_hex_to_linear_rgba(_BIKE_FRAMES[i % len(_BIKE_FRAMES)])
-        for dv in (-0.55, 0.55):  # hexagonal wheels standing in the bike's plane
-            c = (u, vm + dv, z + 0.34)
-            ring = [(u, vm + dv + 0.34 * math.cos(a), z + 0.34 + 0.34 * math.sin(a))
-                    for a in (j * math.pi / 3 for j in range(6))]
-            for j in range(6):
-                tri(c, ring[j], ring[(j + 1) % 6], tyre)
+        for dv in (-0.55, 0.55):  # wheels as double-sided diamonds in the bike's plane (GLB size budget)
+            w = vm + dv
+            dia = [(u, w - 0.34, z + 0.34), (u, w, z), (u, w + 0.34, z + 0.34), (u, w, z + 0.68)]
+            kit.quad(dia, tyre)
+            kit.quad(dia[::-1], tyre)
         tri((u, vm - 0.55, z + 0.34), (u, vm + 0.55, z + 0.34), (u, vm - 0.2, z + 0.92), frame)
         kit.box((u - 0.25, u + 0.25, vm + 0.43, vm + 0.47), z + 0.34, z + 1.0, tyre)  # handlebar post
-        kit.box((u - 0.07, u + 0.07, vm - 0.32, vm - 0.08), z + 0.92, z + 0.98, tyre)  # saddle
 
 
 def _signed_area(pts: list[tuple[float, float]]) -> float:
