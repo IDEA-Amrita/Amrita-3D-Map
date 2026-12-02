@@ -71,7 +71,7 @@ class CoreTerrainSampler:
         self.nx = nx
         self.ny = ny
 
-    def sample(self, x: float, y: float) -> float:
+    def _sample_grid(self, x: float, y: float) -> float:
         cx = min(max(x, self.min_x), self.max_x)
         cy = min(max(y, self.min_y), self.max_y)
         fx = (cx - self.min_x) / (self.max_x - self.min_x) * (self.nx - 1)
@@ -83,6 +83,11 @@ class CoreTerrainSampler:
         z01, z11 = self.zs[r + 1, c], self.zs[r + 1, c + 1]
         z = z00 + u * (z10 - z00) + v * (z11 - z10) if u >= v else z00 + v * (z01 - z00) + u * (z11 - z01)
         return float(z) + campus_frame.rise_offset(cx, cy)
+
+    def sample(self, x: float, y: float) -> float:
+        cx = min(max(x, self.min_x), self.max_x)
+        cy = min(max(y, self.min_y), self.max_y)
+        return terrain_utils.apply_ab1_grade(cx, cy, self._sample_grid(cx, cy), self._sample_grid, self)
 
 
 def _extract_polygons(geom: Any) -> list[Polygon]:
