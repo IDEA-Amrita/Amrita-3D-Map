@@ -31,11 +31,8 @@ from .yagnavalkya_courts import (
     C_LINE,
     C_SKIRT,
     _basketball,
-    _flat_quad,
     _Frame,
-    _grid_surface,
     _make_vcol_material,
-    _hash01,
     _rect,
     _shade,
     _skirt,
@@ -49,6 +46,8 @@ STRIP_ROT_DEG = 2.7
 C_SURROUND = "#3E9B5A"  # green acrylic run-off
 C_PLAY = "#2F6FB8"  # blue acrylic play area
 C_KEY = "#D2483A"  # red keys and centre circle
+Z_LINES = 0.25  # white markings float this far above the single-plane painted floor (m)
+KEY_HW, KEY_FT, CIRCLE_R, CIRCLE_SEGS = 2.45, 8.2, 1.8, 16  # FIBA key half-width, free-throw line v, centre circle
 C_POST = "#2A5A36"  # dark-green cage posts and rails (matches the tennis cage)
 CAGE_H = 4.5
 CAGE_INSET = 0.4
@@ -67,20 +66,48 @@ C_BIKE_FRAMES = ("#B33A2E", "#2E5FA3", "#2B2B2B", "#3C8A4A", "#C9A227")
 C_TYRE = "#1F2226"
 
 
-def _surround(u: float, v: float) -> tuple[float, float, float, float]:
-    """Green acrylic with a faint sheen so it reads as a painted surface, not grass."""
-    base = srgb_hex_to_linear_rgba(C_SURROUND)
-    broad = 0.5 + 0.5 * math.sin(u * 0.37 + 0.4) * math.cos(v * 0.29 - 1.1)
-    return _shade(base, 0.96 + 0.03 * _hash01(u, v) + 0.03 * broad)
+def _quad(bm: bmesh.types.BMesh, col: Any, fr: _Frame, pts: list[tuple[float, float]], z: float, rgba: Any) -> None:
+    v = [bm.verts.new((*fr.w(u, w), z)) for u, w in pts]
+    add_quad_vc(bm, col, v[0], v[1], v[2], v[3], rgba)
 
 
-def _disc(bm: bmesh.types.BMesh, col: Any, fr: _Frame, r: float, z: float, rgba: Any, segs: int = 16) -> None:
-    """Filled circle (triangle fan) in the court frame."""
-    centre = bm.verts.new((*fr.w(0.0, 0.0), z))
-    ring = [bm.verts.new((*fr.w(r * math.cos(2 * math.pi * i / segs), r * math.sin(2 * math.pi * i / segs)), z))
-            for i in range(segs)]
-    for i in range(segs):
-        add_tri_vc(bm, col, (centre, ring[i], ring[(i + 1) % segs]), rgba)
+def _paint_floor(bm: bmesh.types.BMesh, col: Any, fr: _Frame, hw: float, hl: float, z: float) -> None:
+    """Court floor as edge-to-edge tiles in ONE plane (green surround, blue play area, red keys and centre
+    circle). Nothing overlaps, so nothing can z-fight however the GLB quantises heights."""
+    green, blue, red = (srgb_hex_to_linear_rgba(c) for c in (C_SURROUND, C_PLAY, C_KEY))
+    pw, pl = 7.5, 14.0  # play area half-extents
+    # green surround: four strips around the play area
+    _quad(bm, col, fr, [(-hw, -hl), (hw, -hl), (hw, -pl), (-hw, -pl)], z, green)
+    _quad(bm, col, fr, [(-hw, pl), (hw, pl), (hw, hl), (-hw, hl)], z, green)
+    _quad(bm, col, fr, [(-hw, -pl), (-pw, -pl), (-pw, pl), (-hw, pl)], z, green)
+    _quad(bm, col, fr, [(pw, -pl), (hw, -pl), (hw, pl), (pw, pl)], z, green)
+    # blue: side columns, then the middle column around the keys and the centre circle
+    _quad(bm, col, fr, [(-pw, -pl), (-KEY_HW, -pl), (-KEY_HW, pl), (-pw, pl)], z, blue)
+    _quad(bm, col, fr, [(KEY_HW, -pl), (pw, -pl), (pw, pl), (KEY_HW, pl)], z, blue)
+    _quad(bm, col, fr, [(-KEY_HW, CIRCLE_R), (KEY_HW, CIRCLE_R), (KEY_HW, KEY_FT), (-KEY_HW, KEY_FT)], z, blue)
+    _quad(bm, col, fr, [(-KEY_HW, -KEY_FT), (KEY_HW, -KEY_FT), (KEY_HW, -CIRCLE_R), (-KEY_HW, -CIRCLE_R)], z, blue)
+    # band around the centre circle: each circle segment joined to the band's edge along the same rays
+    def edge(a: float) -> tuple[float, float]:
+        c, sn = math.cos(a), math.sin(a)
+        k = min(KEY_HW / abs(c) if abs(c) > 1e-9 else 1e9, CIRCLE_R / abs(sn) if abs(sn) > 1e-9 else 1e9)
+        return (c * k, sn * k)
+    # rays also pass through the band's four corners so no sliver of the band is left uncovered
+    corner = math.atan2(CIRCLE_R, KEY_HW)
+    angs = sorted({2 * math.pi * i / CIRCLE_SEGS for i in range(CIRCLE_SEGS)}
+                  | {corner, math.pi - corner, math.pi + corner, 2 * math.pi - corner})
+    circ = [(CIRCLE_R * math.cos(a), CIRCLE_R * math.sin(a)) for a in angs]
+    n = len(angs)
+    for i in range(n):
+        j = (i + 1) % n
+        _quad(bm, col, fr, [circ[i], edge(angs[i]), edge(angs[j]), circ[j]], z, blue)
+    # red: keys and centre circle
+    for sgn in (-1.0, 1.0):
+        _quad(bm, col, fr, [(-KEY_HW, sgn * pl), (KEY_HW, sgn * pl), (KEY_HW, sgn * KEY_FT), (-KEY_HW, sgn * KEY_FT)],
+              z, red)
+    c = bm.verts.new((*fr.w(0.0, 0.0), z))
+    ring = [bm.verts.new((*fr.w(u, w), z)) for u, w in circ]
+    for i in range(n):
+        add_tri_vc(bm, col, (c, ring[i], ring[(i + 1) % n]), red)
 
 
 def build_hero(context: dict[str, Any]) -> None:
@@ -104,12 +131,11 @@ def build_hero(context: dict[str, Any]) -> None:
     zs = [terrain.sample(*fr.w(-hw + 2 * hw * i / 4, -hl + 2 * hl * j / 6)) for i in range(5) for j in range(7)]
     z_top = max(zs) + 0.12
     ring = _rect(fr, hw, hl)
-    _grid_surface(bm, col, fr, hw, hl, z_top, _surround)
     _skirt(bm, col, ring, z_top, min(zs) - 1.2, srgb_hex_to_linear_rgba(C_SKIRT))
-    _flat_quad(bm, col, _rect(fr, 7.5, 14.0), z_top + 0.006, srgb_hex_to_linear_rgba(C_PLAY))
-    _disc(bm, col, fr, 1.8, z_top + 0.012, srgb_hex_to_linear_rgba(C_KEY))
-    _basketball(bm, col, fr, 7.5, 14.0, z_top, srgb_hex_to_linear_rgba(C_LINE),
-                key_fill=srgb_hex_to_linear_rgba(C_KEY))
+    _paint_floor(bm, col, fr, hw, hl, z_top)
+    # Lines float clear of the floor: the GLB's Draco position quantisation rounds heights to ~9 cm
+    # across the campus-wide accents mesh, so anything closer than ~2 steps z-fights in the browser.
+    _basketball(bm, col, fr, 7.5, 14.0, z_top + Z_LINES - 0.02, srgb_hex_to_linear_rgba(C_LINE), key_fill=None)
 
     _cage_posts(bm, col, fr, hw - CAGE_INSET, hl - CAGE_INSET, z_top)
     _cycle_stand(bm, col, terrain)
