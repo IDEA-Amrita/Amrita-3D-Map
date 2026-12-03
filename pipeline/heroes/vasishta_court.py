@@ -248,14 +248,11 @@ def _cycle_stand(bm: bmesh.types.BMesh, col: Any, terrain: Any) -> None:
             add_tri_vc(bm, col, (fv[0], fv[1], fv[2]), frame)
             add_tri_vc(bm, col, (fv[0], fv[2], fv[1]), frame)
             add_box_vc(bm, col, *fr.w(u, vm + 0.45), z0 + 0.34, z0 + 1.0, 0.25, 0.025, tyre, tyre, rot_rad=fr.rot)
-            add_box_vc(bm, col, *fr.w(u, vm - 0.2), z0 + 0.92, z0 + 0.98, 0.07, 0.12, tyre, tyre, rot_rad=fr.rot)
 
 
 def _wheel(bm: bmesh.types.BMesh, col: Any, fr: _Frame, u: float, v: float, z0: float, rgba: Any, r: float = 0.34) -> None:
-    """Six-sided double-sided wheel disc standing in the bike's plane (the court's v axis)."""
-    c = bm.verts.new((*fr.w(u, v), z0 + r))
-    ring = [bm.verts.new((*fr.w(u, v + r * math.cos(a)), z0 + r + r * math.sin(a)))
-            for a in (k * math.pi / 3 for k in range(6))]
-    for k in range(6):
-        add_tri_vc(bm, col, (c, ring[k], ring[(k + 1) % 6]), rgba)
-        add_tri_vc(bm, col, (c, ring[(k + 1) % 6], ring[k]), rgba)
+    """Wheel as a double-sided diamond in the bike's plane (8 vertices; reads as a wheel at map scale)."""
+    pts = [(v - r, z0 + r), (v, z0), (v + r, z0 + r), (v, z0 + 2 * r)]
+    for order in (pts, pts[::-1]):
+        vs = [bm.verts.new((*fr.w(u, vv), zz)) for vv, zz in order]
+        add_quad_vc(bm, col, vs[0], vs[1], vs[2], vs[3], rgba)
