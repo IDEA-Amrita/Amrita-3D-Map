@@ -74,6 +74,7 @@ from hero_models import (  # noqa: E402
     yagnavalkya_area_hero,
     gargi_area_hero,
     amenity_area_hero,
+    aerospace_labs_hero,
 )
 
 FOUNDATION_SINK_M = 3.0
@@ -410,7 +411,8 @@ class TerrainSurface:
         z = self._sample_graded_grid(x, y)
         cx = min(max(x, self.min_x), self.max_x)
         cy = min(max(y, self.min_y), self.max_y)
-        return terrain_utils.apply_ab1_grade(cx, cy, z, self._sample_graded_grid, self)
+        z = terrain_utils.apply_ab1_grade(cx, cy, z, self._sample_graded_grid, self)
+        return terrain_utils.apply_main_ground_bowl_grade(cx, cy, z, self._sample_graded_grid, self)
 
     def _sample_graded_grid(self, x: float, y: float) -> float:
         """Grid height (triangle-interpolated) plus the campus_frame rise offsets."""
@@ -1094,30 +1096,47 @@ def build_terrain_object(
 FINE_TERRAIN_STEP_M = 5.0
 
 
-def _fine_terrain_cells(terrain: TerrainSurface) -> set[tuple[int, int]]:
-    """Coarse terrain cells (row, col) overlapping local AB-1 grading too fine for the ~30 m grid."""
+MAIN_GROUND_FINE_STEP_M = 6.0
+
+
+def _fine_terrain_cells(terrain: TerrainSurface) -> dict[tuple[int, int], float]:
+    """Coarse terrain cells (row, col) -> step_m overlapping AB-1 or Main Ground rim grading too fine for the ~30 m grid."""
     gx0, gy0, gx1, gy1 = terrain_utils.AB1_GRADE_BBOX
-    cells: set[tuple[int, int]] = set()
+    mg_x0, mg_y0, mg_x1, mg_y1 = terrain_utils.MAIN_GROUND_GRADE_BBOX
+    cells: dict[tuple[int, int], float] = {}
     for r in range(len(terrain.ys) - 1):
         y0, y1 = float(terrain.ys[r]), float(terrain.ys[r + 1])
-        if y1 < gy0 or y0 > gy1:
+        in_ab1_y = not (y1 < gy0 or y0 > gy1)
+        in_mg_y = not (y1 < mg_y0 or y0 > mg_y1)
+        if not (in_ab1_y or in_mg_y):
             continue
         for c in range(len(terrain.xs) - 1):
             x0, x1 = float(terrain.xs[c]), float(terrain.xs[c + 1])
-            if x1 < gx0 or x0 > gx1:
-                continue
-            has_grade = any(
-                terrain_utils.ab1_approach_plateau_grade(
-                    x0 + (x1 - x0) * (ix / 4.0),
-                    y0 + (y1 - y0) * (iy / 4.0),
-                    1.0,
-                    0.0,
-                )[0] > 0.0
-                for iy in range(5)
-                for ix in range(5)
-            )
-            if has_grade:
-                cells.add((r, c))
+            if in_ab1_y and not (x1 < gx0 or x0 > gx1):
+                has_grade = any(
+                    terrain_utils.ab1_approach_plateau_grade(
+                        x0 + (x1 - x0) * (ix / 4.0),
+                        y0 + (y1 - y0) * (iy / 4.0),
+                        1.0,
+                        0.0,
+                    )[0] > 0.0
+                    for iy in range(5)
+                    for ix in range(5)
+                )
+                if has_grade:
+                    cells[(r, c)] = FINE_TERRAIN_STEP_M
+                    continue
+            if in_mg_y and not (x1 < mg_x0 or x0 > mg_x1):
+                ws = [
+                    terrain_utils.main_ground_bowl_grade_weight(
+                        x0 + (x1 - x0) * (ix / 6.0),
+                        y0 + (y1 - y0) * (iy / 6.0),
+                    )
+                    for iy in range(7)
+                    for ix in range(7)
+                ]
+                if max(ws) > 0.0 and min(ws) < 0.999:
+                    cells[(r, c)] = MAIN_GROUND_FINE_STEP_M
     return cells
 
 
@@ -1126,18 +1145,18 @@ def _append_fine_cells(
     col_layer: Any,
     terrain: TerrainSurface,
     vert_colors: list[list[tuple[float, float, float, float]]],
-    cells: set[tuple[int, int]],
+    cells: dict[tuple[int, int], float],
 ) -> None:
     """Re-mesh the given coarse cells as a fine grid that follows `terrain.sample` (so local grading shows).
 
     Boundary vertices lie on the coarse cell edges, where the graded height equals the coarse surface, so the
     patch meets the neighbouring coarse triangles without gaps.
     """
-    for r, c in sorted(cells):
+    for (r, c), step_m in sorted(cells.items()):
         x0, x1 = float(terrain.xs[c]), float(terrain.xs[c + 1])
         y0, y1 = float(terrain.ys[r]), float(terrain.ys[r + 1])
-        n_u = max(1, int(math.ceil((x1 - x0) / FINE_TERRAIN_STEP_M)))
-        n_v = max(1, int(math.ceil((y1 - y0) / FINE_TERRAIN_STEP_M)))
+        n_u = max(1, int(math.ceil((x1 - x0) / step_m)))
+        n_v = max(1, int(math.ceil((y1 - y0) / step_m)))
         c00, c10 = vert_colors[r][c], vert_colors[r][c + 1]
         c01, c11 = vert_colors[r + 1][c], vert_colors[r + 1][c + 1]
         grid: list[list[tuple[bmesh.types.BMVert, tuple[float, float, float, float]]]] = []
@@ -1461,17 +1480,18 @@ def build_ground_features_object(
                 flat_pad_heights[HERO_POOL_DECK_ID] = z_top
                 _add_flat_terrace_slab(bm, [clipped_outer], z_top, min_edge_z - 3.0, 2, 7)
         elif fid == HERO_PLAYGROUND_ID:
-            for rings in geojson_polygon_rings_to_blender(feat["geometry"]):
-                clipped_outer = clip_polygon_bbox(rings[0], min_x, min_y, max_x, max_y)
-                if not clipped_outer:
-                    continue
-                if signed_area_2d(clipped_outer) < 0:
-                    clipped_outer.reverse()
-                max_z, min_edge_z = _grid_sample_ring_elevations(clipped_outer, terrain, steps=9)
-                z_top = max_z + 0.26
-                flat_pad_heights[HERO_PLAYGROUND_ID] = z_top
-                # Dedicated geometry is emitted by modular hero `pipeline/heroes/main_ground.py`.
-                break
+            # Sample strictly inside the graded sunken Main Ground bowl (not the high NW Oushadha vanam corner)
+            bowl_zs = [
+                terrain.sample(px, py)
+                for px in (210.0, 245.0, 280.0, 315.0, 348.0)
+                for py in (-70.0, -32.0, 6.0, 44.0, 82.0)
+                if terrain_utils.point_in_ring_2d(px, py, terrain_utils.MAIN_GROUND_BOWL_RING)
+            ]
+            bowl_zs.sort()
+            z_top = (bowl_zs[len(bowl_zs) // 2] if bowl_zs else terrain.sample(307.2, 10.0)) + 0.16
+            flat_pad_heights[HERO_PLAYGROUND_ID] = z_top
+            # Dedicated geometry is emitted by modular hero `pipeline/heroes/main_ground.py`.
+            continue
         elif subtype in {"pitch", "soccer", "cricket", "football"}:
             for rings in geojson_polygon_rings_to_blender(feat["geometry"]):
                 clipped_outer = clip_polygon_bbox(rings[0], min_x, min_y, max_x, max_y)
@@ -1750,16 +1770,16 @@ def build_roads_object(
                 terrain,
                 0.23,
                 0,
-                max_edge_m=9.5,
+                max_edge_m=11.0,
                 col_layer=col_layer,
                 rgba=c_asphalt,
                 max_subdiv_iters=4,
                 clearance_margin=0.14,
-                densify_ring_m=9.5,
+                densify_ring_m=11.0,
             )
 
-    # 2. Alternating ~2.5m Indian black/yellow curb dashes + grounded outer curb skirts
-    dash_len = 3.4
+    # 2. Alternating Indian black/yellow curb dashes + grounded outer curb skirts
+    dash_len = 4.0
     curb_in_off = 0.0
     curb_out_off = 0.42
     curb_z_off = 0.265
@@ -1857,12 +1877,14 @@ def build_roads_object(
                     or (-215.0 <= mx <= -140.0 and 312.0 <= my <= 366.0)
                 )
                 if not in_ab2_courtyard_curb:
-                    # Clip road curb dashes across Staff Parking Lot, West Car Park, Ambulance Yard / Ashram Rd mouths
+                    # Clip road curb dashes across Staff Parking Lot, West Car Park, Ambulance Yard / Ashram Rd & East Lab mouths
                     in_parking_mouth = (
                         (163.5 <= mx <= 166.8 and -211.5 <= my <= -202.0)
                         or (156.5 <= mx <= 162.5 and ((-197.5 <= my <= -189.5) or (-223.0 <= my <= -214.5)))
                         or (145.5 <= mx <= 151.8 and -79.5 <= my <= -64.5)
                         or (34.5 <= mx <= 43.0 and -125.8 <= my <= -122.0)
+                        or (376.0 <= mx <= 389.0 and ((14.0 <= my <= 26.0) or (-22.0 <= my <= -10.0) or (-62.0 <= my <= -50.0)))
+                        or (314.0 <= mx <= 328.0 and -95.5 <= my <= -89.5)
                     )
                     if in_parking_mouth:
                         pass
@@ -2622,6 +2644,10 @@ def _append_amrita_building(
         return amenity_area_hero.build_amenity_building(
             fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz,
         )
+    if aerospace_labs_hero.builds(fid):
+        return aerospace_labs_hero.build_aerospace_building(
+            fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz,
+        )
     if fid == HERO_ASB_ID:
         return asb_hero.build_asb(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if fid == HERO_CIR_ID:
@@ -3222,6 +3248,7 @@ def build_buildings(
             or yagnavalkya_area_hero.get_roof_hex(fid)
             or gargi_area_hero.get_roof_hex(fid)
             or amenity_area_hero.get_roof_hex(fid)
+            or aerospace_labs_hero.get_roof_hex(fid)
             or cat_colors.get(category)
             or PALETTE[default_roof_key]
         )

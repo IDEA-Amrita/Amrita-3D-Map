@@ -25,14 +25,14 @@
     "maxZ": 1110.18
   },
   "counts": {
-    "buildings": 60,
-    "namedBuildings": 59,
+    "buildings": 65,
+    "namedBuildings": 64,
     "bridges": 2,
-    "inspectables": 154,
-    "trees": 2984,
-    "palms": 457,
-    "canopy": 2527,
-    "overtureBuildings": 44,
+    "inspectables": 151,
+    "trees": 2988,
+    "palms": 407,
+    "canopy": 2581,
+    "overtureBuildings": 41,
     "overturePlaces": 17,
     "unmatchedPois": 2
   },
@@ -73,7 +73,7 @@
           "rawCategory": "campus_building"
         }
       ],
-      "nearestNodeId": 841
+      "nearestNodeId": 813
     },
     {
       "id": "way/380702789",
@@ -112,7 +112,7 @@
           "rawCategory": "college_university"
         }
       ],
-      "nearestNodeId": 65
+      "nearestNodeId": 63
     },
     {
       "id": "way/380829415",
@@ -155,7 +155,7 @@
         "name": "Academic Block 3 - International school of Law"
       },
       "subtitle": "School of Computing & International School of Law",
-      "nearestNodeId": 159
+      "nearestNodeId": 157
     },
     {
       "id": "custom/academic-block-4",
@@ -182,14 +182,14 @@
         11.3,
         -212.282
       ],
-      "boundingRadius": 97.78,
+      "boundingRadius": 97.75,
       "latLon": [
         10.904607,
         76.904261
       ],
       "rawTags": {},
       "subtitle": "Amrita School of Artificial Intelligence",
-      "nearestNodeId": 782
+      "nearestNodeId": 754
     },
     {
       "id": "way/1256941484",
@@ -222,112 +222,79 @@
         "name": "Adithi Bhavanam",
         "tourism": "hostel"
       },
-      "nearestNodeId": 144
-    },
-    {
-      "id": "way/380925380",
-      "meshName": "BLDG_way_380925380",
-      "name": "Aerospace Engineering Labs (Centre Block)",
-      "source": "osm",
-      "isNamed": true,
-      "category": "academic",
-      "tags": [
-        "aerospace",
-        "aerospace engineering",
-        "aerospace labs",
-        "aero labs",
-        "university",
-        "academic"
-      ],
-      "departments": [
-        "Aerospace Engineering"
-      ],
-      "floors": 3,
-      "heightM": 10.8,
-      "center": [
-        428.286,
-        5.85,
-        8.776
-      ],
-      "boundingRadius": 28.96,
-      "latLon": [
-        10.902621,
-        76.904518
-      ],
-      "rawTags": {
-        "building": "university"
-      },
-      "subtitle": "Department of Aerospace Engineering",
-      "nearestNodeId": 254
-    },
-    {
-      "id": "way/380925379",
-      "meshName": "BLDG_way_380925379",
-      "name": "Aerospace Engineering Labs (North Block)",
-      "source": "osm",
-      "isNamed": true,
-      "category": "academic",
-      "tags": [
-        "aerospace",
-        "aerospace engineering",
-        "aerospace labs",
-        "aero labs",
-        "university",
-        "academic"
-      ],
-      "departments": [
-        "Aerospace Engineering"
-      ],
-      "floors": 3,
-      "heightM": 10.8,
-      "center": [
-        424.321,
-        5.979,
-        -27.518
-      ],
-      "boundingRadius": 24.64,
-      "latLon": [
-        10.902947,
-        76.904482
-      ],
-      "rawTags": {
-        "building": "university"
-      },
-      "subtitle": "Department of Aerospace Engineering",
-      "nearestNodeId": 238
+      "nearestNodeId": 142
     },
     {
       "id": "custom/aerospace-labs-south",
       "meshName": "BLDG_custom_aerospace_labs_south",
-      "name": "Aerospace Engineering Labs (South Block)",
+      "name": "Aerospace & Mechanical Labs (South Block)",
       "source": "custom",
       "isNamed": true,
       "category": "academic",
       "tags": [
         "aerospace",
+        "mechanical",
         "aerospace engineering",
         "aerospace labs",
         "aero labs",
         "academic"
       ],
       "departments": [
-        "Aerospace Engineering"
+        "Aerospace Engineering",
+        "Mechanical Engineering"
       ],
       "floors": 3,
-      "heightM": 10.8,
+      "heightM": 11.4,
       "center": [
-        427.111,
-        4.976,
-        58.295
+        412.974,
+        4.5,
+        56.495
+      ],
+      "boundingRadius": 24.56,
+      "latLon": [
+        10.902192,
+        76.904378
+      ],
+      "rawTags": {},
+      "subtitle": "Department of Aerospace & Mechanical Engineering",
+      "nearestNodeId": 425
+    },
+    {
+      "id": "way/380925379",
+      "meshName": "BLDG_way_380925379",
+      "name": "Aerospace Hangar",
+      "source": "osm",
+      "isNamed": true,
+      "category": "academic",
+      "tags": [
+        "aerospace",
+        "aerospace engineering",
+        "aerospace hangar",
+        "aerospace labs",
+        "aircraft hangar",
+        "university",
+        "academic"
+      ],
+      "departments": [
+        "Aerospace Engineering"
+      ],
+      "floors": 1,
+      "heightM": 8.8,
+      "center": [
+        406.221,
+        3.498,
+        -19.318
       ],
       "boundingRadius": 23.77,
       "latLon": [
-        10.902176,
-        76.904507
+        10.902874,
+        76.904316
       ],
-      "rawTags": {},
-      "subtitle": "Department of Aerospace Engineering",
-      "nearestNodeId": 428
+      "rawTags": {
+        "building": "university"
+      },
+      "subtitle": "Department of Aerospace Engineering — Aircraft Training Hangar (MiG-23 & Kamov-25)",
+      "nearestNodeId": 235
     },
     {
       "id": "way/380829421",
@@ -357,7 +324,7 @@
         "name": "Agasthya Bhavanam",
         "tourism": "hostel"
       },
-      "nearestNodeId": 122
+      "nearestNodeId": 120
     },
     {
       "id": "way/380829422",
@@ -390,7 +357,7 @@
         "fast_food": "cafeteria",
         "name": "Agastya/Gautama Bhavanam Mess"
       },
-      "nearestNodeId": 300
+      "nearestNodeId": 298
     },
     {
       "id": "way/380702842",
@@ -418,10 +385,10 @@
       "heightM": 7.4,
       "center": [
         131.43,
-        0.407,
+        0.22,
         105.106
       ],
-      "boundingRadius": 23.9,
+      "boundingRadius": 23.88,
       "latLon": [
         10.901756,
         76.901802
@@ -430,7 +397,46 @@
         "building": "university"
       },
       "subtitle": "General Store, 24h Pharmacy, Medical Aid & Student Amenities",
-      "nearestNodeId": 731
+      "nearestNodeId": 704
+    },
+    {
+      "id": "way/531394576",
+      "meshName": "BLDG_way_531394576",
+      "name": "Amrita Ashram (Campus Temple)",
+      "source": "osm",
+      "isNamed": true,
+      "category": "landmark",
+      "tags": [
+        "amrita ashram",
+        "temple",
+        "shrine",
+        "kalari",
+        "prayer hall",
+        "ashram",
+        "place_of_worship",
+        "landmark"
+      ],
+      "departments": [],
+      "floors": 1,
+      "heightM": 4.8,
+      "center": [
+        52.674,
+        0.92,
+        67.125
+      ],
+      "boundingRadius": 12.41,
+      "latLon": [
+        10.902097,
+        76.901082
+      ],
+      "rawTags": {
+        "amenity": "place_of_worship",
+        "building": "yes",
+        "name": "Shrine",
+        "religion": "hindu"
+      },
+      "subtitle": "Campus Temple Shrine & Prayer Courtyard",
+      "nearestNodeId": 889
     },
     {
       "id": "way/380829419",
@@ -460,7 +466,7 @@
         "building": "university",
         "name": "Amrita Automative Research & Testing Centre"
       },
-      "nearestNodeId": 317
+      "nearestNodeId": 315
     },
     {
       "id": "way/380829427",
@@ -491,7 +497,7 @@
         "operator": "Amrita Vishwa Vidyapeetham University",
         "tourism": "guest_house"
       },
-      "nearestNodeId": 606
+      "nearestNodeId": 579
     },
     {
       "id": "way/380829758",
@@ -525,7 +531,7 @@
         "name": "Auditorium"
       },
       "subtitle": "Open-sided convocation and event hall",
-      "nearestNodeId": 654
+      "nearestNodeId": 627
     },
     {
       "id": "way/380829759",
@@ -563,7 +569,7 @@
           "rawCategory": "college_university"
         }
       ],
-      "nearestNodeId": 657
+      "nearestNodeId": 630
     },
     {
       "id": "way/380925370",
@@ -593,7 +599,7 @@
         "building": "university",
         "name": "Amriteshwari Hall"
       },
-      "nearestNodeId": 431
+      "nearestNodeId": 429
     },
     {
       "id": "way/380926301",
@@ -628,7 +634,7 @@
         "building": "university"
       },
       "subtitle": "Festival Hall & Student Activity Center",
-      "nearestNodeId": 925
+      "nearestNodeId": 912
     },
     {
       "id": "way/380829426",
@@ -658,7 +664,109 @@
         "leisure": "fitness_centre",
         "name": "Aroyga Sadhanam - Boys Gym"
       },
-      "nearestNodeId": 135
+      "nearestNodeId": 133
+    },
+    {
+      "id": "overture/5d5587c9-1c1",
+      "meshName": "BLDG_overture_5d5587c9_1c1",
+      "name": "Ashram Annex & Coconut Store",
+      "source": "overture",
+      "isNamed": true,
+      "category": "food",
+      "tags": [
+        "coconut store",
+        "ashram store",
+        "store shortcut",
+        "amrita ashram",
+        "food"
+      ],
+      "departments": [],
+      "floors": 1,
+      "heightM": 3.6,
+      "center": [
+        98.576,
+        -1.059,
+        24.446
+      ],
+      "boundingRadius": 9.86,
+      "latLon": [
+        10.90248,
+        76.901502
+      ],
+      "rawTags": {
+        "building": "yes",
+        "source": "Google Open Buildings",
+        "overture_id": "5d5587c9-1c13-43d5-aa0d-bb46bfcdd6ac"
+      },
+      "subtitle": "Ashram Store & Utility Cottage along Store Shortcut",
+      "nearestNodeId": 898
+    },
+    {
+      "id": "way/546394566",
+      "meshName": "BLDG_way_546394566",
+      "name": "Ashram Office",
+      "source": "osm",
+      "isNamed": true,
+      "category": "admin",
+      "tags": [
+        "ashram office",
+        "amrita ashram",
+        "math",
+        "ashram",
+        "residential",
+        "admin"
+      ],
+      "departments": [],
+      "floors": 4,
+      "heightM": 13.6,
+      "center": [
+        78.365,
+        4.894,
+        -10.774
+      ],
+      "boundingRadius": 16.19,
+      "latLon": [
+        10.902797,
+        76.901317
+      ],
+      "rawTags": {
+        "building": "residential"
+      },
+      "subtitle": "Mata Amritanandamayi Math — Amrita Ashram Office & Quarters",
+      "nearestNodeId": 883
+    },
+    {
+      "id": "way/546394567",
+      "meshName": "BLDG_way_546394567",
+      "name": "Ashram Office Annex",
+      "source": "osm",
+      "isNamed": true,
+      "category": "admin",
+      "tags": [
+        "ashram annex",
+        "ashram office",
+        "amrita ashram",
+        "residential",
+        "admin"
+      ],
+      "departments": [],
+      "floors": 2,
+      "heightM": 6.6,
+      "center": [
+        73.194,
+        1.267,
+        15.481
+      ],
+      "boundingRadius": 13.26,
+      "latLon": [
+        10.902561,
+        76.90127
+      ],
+      "rawTags": {
+        "building": "residential"
+      },
+      "subtitle": "Amrita Ashram Staff Quarters & Two-Wheeler Shed",
+      "nearestNodeId": 885
     },
     {
       "id": "way/380702809",
@@ -693,7 +801,7 @@
         "name": "Central Kitchen"
       },
       "subtitle": "Campus Central Dining Kitchen & Stores",
-      "nearestNodeId": 735
+      "nearestNodeId": 707
     },
     {
       "id": "way/380702810",
@@ -726,7 +834,7 @@
         "building": "university"
       },
       "subtitle": "Steam Cooking & Kitchen Service Wing",
-      "nearestNodeId": 735
+      "nearestNodeId": 707
     },
     {
       "id": "way/380702790",
@@ -758,7 +866,7 @@
         "name": "Central Library",
         "operator": "Amrita Vishwa Vidyapeetham University"
       },
-      "nearestNodeId": 66
+      "nearestNodeId": 64
     },
     {
       "id": "way/380926299",
@@ -810,7 +918,7 @@
           "rawCategory": "medical_supply_store"
         }
       ],
-      "nearestNodeId": 863
+      "nearestNodeId": 835
     },
     {
       "id": "way/380829757",
@@ -840,7 +948,7 @@
         "building": "university",
         "name": "Corporate and Industry Relations"
       },
-      "nearestNodeId": 202
+      "nearestNodeId": 200
     },
     {
       "id": "way/531088134",
@@ -861,10 +969,10 @@
       "heightM": 5.6,
       "center": [
         163.148,
-        -0.057,
+        -1.85,
         93.932
       ],
-      "boundingRadius": 18.63,
+      "boundingRadius": 18.99,
       "latLon": [
         10.901856,
         76.902093
@@ -905,7 +1013,7 @@
         "building": "university",
         "name": "Fabrication workshop"
       },
-      "nearestNodeId": 329
+      "nearestNodeId": 327
     },
     {
       "id": "way/380702791",
@@ -936,7 +1044,7 @@
         "name": "Gargi Bhavanam",
         "tourism": "hostel"
       },
-      "nearestNodeId": 278
+      "nearestNodeId": 276
     },
     {
       "id": "way/380829420",
@@ -975,7 +1083,7 @@
           "rawCategory": "college_university"
         }
       ],
-      "nearestNodeId": 116
+      "nearestNodeId": 114
     },
     {
       "id": "way/380829429",
@@ -1005,7 +1113,7 @@
         "building": "university",
         "name": "Hostel"
       },
-      "nearestNodeId": 344
+      "nearestNodeId": 342
     },
     {
       "id": "way/1080744354",
@@ -1040,7 +1148,7 @@
         "name": "IT Canteen"
       },
       "subtitle": "AB-2 IT Canteen: single-storey dining hall with garden seating",
-      "nearestNodeId": 792
+      "nearestNodeId": 764
     },
     {
       "id": "custom/kashyapa-bhavanam-north-wing-1",
@@ -1072,7 +1180,7 @@
       ],
       "rawTags": {},
       "subtitle": "First-Year UG Boys Hostel — North Wing",
-      "nearestNodeId": 244
+      "nearestNodeId": 242
     },
     {
       "id": "custom/kashyapa-bhavan-annexe-north",
@@ -1103,7 +1211,7 @@
       ],
       "rawTags": {},
       "subtitle": "Kashyapa Bhavan Annexe — North Block",
-      "nearestNodeId": 245
+      "nearestNodeId": 243
     },
     {
       "id": "custom/kashyapa-bhavan-annexe-central",
@@ -1133,7 +1241,7 @@
         76.90555
       ],
       "rawTags": {},
-      "nearestNodeId": 246
+      "nearestNodeId": 244
     },
     {
       "id": "custom/kashyapa-bhavan-annexe-entry",
@@ -1163,7 +1271,7 @@
         76.905614
       ],
       "rawTags": {},
-      "nearestNodeId": 249
+      "nearestNodeId": 247
     },
     {
       "id": "custom/kashyapa-bhavan-annexe-south",
@@ -1193,7 +1301,7 @@
         76.905582
       ],
       "rawTags": {},
-      "nearestNodeId": 247
+      "nearestNodeId": 245
     },
     {
       "id": "custom/kashyapa-bhavanam-east-wing-1",
@@ -1223,7 +1331,7 @@
         76.906594
       ],
       "rawTags": {},
-      "nearestNodeId": 244
+      "nearestNodeId": 242
     },
     {
       "id": "custom/kashyapa-bhavanam-east-wing-2",
@@ -1253,7 +1361,7 @@
         76.906632
       ],
       "rawTags": {},
-      "nearestNodeId": 246
+      "nearestNodeId": 244
     },
     {
       "id": "custom/kashyapa-bhavanam-east-wing-3",
@@ -1283,7 +1391,7 @@
         76.90667
       ],
       "rawTags": {},
-      "nearestNodeId": 247
+      "nearestNodeId": 245
     },
     {
       "id": "custom/kashyapa-bhavanam-north-wing-2",
@@ -1313,7 +1421,7 @@
         76.905733
       ],
       "rawTags": {},
-      "nearestNodeId": 244
+      "nearestNodeId": 242
     },
     {
       "id": "custom/kashyapa-bhavanam-north-wing-3",
@@ -1343,7 +1451,7 @@
         76.906109
       ],
       "rawTags": {},
-      "nearestNodeId": 244
+      "nearestNodeId": 242
     },
     {
       "id": "custom/kashyapa-bhavanam-north-wing-4",
@@ -1373,7 +1481,7 @@
         76.906485
       ],
       "rawTags": {},
-      "nearestNodeId": 244
+      "nearestNodeId": 242
     },
     {
       "id": "custom/kashyapa-bhavanam-south-block",
@@ -1403,7 +1511,7 @@
         76.906167
       ],
       "rawTags": {},
-      "nearestNodeId": 249
+      "nearestNodeId": 247
     },
     {
       "id": "way/380925373",
@@ -1436,7 +1544,7 @@
         "building": "university"
       },
       "subtitle": "Yagnavalkya Bhavanam dining hall",
-      "nearestNodeId": 465
+      "nearestNodeId": 463
     },
     {
       "id": "way/380926300",
@@ -1474,7 +1582,7 @@
         "building": "university"
       },
       "subtitle": "1-Floor Machine Shop & Production Sheds",
-      "nearestNodeId": 868
+      "nearestNodeId": 840
     },
     {
       "id": "way/546394562",
@@ -1505,7 +1613,7 @@
         "building": "yes",
         "name": "Main Canteen"
       },
-      "nearestNodeId": 874
+      "nearestNodeId": 846
     },
     {
       "id": "way/380702807",
@@ -1548,7 +1656,7 @@
           "rawCategory": "hostel"
         }
       ],
-      "nearestNodeId": 831
+      "nearestNodeId": 803
     },
     {
       "id": "way/380829760",
@@ -1582,7 +1690,47 @@
         "name": "MBA Canteen"
       },
       "subtitle": "ASB Canteen",
-      "nearestNodeId": 654
+      "nearestNodeId": 627
+    },
+    {
+      "id": "way/380925380",
+      "meshName": "BLDG_way_380925380",
+      "name": "Mechanical & Robotics Lab (Lab 2)",
+      "source": "osm",
+      "isNamed": true,
+      "category": "academic",
+      "tags": [
+        "mechanical",
+        "lab 2",
+        "robotics",
+        "automation",
+        "mechatronics",
+        "aerospace",
+        "aerospace labs",
+        "university",
+        "academic"
+      ],
+      "departments": [
+        "Mechanical Engineering",
+        "Aerospace Engineering"
+      ],
+      "floors": 3,
+      "heightM": 10.8,
+      "center": [
+        413.686,
+        4.792,
+        14.576
+      ],
+      "boundingRadius": 28.73,
+      "latLon": [
+        10.902569,
+        76.904385
+      ],
+      "rawTags": {
+        "building": "university"
+      },
+      "subtitle": "Robotics, Automation, Mechatronics & Instrumentation Labs",
+      "nearestNodeId": 252
     },
     {
       "id": "way/380925368",
@@ -1613,7 +1761,7 @@
         "name": "Nachiketas Bhavanam",
         "tourism": "hostel"
       },
-      "nearestNodeId": 420
+      "nearestNodeId": 418
     },
     {
       "id": "custom/hostel-south-of-nataraja",
@@ -1641,7 +1789,7 @@
       ],
       "rawTags": {},
       "subtitle": "Five-floor courtyard hostel south-east of the Nataraja fountain",
-      "nearestNodeId": 90
+      "nearestNodeId": 88
     },
     {
       "id": "way/531088132",
@@ -1660,10 +1808,10 @@
       "heightM": 5.6,
       "center": [
         159.653,
-        0.037,
+        -1.458,
         53.206
       ],
-      "boundingRadius": 24.43,
+      "boundingRadius": 24.81,
       "latLon": [
         10.902222,
         76.902061
@@ -1672,39 +1820,75 @@
         "building": "yes"
       },
       "subtitle": "Sports Room & Indoor Fitness Hall",
-      "nearestNodeId": 25
+      "nearestNodeId": 24
     },
     {
-      "id": "way/531394576",
-      "meshName": "BLDG_way_531394576",
-      "name": "Shrine",
+      "id": "way/380702798",
+      "meshName": "BLDG_way_380702798",
+      "name": "Staff Quarters (Link Rd North)",
       "source": "osm",
       "isNamed": true,
-      "category": "landmark",
+      "category": "hostel",
       "tags": [
-        "place_of_worship",
-        "landmark"
+        "staff quarters",
+        "faculty quarters",
+        "link road",
+        "quarters",
+        "university",
+        "hostel"
       ],
       "departments": [],
-      "floors": 1,
-      "heightM": 3.6,
+      "floors": 2,
+      "heightM": 6.6,
       "center": [
-        52.674,
-        0.32,
-        67.125
+        6.991,
+        1.783,
+        87.763
       ],
-      "boundingRadius": 12.06,
+      "boundingRadius": 10.24,
       "latLon": [
-        10.902097,
-        76.901082
+        10.901912,
+        76.900664
       ],
       "rawTags": {
-        "amenity": "place_of_worship",
-        "building": "yes",
-        "name": "Shrine",
-        "religion": "hindu"
+        "building": "university"
       },
-      "nearestNodeId": 911
+      "subtitle": "Senior Faculty Residence East of Link Road",
+      "nearestNodeId": 279
+    },
+    {
+      "id": "way/380702799",
+      "meshName": "BLDG_way_380702799",
+      "name": "Staff Quarters (Link Rd South)",
+      "source": "osm",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "staff quarters",
+        "faculty quarters",
+        "link road",
+        "quarters",
+        "university",
+        "hostel"
+      ],
+      "departments": [],
+      "floors": 2,
+      "heightM": 6.6,
+      "center": [
+        8.159,
+        0.403,
+        113.572
+      ],
+      "boundingRadius": 11.26,
+      "latLon": [
+        10.90168,
+        76.900675
+      ],
+      "rawTags": {
+        "building": "university"
+      },
+      "subtitle": "Senior Faculty Residence East of Link Road",
+      "nearestNodeId": 711
     },
     {
       "id": "overture/92ed51bd-ee0",
@@ -1738,7 +1922,7 @@
         "overture_id": "92ed51bd-ee03-4a55-bd37-155b9a647a92"
       },
       "subtitle": "Campus Ambulance Yard & Stores Parking Shed",
-      "nearestNodeId": 918
+      "nearestNodeId": 900
     },
     {
       "id": "way/380829425",
@@ -1768,7 +1952,7 @@
         "name": "Vasishta Bhavanam",
         "tourism": "hostel"
       },
-      "nearestNodeId": 127
+      "nearestNodeId": 125
     },
     {
       "id": "way/380925375",
@@ -1799,7 +1983,7 @@
         "name": "Vyasa Maharishi Bhavanam",
         "tourism": "hostel"
       },
-      "nearestNodeId": 636
+      "nearestNodeId": 609
     },
     {
       "id": "way/380925366",
@@ -1838,7 +2022,7 @@
           "rawCategory": "college_university"
         }
       ],
-      "nearestNodeId": 457
+      "nearestNodeId": 455
     },
     {
       "id": "way/380925377",
@@ -1876,7 +2060,7 @@
           "rawCategory": "educational_service"
         }
       ],
-      "nearestNodeId": 252
+      "nearestNodeId": 250
     },
     {
       "id": "hero/main-gate",
@@ -1911,7 +2095,7 @@
         "hero": "hero/main-gate"
       },
       "subtitle": "Kerala-style Timber Gatehouse & Campus Entrance",
-      "nearestNodeId": 73
+      "nearestNodeId": 71
     },
     {
       "id": "hero/security-office",
@@ -1946,7 +2130,7 @@
         "hero": "hero/security-office"
       },
       "subtitle": "Face-Scan Security Check & Visitor Shelter",
-      "nearestNodeId": 72
+      "nearestNodeId": 70
     },
     {
       "id": "hero/students-parking",
@@ -1975,7 +2159,7 @@
       "rawTags": {
         "hero": "hero/students-parking"
       },
-      "nearestNodeId": 761
+      "nearestNodeId": 733
     },
     {
       "id": "way/531088187",
@@ -2014,7 +2198,7 @@
         "hero": "way/531088187"
       },
       "subtitle": "Amrita Nagar Post Office, Dhanlaxmi Bank (AIT Branch) & Campus Offices",
-      "nearestNodeId": 764
+      "nearestNodeId": 736
     },
     {
       "id": "hero/visitor-parking",
@@ -2047,7 +2231,7 @@
         "hero": "hero/visitor-parking"
       },
       "subtitle": "Main Gate Courtyard beside Dhanlaxmi Bank & Post Office",
-      "nearestNodeId": 766
+      "nearestNodeId": 738
     }
   ],
   "inspectables": [
@@ -2902,109 +3086,119 @@
     },
     {
       "id": "way/380702798",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (way/380702798)",
+      "meshName": "BLDG_way_380702798",
+      "name": "Staff Quarters (Link Rd North)",
       "source": "osm",
-      "isNamed": false,
-      "category": "academic",
+      "isNamed": true,
+      "category": "hostel",
       "tags": [
+        "staff quarters",
+        "faculty quarters",
+        "link road",
+        "quarters",
         "university",
-        "academic"
+        "hostel"
       ],
       "departments": [],
       "floors": 2,
-      "heightM": 6.4,
+      "heightM": 6.6,
       "center": [
-        2.491,
-        1.65,
-        88.263
+        6.991,
+        1.783,
+        87.763
       ],
-      "boundingRadius": 11.41,
+      "boundingRadius": 10.24,
       "latLon": [
-        10.901907,
-        76.900623
-      ],
-      "boundsXZ": [
-        -4.5,
-        80.4,
-        9.5,
-        96.2
-      ],
-      "footprintXZ": [
-        [
-          -3.7,
-          96.2
-        ],
-        [
-          9.5,
-          95.0
-        ],
-        [
-          8.6,
-          80.4
-        ],
-        [
-          -4.5,
-          81.5
-        ]
+        10.901912,
+        76.900664
       ],
       "rawTags": {
         "building": "university"
-      }
+      },
+      "subtitle": "Senior Faculty Residence East of Link Road",
+      "kind": "building",
+      "boundsXZ": [
+        -0.0,
+        79.9,
+        14.0,
+        95.7
+      ],
+      "footprintXZ": [
+        [
+          0.8,
+          95.7
+        ],
+        [
+          14.0,
+          94.5
+        ],
+        [
+          13.1,
+          79.9
+        ],
+        [
+          -0.0,
+          81.0
+        ]
+      ]
     },
     {
       "id": "way/380702799",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (way/380702799)",
+      "meshName": "BLDG_way_380702799",
+      "name": "Staff Quarters (Link Rd South)",
       "source": "osm",
-      "isNamed": false,
-      "category": "academic",
+      "isNamed": true,
+      "category": "hostel",
       "tags": [
+        "staff quarters",
+        "faculty quarters",
+        "link road",
+        "quarters",
         "university",
-        "academic"
+        "hostel"
       ],
       "departments": [],
       "floors": 2,
-      "heightM": 6.4,
+      "heightM": 6.6,
       "center": [
-        3.659,
-        0.206,
+        8.159,
+        0.403,
         113.572
       ],
-      "boundingRadius": 12.6,
+      "boundingRadius": 11.26,
       "latLon": [
         10.90168,
-        76.900633
+        76.900675
       ],
+      "rawTags": {
+        "building": "university"
+      },
+      "subtitle": "Senior Faculty Residence East of Link Road",
+      "kind": "building",
       "boundsXZ": [
-        -4.0,
+        0.5,
         105.3,
-        11.3,
+        15.8,
         121.7
       ],
       "footprintXZ": [
         [
-          -3.4,
+          1.1,
           121.4
         ],
         [
-          11.3,
+          15.8,
           121.7
         ],
         [
-          10.4,
+          14.9,
           105.3
         ],
         [
-          -4.0,
+          0.5,
           105.9
         ]
-      ],
-      "rawTags": {
-        "building": "university"
-      }
+      ]
     },
     {
       "id": "way/380702800",
@@ -3754,10 +3948,10 @@
       "heightM": 7.4,
       "center": [
         131.43,
-        0.407,
+        0.22,
         105.106
       ],
-      "boundingRadius": 23.9,
+      "boundingRadius": 23.88,
       "latLon": [
         10.901756,
         76.901802
@@ -5520,7 +5714,7 @@
         2.386,
         109.335
       ],
-      "boundingRadius": 21.45,
+      "boundingRadius": 21.75,
       "latLon": [
         10.901718,
         76.904194
@@ -5762,136 +5956,141 @@
     {
       "id": "way/380925379",
       "meshName": "BLDG_way_380925379",
-      "name": "Aerospace Engineering Labs (North Block)",
+      "name": "Aerospace Hangar",
       "source": "osm",
       "isNamed": true,
       "category": "academic",
       "tags": [
         "aerospace",
         "aerospace engineering",
+        "aerospace hangar",
         "aerospace labs",
-        "aero labs",
+        "aircraft hangar",
         "university",
         "academic"
       ],
       "departments": [
         "Aerospace Engineering"
       ],
-      "floors": 3,
-      "heightM": 10.8,
+      "floors": 1,
+      "heightM": 8.8,
       "center": [
-        424.321,
-        5.979,
-        -27.518
+        406.221,
+        3.498,
+        -19.318
       ],
-      "boundingRadius": 24.64,
+      "boundingRadius": 23.77,
       "latLon": [
-        10.902947,
-        76.904482
+        10.902874,
+        76.904316
       ],
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Department of Aerospace Engineering",
+      "subtitle": "Department of Aerospace Engineering — Aircraft Training Hangar (MiG-23 & Kamov-25)",
       "kind": "building",
       "boundsXZ": [
-        406.0,
-        -42.5,
-        442.9,
-        -12.6
+        387.9,
+        -34.3,
+        424.8,
+        -4.4
       ],
       "footprintXZ": [
         [
-          408.3,
-          -12.6
+          390.2,
+          -4.4
         ],
         [
-          442.9,
-          -15.5
+          424.8,
+          -7.3
         ],
         [
-          440.0,
-          -42.5
+          421.9,
+          -34.3
         ],
         [
-          406.0,
-          -39.6
+          387.9,
+          -31.4
         ]
       ]
     },
     {
       "id": "way/380925380",
       "meshName": "BLDG_way_380925380",
-      "name": "Aerospace Engineering Labs (Centre Block)",
+      "name": "Mechanical & Robotics Lab (Lab 2)",
       "source": "osm",
       "isNamed": true,
       "category": "academic",
       "tags": [
+        "mechanical",
+        "lab 2",
+        "robotics",
+        "automation",
+        "mechatronics",
         "aerospace",
-        "aerospace engineering",
         "aerospace labs",
-        "aero labs",
         "university",
         "academic"
       ],
       "departments": [
+        "Mechanical Engineering",
         "Aerospace Engineering"
       ],
       "floors": 3,
       "heightM": 10.8,
       "center": [
-        428.286,
-        5.85,
-        8.776
+        413.686,
+        4.792,
+        14.576
       ],
-      "boundingRadius": 28.96,
+      "boundingRadius": 28.73,
       "latLon": [
-        10.902621,
-        76.904518
+        10.902569,
+        76.904385
       ],
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Department of Aerospace Engineering",
+      "subtitle": "Robotics, Automation, Mechatronics & Instrumentation Labs",
       "kind": "building",
       "boundsXZ": [
-        405.4,
-        -5.9,
-        453.5,
-        28.1
+        390.8,
+        -0.1,
+        438.9,
+        33.9
       ],
       "footprintXZ": [
         [
-          406.6,
-          19.3
+          392.0,
+          25.1
+        ],
+        [
+          397.3,
+          23.3
+        ],
+        [
+          398.4,
+          33.9
         ],
         [
           411.9,
-          17.5
+          32.7
         ],
         [
-          413.0,
-          28.1
+          410.8,
+          24.5
         ],
         [
-          426.5,
-          26.9
+          438.9,
+          22.2
         ],
         [
-          425.4,
-          18.7
+          436.0,
+          -0.1
         ],
         [
-          453.5,
-          16.4
-        ],
-        [
-          450.6,
-          -5.9
-        ],
-        [
-          405.4,
-          -1.8
+          390.8,
+          4.0
         ]
       ]
     },
@@ -7209,10 +7408,10 @@
       "heightM": 5.6,
       "center": [
         159.653,
-        0.037,
+        -1.458,
         53.206
       ],
-      "boundingRadius": 24.43,
+      "boundingRadius": 24.81,
       "latLon": [
         10.902222,
         76.902061
@@ -7266,10 +7465,10 @@
       "heightM": 5.6,
       "center": [
         163.148,
-        -0.057,
+        -1.85,
         93.932
       ],
-      "boundingRadius": 18.63,
+      "boundingRadius": 18.99,
       "latLon": [
         10.901856,
         76.902093
@@ -7309,23 +7508,29 @@
     {
       "id": "way/531394576",
       "meshName": "BLDG_way_531394576",
-      "name": "Shrine",
+      "name": "Amrita Ashram (Campus Temple)",
       "source": "osm",
       "isNamed": true,
       "category": "landmark",
       "tags": [
+        "amrita ashram",
+        "temple",
+        "shrine",
+        "kalari",
+        "prayer hall",
+        "ashram",
         "place_of_worship",
         "landmark"
       ],
       "departments": [],
       "floors": 1,
-      "heightM": 3.6,
+      "heightM": 4.8,
       "center": [
         52.674,
-        0.32,
+        0.92,
         67.125
       ],
-      "boundingRadius": 12.06,
+      "boundingRadius": 12.41,
       "latLon": [
         10.902097,
         76.901082
@@ -7336,6 +7541,7 @@
         "name": "Shrine",
         "religion": "hindu"
       },
+      "subtitle": "Campus Temple Shrine & Prayer Courtyard",
       "kind": "building",
       "boundsXZ": [
         44.4,
@@ -7549,109 +7755,118 @@
     },
     {
       "id": "way/546394566",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (way/546394566)",
+      "meshName": "BLDG_way_546394566",
+      "name": "Ashram Office",
       "source": "osm",
-      "isNamed": false,
-      "category": "hostel",
+      "isNamed": true,
+      "category": "admin",
       "tags": [
+        "ashram office",
+        "amrita ashram",
+        "math",
+        "ashram",
         "residential",
-        "hostel"
+        "admin"
       ],
       "departments": [],
-      "floors": 2,
-      "heightM": 6.4,
+      "floors": 4,
+      "heightM": 13.6,
       "center": [
-        75.365,
-        1.173,
-        -2.774
+        78.365,
+        4.894,
+        -10.774
       ],
-      "boundingRadius": 14.97,
+      "boundingRadius": 16.19,
       "latLon": [
-        10.902725,
-        76.901289
-      ],
-      "boundsXZ": [
-        62.2,
-        -8.2,
-        88.8,
-        2.9
-      ],
-      "footprintXZ": [
-        [
-          62.2,
-          -5.7
-        ],
-        [
-          63.3,
-          2.9
-        ],
-        [
-          88.8,
-          -0.1
-        ],
-        [
-          87.7,
-          -8.2
-        ]
+        10.902797,
+        76.901317
       ],
       "rawTags": {
         "building": "residential"
-      }
+      },
+      "subtitle": "Mata Amritanandamayi Math — Amrita Ashram Office & Quarters",
+      "kind": "building",
+      "boundsXZ": [
+        65.2,
+        -16.2,
+        91.8,
+        -5.1
+      ],
+      "footprintXZ": [
+        [
+          65.2,
+          -13.7
+        ],
+        [
+          66.3,
+          -5.1
+        ],
+        [
+          91.8,
+          -8.1
+        ],
+        [
+          90.7,
+          -16.2
+        ]
+      ]
     },
     {
       "id": "way/546394567",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (way/546394567)",
+      "meshName": "BLDG_way_546394567",
+      "name": "Ashram Office Annex",
       "source": "osm",
-      "isNamed": false,
-      "category": "hostel",
+      "isNamed": true,
+      "category": "admin",
       "tags": [
+        "ashram annex",
+        "ashram office",
+        "amrita ashram",
         "residential",
-        "hostel"
+        "admin"
       ],
       "departments": [],
-      "floors": 1,
-      "heightM": 3.8,
+      "floors": 2,
+      "heightM": 6.6,
       "center": [
-        71.194,
-        -0.104,
-        19.981
+        73.194,
+        1.267,
+        15.481
       ],
-      "boundingRadius": 10.94,
+      "boundingRadius": 13.26,
       "latLon": [
-        10.902521,
-        76.901251
-      ],
-      "boundsXZ": [
-        62.0,
-        15.6,
-        80.5,
-        24.3
-      ],
-      "footprintXZ": [
-        [
-          62.0,
-          18.1
-        ],
-        [
-          62.6,
-          24.3
-        ],
-        [
-          80.5,
-          21.9
-        ],
-        [
-          79.7,
-          15.6
-        ]
+        10.902561,
+        76.90127
       ],
       "rawTags": {
         "building": "residential"
-      }
+      },
+      "subtitle": "Amrita Ashram Staff Quarters & Two-Wheeler Shed",
+      "kind": "building",
+      "boundsXZ": [
+        64.0,
+        11.1,
+        82.5,
+        19.8
+      ],
+      "footprintXZ": [
+        [
+          64.0,
+          13.6
+        ],
+        [
+          64.6,
+          19.8
+        ],
+        [
+          82.5,
+          17.4
+        ],
+        [
+          81.7,
+          11.1
+        ]
+      ]
     },
     {
       "id": "way/546394572",
@@ -8536,10 +8751,10 @@
       "heightM": 7.2,
       "center": [
         234.968,
-        7.109,
+        7.691,
         -140.574
       ],
-      "boundingRadius": 14.66,
+      "boundingRadius": 14.04,
       "latLon": [
         10.903963,
         76.90275
@@ -8854,10 +9069,10 @@
       "heightM": 3.6,
       "center": [
         158.904,
-        -0.859,
+        -2.236,
         15.256
       ],
-      "boundingRadius": 11.03,
+      "boundingRadius": 11.93,
       "latLon": [
         10.902563,
         76.902054
@@ -9553,60 +9768,6 @@
       }
     },
     {
-      "id": "overture/a7905bc9-634",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (overture/a7905bc9-634)",
-      "source": "overture",
-      "isNamed": false,
-      "category": "default",
-      "tags": [
-        "default"
-      ],
-      "departments": [],
-      "floors": 1,
-      "heightM": 3.4,
-      "center": [
-        -14.989,
-        1.415,
-        7.845
-      ],
-      "boundingRadius": 10.54,
-      "latLon": [
-        10.90263,
-        76.900463
-      ],
-      "boundsXZ": [
-        -19.7,
-        -1.0,
-        -10.3,
-        16.7
-      ],
-      "footprintXZ": [
-        [
-          -17.0,
-          16.7
-        ],
-        [
-          -10.3,
-          15.6
-        ],
-        [
-          -13.0,
-          -1.0
-        ],
-        [
-          -19.7,
-          0.1
-        ]
-      ],
-      "rawTags": {
-        "building": "yes",
-        "source": "Google Open Buildings",
-        "overture_id": "a7905bc9-634e-46c7-96b8-6024635bd122"
-      }
-    },
-    {
       "id": "overture/5e86cdf6-1b2",
       "meshName": "STATIC_Buildings",
       "kind": "building",
@@ -9662,14 +9823,17 @@
     },
     {
       "id": "overture/5d5587c9-1c1",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (overture/5d5587c9-1c1)",
+      "meshName": "BLDG_overture_5d5587c9_1c1",
+      "name": "Ashram Annex & Coconut Store",
       "source": "overture",
-      "isNamed": false,
-      "category": "default",
+      "isNamed": true,
+      "category": "food",
       "tags": [
-        "default"
+        "coconut store",
+        "ashram store",
+        "store shortcut",
+        "amrita ashram",
+        "food"
       ],
       "departments": [],
       "floors": 1,
@@ -9684,6 +9848,13 @@
         10.90248,
         76.901502
       ],
+      "rawTags": {
+        "building": "yes",
+        "source": "Google Open Buildings",
+        "overture_id": "5d5587c9-1c13-43d5-aa0d-bb46bfcdd6ac"
+      },
+      "subtitle": "Ashram Store & Utility Cottage along Store Shortcut",
+      "kind": "building",
       "boundsXZ": [
         90.7,
         20.9,
@@ -9707,12 +9878,7 @@
           90.7,
           21.4
         ]
-      ],
-      "rawTags": {
-        "building": "yes",
-        "source": "Google Open Buildings",
-        "overture_id": "5d5587c9-1c13-43d5-aa0d-bb46bfcdd6ac"
-      }
+      ]
     },
     {
       "id": "overture/4f8592e4-d5e",
@@ -10201,60 +10367,6 @@
       }
     },
     {
-      "id": "overture/9094508d-558",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (overture/9094508d-558)",
-      "source": "overture",
-      "isNamed": false,
-      "category": "default",
-      "tags": [
-        "default"
-      ],
-      "departments": [],
-      "floors": 1,
-      "heightM": 3.6,
-      "center": [
-        47.302,
-        3.376,
-        -73.427
-      ],
-      "boundingRadius": 9.72,
-      "latLon": [
-        10.90336,
-        76.901033
-      ],
-      "boundsXZ": [
-        43.9,
-        -81.2,
-        50.7,
-        -65.6
-      ],
-      "footprintXZ": [
-        [
-          50.7,
-          -66.3
-        ],
-        [
-          48.8,
-          -81.2
-        ],
-        [
-          43.9,
-          -80.6
-        ],
-        [
-          45.8,
-          -65.6
-        ]
-      ],
-      "rawTags": {
-        "building": "yes",
-        "source": "Google Open Buildings",
-        "overture_id": "9094508d-558f-43a9-a190-904bcc457216"
-      }
-    },
-    {
       "id": "overture/56682229-07e",
       "meshName": "STATIC_Buildings",
       "kind": "building",
@@ -10417,60 +10529,6 @@
       }
     },
     {
-      "id": "overture/3172f278-88b",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (overture/3172f278-88b)",
-      "source": "overture",
-      "isNamed": false,
-      "category": "default",
-      "tags": [
-        "default"
-      ],
-      "departments": [],
-      "floors": 1,
-      "heightM": 3.6,
-      "center": [
-        423.089,
-        0.474,
-        30.627
-      ],
-      "boundingRadius": 8.02,
-      "latLon": [
-        10.902425,
-        76.904471
-      ],
-      "boundsXZ": [
-        417.5,
-        27.4,
-        428.7,
-        33.9
-      ],
-      "footprintXZ": [
-        [
-          417.9,
-          33.9
-        ],
-        [
-          428.7,
-          33.0
-        ],
-        [
-          428.3,
-          27.4
-        ],
-        [
-          417.5,
-          28.2
-        ]
-      ],
-      "rawTags": {
-        "building": "yes",
-        "source": "Google Open Buildings",
-        "overture_id": "3172f278-88b8-4ec6-a8f8-fc9043ffbc81"
-      }
-    },
-    {
       "id": "overture/9778816d-ac1",
       "meshName": "STATIC_Buildings",
       "kind": "building",
@@ -10527,57 +10585,59 @@
     {
       "id": "custom/aerospace-labs-south",
       "meshName": "BLDG_custom_aerospace_labs_south",
-      "name": "Aerospace Engineering Labs (South Block)",
+      "name": "Aerospace & Mechanical Labs (South Block)",
       "source": "custom",
       "isNamed": true,
       "category": "academic",
       "tags": [
         "aerospace",
+        "mechanical",
         "aerospace engineering",
         "aerospace labs",
         "aero labs",
         "academic"
       ],
       "departments": [
-        "Aerospace Engineering"
+        "Aerospace Engineering",
+        "Mechanical Engineering"
       ],
       "floors": 3,
-      "heightM": 10.8,
+      "heightM": 11.4,
       "center": [
-        427.111,
-        4.976,
-        58.295
+        412.974,
+        4.5,
+        56.495
       ],
-      "boundingRadius": 23.77,
+      "boundingRadius": 24.56,
       "latLon": [
-        10.902176,
-        76.904507
+        10.902192,
+        76.904378
       ],
       "rawTags": {},
-      "subtitle": "Department of Aerospace Engineering",
+      "subtitle": "Department of Aerospace & Mechanical Engineering",
       "kind": "building",
       "boundsXZ": [
-        408.9,
-        44.4,
-        445.5,
-        72.8
+        393.7,
+        41.7,
+        432.2,
+        71.2
       ],
       "footprintXZ": [
         [
-          408.9,
-          47.6
+          396.4,
+          71.2
         ],
         [
-          411.3,
-          72.8
+          432.2,
+          67.6
         ],
         [
-          445.5,
-          68.2
+          429.6,
+          41.7
         ],
         [
-          443.3,
-          44.4
+          393.7,
+          45.4
         ]
       ]
     },
@@ -10606,7 +10666,7 @@
         11.3,
         -212.282
       ],
-      "boundingRadius": 97.78,
+      "boundingRadius": 97.75,
       "latLon": [
         10.904607,
         76.904261
