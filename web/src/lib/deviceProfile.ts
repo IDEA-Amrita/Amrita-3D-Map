@@ -9,7 +9,7 @@ export interface RenderProfile {
   simpleTrees: boolean;
 }
 
-const DESKTOP: RenderProfile = { dpr: [1, 1], shadowMapSize: 1024, simpleTrees: true };
+const DESKTOP: RenderProfile = { dpr: [1, 1], shadowMapSize: 2048, simpleTrees: true };
 const HANDHELD: RenderProfile = { dpr: [1, 1], shadowMapSize: 512, simpleTrees: true };
 const HANDHELD_QUERY = "(pointer: coarse)";
 
