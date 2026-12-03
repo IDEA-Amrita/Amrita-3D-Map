@@ -191,10 +191,10 @@ class _AmenityPrecinctBuilder:
         # North extension up to Stores Parking Lot shed (`overture/92ed51bd-ee0` at 110.4, -80.0)
         self.draped_rect(118.0, -83.5, 12.5, 4.5, -0.055, 0.18, YARD_ASPHALT_HEX, nx=2, ny=2)
         self._add_rect_collider(118.0, -83.5, 12.5, 4.5, rot=-0.055)
-        # NE driveway apron connecting Ambulance Yard out to Amrita Ashram Rd & Amrita Univ main Rd
+        # NE driveway apron connecting Ambulance Yard out to Amrita Univ main Rd (south of pedestrian bridge)
         self.draped_strip(
-            [(126.0, -84.0), (138.0, -79.5), (147.0, -73.5), (154.0, -71.0)],
-            half_w=3.2,
+            [(126.0, -84.0), (138.0, -80.0), (145.5, -76.5), (151.5, -76.0)],
+            half_w=3.0,
             lift=0.18,
             hex_col=YARD_ASPHALT_HEX,
             step_m=4.0,
@@ -202,26 +202,6 @@ class _AmenityPrecinctBuilder:
         # Two parked campus ambulances visible in 2026 satellite (gmaps26_amenity_north.png)
         self._parked_ambulance(104.5, -91.5, 1.50)
         self._parked_ambulance(109.8, -90.5, 1.50)
-
-        # Curved `Amrita Ashram Rd` from Amrita Univ main Rd north-west past Stores Parking & Shrine into Guest House Rd
-        self.draped_strip(
-            [
-                (154.0, -71.0), (144.0, -68.5), (129.0, -58.0), (105.0, -49.0),
-                (80.0, -44.0), (62.0, -54.0), (49.0, -73.0), (40.0, -108.0), (38.4, -126.8),
-            ],
-            half_w=2.15,
-            lift=0.18,
-            hex_col=ASHRAM_ROAD_HEX,
-            step_m=5.5,
-        )
-        # Connector from Shrine (`way/531394576`) front porch up to Amrita Ashram Rd & bridge footway
-        self.draped_strip(
-            [(52.5, -62.5), (60.5, -52.5), (68.3, -52.2)],
-            half_w=1.25,
-            lift=0.18,
-            hex_col=PAVER_HEX,
-            step_m=5.0,
-        )
 
     def build_precinct_sidewalks_and_carpark_canopy(self) -> None:
         """Store Junction roadside sidewalks, Kitchen service paths & slender Car Park west canopy."""
@@ -231,7 +211,7 @@ class _AmenityPrecinctBuilder:
             half_w=1.45,
             lift=0.18,
             hex_col=PAVER_HEX,
-            step_m=5.0,
+            step_m=9.0,
         )
         # East sidewalk along Boys Gym (`way/531088134` & `531088132`) facing Main Ground / main road
         self.draped_strip(
@@ -239,7 +219,7 @@ class _AmenityPrecinctBuilder:
             half_w=1.35,
             lift=0.18,
             hex_col=PAVER_HEX,
-            step_m=5.0,
+            step_m=9.0,
         )
         # Guest House Rd -> Central Kitchen & Anokha Hub paved courtyard spine + East branch (split cleanly so inner corner never folds)
         self.draped_strip(
@@ -247,14 +227,14 @@ class _AmenityPrecinctBuilder:
             half_w=1.50,
             lift=0.18,
             hex_col=PAVER_HEX,
-            step_m=5.0,
+            step_m=10.0,
         )
         self.draped_strip(
             [(102.45, -173.3), (116.5, -175.8)],
             half_w=1.40,
             lift=0.18,
             hex_col=PAVER_HEX,
-            step_m=5.0,
+            step_m=10.0,
         )
         # Covered pedestrian walk link between Central Kitchen North & South wings
         self.draped_strip(
@@ -262,7 +242,7 @@ class _AmenityPrecinctBuilder:
             half_w=1.80,
             lift=0.18,
             hex_col=PAVER_HEX,
-            step_m=5.0,
+            step_m=10.0,
         )
         # Link from Amenity South wing along Guest House Rd north curb to Central Kitchen & Dean's link
         self.draped_strip(
@@ -270,7 +250,7 @@ class _AmenityPrecinctBuilder:
             half_w=1.30,
             lift=0.18,
             hex_col=PAVER_HEX,
-            step_m=5.0,
+            step_m=10.0,
         )
 
         # Slender open-sided pale green-grey Car Park shade canopy along West edge of West Car Park
@@ -328,7 +308,6 @@ class _AmenityPrecinctBuilder:
             (15.0, -130.0, 155.0, -119.9, 5.0),
             (155.0, -119.9, 162.0, -240.0, 5.0),
             (155.0, -119.9, 146.0, -30.0, 5.0),
-            (132.0, -50.0, 68.3, -52.2, 3.2),
             *self.walk_segs,
         ]
         for r_pts, hw, cw in self.road_colliders:
@@ -378,12 +357,9 @@ class _AmenityPrecinctBuilder:
                 y += sy
                 iy += 1
 
-        # 1. Shrine / Ashram wooded grove & north of Central Kitchen
-        add_grid(22.0, -118.0, 98.0, -56.0, sx=7.4, sy=7.2, palm_mod=7)
-        # 2. Between Amenity Complex / Anokha Hub / Central Kitchen / Guest House Rd
+        # Between Amenity Complex / Anokha Hub / Central Kitchen / Guest House Rd
+        # (Woodland north of Guest House Rd y > -120 is populated by `heroes/ashram_precinct.py`.)
         add_grid(98.0, -182.0, 146.0, -124.0, sx=7.0, sy=7.0, palm_mod=6)
-        # 3. Amrita Ashram Rd north-east verge
-        add_grid(98.0, -76.0, 144.0, -40.0, sx=7.2, sy=7.0, palm_mod=5)
 
         for tx, ty, ttype, sc_rng, shade in candidates:
             if _ok(tx, ty, min_sep=5.4):

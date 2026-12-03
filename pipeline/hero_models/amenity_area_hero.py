@@ -157,10 +157,10 @@ def _window_strip(
             frame_rgba,
         )
         if win_bm is not None:
-            v0 = win_bm.verts.new((w0[0] - ox, w0[1] - oy, z0 + 0.04 - oz))
-            v1 = win_bm.verts.new((w1[0] - ox, w1[1] - oy, z0 + 0.04 - oz))
-            v2 = win_bm.verts.new((w1[0] - ox, w1[1] - oy, z1 - 0.04 - oz))
-            v3 = win_bm.verts.new((w0[0] - ox, w0[1] - oy, z1 - 0.04 - oz))
+            v0 = win_bm.verts.new((w0[0], w0[1], z0 + 0.04))
+            v1 = win_bm.verts.new((w1[0], w1[1], z0 + 0.04))
+            v2 = win_bm.verts.new((w1[0], w1[1], z1 - 0.04))
+            v3 = win_bm.verts.new((w0[0], w0[1], z1 - 0.04))
             try:
                 f = win_bm.faces.new((v0, v1, v2, v3))
                 f.smooth = False

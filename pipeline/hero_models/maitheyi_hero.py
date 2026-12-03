@@ -397,49 +397,13 @@ def _court(b: _B, z_floor: float) -> None:
         kit.hip_roof(r, zc + 2.6, 0.7, C["tile"], overhang=0.3)
 
 
-# -- tree scatter bookkeeping ----------------------------------------------------------------
-# The campus tree scatter draws from one shared rng, so any change to its inputs reshuffles ~2,000 trees.
-# The scatter therefore runs against the inputs main had before this rebuild (the plain OSM box with its
-# auto court, the old annex / garden-block / Overture boxes, no loop road), and the new geometry is
-# cleared afterwards by `keep_scattered_tree`.
+# -- tree scatter bookkeeping (see pipeline/scatter_legacy.py) -----------------------------------
 SCATTER_ONLY_IDS = frozenset({
     "way/380702808",          # SW annex box, now part of the hero
     "overture/4c9e71f6-106",  # NE corner box, now the NE tower
     "way/380925361",          # three-floor box over the hostel garden (heroes/maitheyi_garden.py)
 })
 POST_SCATTER_ROAD_IDS = ("road/maitheyi-tennis-loop", "road/maitheyi-entrance-walk", "road/maitheyi-garden-path")
-
-_SWAP: dict[str, Any] = {}
-_POST_ROADS: list[tuple[list[tuple[float, float]], float]] = []
-
-
-def note_scatter_swap(kind: str, index: int, legacy: Any) -> None:
-    _SWAP[kind] = (index, legacy)
-
-
-def scatter_inputs(solid_colliders: list, courtyard_lawns: list, road_colliders: list, overrides: dict) -> tuple[list, list, list]:
-    """Copies of the scatter inputs with the Maitheyi collider/lawn swapped back and the new roads held out."""
-    colliders, lawns = list(solid_colliders), list(courtyard_lawns)
-    if "collider_index" in _SWAP and "collider" in _SWAP:
-        colliders[_SWAP["collider_index"][0]] = _SWAP["collider"][1]
-    if "lawn" in _SWAP:
-        idx, legacy = _SWAP["lawn"]
-        lawns[idx] = legacy
-    import config  # pipeline/config.py
-
-    firsts = []
-    for road in overrides.get("custom_roads") or []:
-        if road.get("id") in POST_SCATTER_ROAD_IDS and road.get("points"):
-            x, z = config.latlon_to_local_xz(*road["points"][0])
-            firsts.append((x, -z))
-    roads = []
-    _POST_ROADS.clear()
-    for pts, half_w, curb_w in road_colliders:
-        if any(math.dist(pts[0], f) < 0.5 for f in firsts):
-            _POST_ROADS.append((pts, half_w + curb_w + 2.0))
-        else:
-            roads.append((pts, half_w, curb_w))
-    return colliders, lawns, roads
 
 
 def _in_ring(x: float, y: float, ring: list[tuple[float, float]]) -> bool:
@@ -482,6 +446,14 @@ def keep_scattered_tree(x: float, y: float) -> bool:
             return False
     from heroes.maitheyi_garden import in_garden
 
-    if in_garden(x, y):
-        return False
-    return all(_seg_dist(x, y, a, b) >= pad for pts, pad in _POST_ROADS for a, b in zip(pts, pts[1:]))
+    return not in_garden(x, y)
+
+
+import scatter_legacy  # noqa: E402
+
+scatter_legacy.register(
+    outline_ids=("way/380702807",),
+    scatter_only_ids=SCATTER_ONLY_IDS,
+    road_ids=POST_SCATTER_ROAD_IDS,
+    keep=keep_scattered_tree,
+)

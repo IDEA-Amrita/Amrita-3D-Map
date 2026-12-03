@@ -33,54 +33,54 @@ def append_shrine_hero(
     z_plinth: float,
     z_top: float,
 ) -> None:
-    """Crown Campus Shrine (way/531394576) with South Indian mandapa porch, 2-tier Kerala vimana & golden kalasha."""
-    # Exact OSM footprint: (44.4..60.9, -71.8..-62.3) -> 16.3m x 9.2m
+    """Build Amrita Ashram Campus Temple (way/531394576): Kerala tile shrine, low stone compound wall & green rain canopy."""
+    # Exact OSM footprint: (44.4..60.9, -71.8..-62.3) -> ~16.4m x 9.5m, cleanly west of Amrita Ashram Rd
     cx, cy = 52.6, -67.1
-    cz0 = terrain.sample(cx, cy) - 1.5
+    cz0 = terrain.sample(cx, cy) - 1.4
     c_stone = srgb_hex_to_linear_rgba(HERO_PALETTE["stone_masonry"])
     c_plinth = srgb_hex_to_linear_rgba(HERO_PALETTE["sandstone_plinth"])
     c_cream = srgb_hex_to_linear_rgba(HERO_PALETTE["stucco_cream"])
     c_white = srgb_hex_to_linear_rgba(HERO_PALETTE["stucco_white"])
     c_tile = srgb_hex_to_linear_rgba(HERO_PALETTE["terracotta_tile"])
-    c_gold = srgb_hex_to_linear_rgba(HERO_PALETTE["bronze_gold"])
+    c_canopy = srgb_hex_to_linear_rgba("#2D5E4E")
+    c_canopy_under = srgb_hex_to_linear_rgba("#21473B")
+    c_post = srgb_hex_to_linear_rgba("#55625D")
 
-    # Stepped granite/sandstone adhishthana temple base around perimeter
-    add_box_vc(
-        bm, col_layer, cx, cy, cz0, z_plinth + 0.35,
-        8.6, 5.1, c_stone, c_plinth, offset_xyz=offset_xyz,
+    # Courtyard plinth slab inside the perimeter wall
+    z_court = z_plinth + 0.18
+    add_box_vc(bm, col_layer, cx, cy, cz0, z_court, 8.0, 4.6, c_stone, c_plinth, offset_xyz=offset_xyz)
+
+    # Low grey/cream stone compound boundary walls (~1.55 m above ground) with east entrance gap facing dirt fork
+    z_wall = z_court + 1.55
+    for wy in (-4.45, 4.45):
+        add_box_vc(bm, col_layer, cx, cy + wy, cz0, z_wall, 8.0, 0.18, c_cream, c_plinth, offset_xyz=offset_xyz)
+    add_box_vc(bm, col_layer, cx - 7.82, cy, cz0, z_wall, 0.18, 4.45, c_cream, c_plinth, offset_xyz=offset_xyz)
+    for wy in (-2.95, 2.95):
+        add_box_vc(bm, col_layer, cx + 7.82, cy + wy, cz0, z_wall, 0.18, 1.5, c_cream, c_plinth, offset_xyz=offset_xyz)
+
+    # Traditional low Kerala terracotta-tiled sanctum shrine on the west side of the compound
+    scx = cx - 3.6
+    z_eave = z_court + 2.55
+    add_box_vc(bm, col_layer, scx, cy - 0.4, z_court, z_eave, 2.7, 2.4, c_cream, c_white, offset_xyz=offset_xyz)
+    add_hipped_roof_vc(
+        bm, col_layer, scx, cy - 0.4, z_eave - 0.04, z_eave + 1.75, 3.3, 2.95, c_tile, offset_xyz=offset_xyz,
     )
 
-    # East Garbhagriha sanctum super-structure + 2-tiered pyramidal terracotta vimana & kalasha
-    scx = cx + 3.4
-    add_box_vc(
-        bm, col_layer, scx, cy, z_plinth + 0.35, z_top + 0.4,
-        4.3, 4.3, c_cream, c_white, offset_xyz=offset_xyz,
-    )
-    add_tiered_vimana_roof(
-        bm, col_layer, scx, cy, z_top + 0.38,
-        4.4, 4.4, c_tile, c_cream, c_gold, rot_rad=0.0, offset_xyz=offset_xyz,
-    )
-
-    # West pillared Mandapa entrance hall tucked flush into Garbhagriha west wall (zero gable gap)
-    mcx = cx - 4.0
-    for px_off in (-3.6, -1.2, 1.2):
-        for py_off in (-3.6, 3.6):
-            add_cylinder_vc(
-                bm, col_layer, mcx + px_off, cy + py_off, z_plinth + 0.32, z_top + 0.1,
-                0.28, 0.24, 8, c_white, c_white, offset_xyz=offset_xyz,
+    # Open-sided dark-green/teal corrugated metal shelter canopy shading the east/north prayer courtyard
+    mcx, mcy = cx + 2.4, cy + 0.2
+    mhx, mhy = 4.6, 3.8
+    z_canopy = z_court + 3.25
+    for px_off in (-3.8, 0.0, 3.8):
+        for py_off in (-3.2, 3.2):
+            add_box_vc(
+                bm, col_layer, mcx + px_off, mcy + py_off, z_court, z_canopy,
+                0.08, 0.08, c_post, c_post, offset_xyz=offset_xyz, emit_bottom=False,
             )
-    add_box_vc(
-        bm, col_layer, mcx + 0.25, cy, z_top - 0.15, z_top + 0.25,
-        4.75, 4.3, c_white, c_cream, emit_bottom=True, offset_xyz=offset_xyz,
-    )
     add_gabled_roof_vc(
-        bm, col_layer, mcx + 0.25, cy, z_top + 0.22, z_top + 2.35,
-        5.05, 4.6, c_tile, c_white, ridge_along_x=True, soffit_rgba=c_cream, offset_xyz=offset_xyz,
+        bm, col_layer, mcx, mcy, z_canopy, z_canopy + 0.85, mhx, mhy,
+        c_canopy, c_canopy_under, ridge_along_x=True, soffit_rgba=c_canopy_under, offset_xyz=offset_xyz,
     )
-    add_cylinder_vc(
-        bm, col_layer, mcx - 0.2, cy, z_top + 2.25, z_top + 2.85,
-        0.16, 0.03, 8, c_gold, c_gold, offset_xyz=offset_xyz,
-    )
+    _ = z_top
 
 
 def append_main_gate_archway(
