@@ -50,17 +50,17 @@ GARGI_BAY_DEPTH_M = 1.4
 PITCHED: dict[str, tuple[int, float, str]] = {
     "way/380702796": (2, 6.4, "#7FA36A"),   # Business School Dean's Residence (green roof)
     "way/380702797": (2, 6.4, "#86A872"),   # green roof
-    "way/380702798": (2, 6.4, "#B9BCBE"),
-    "way/380702799": (2, 6.4, "#AEB2B4"),
     "way/380702800": (2, 6.4, "#C3C6C8"),   # Director - ICT Residence
     "way/380702801": (2, 6.4, "#BFC3C6"),   # A1 Staff Quarters
     "way/380702805": (2, 6.4, "#C6C9CB"),
     "way/380702806": (2, 6.4, "#C1C4C6"),
     "overture/3ce226d1-484": (2, 6.0, "#9A9C9C"),
-    "way/546394566": (2, 6.4, "#9EA4A8"),   # Ashram office (grey metal gable)
     "overture/92ed51bd-ee0": (1, 3.6, "#B85A3E"),   # Ambulance Yard shed
     "overture/5f45283a-f87": (1, 3.4, "#B5583C"),   # Guest House annex
 }
+ASHRAM_OFFICE_ID = "way/546394566"
+ASHRAM_ANNEX_ID = "way/546394567"
+LINK_QUARTERS_IDS = ("way/380702798", "way/380702799")
 # Tall hall with a tan metal gable roof
 HALL_ID = "way/380702792"
 HALL_WALL_M, HALL_RISE_M, HALL_ROOF_HEX = 8.0, 2.4, "#CDAE90"
@@ -71,9 +71,7 @@ FLAT: dict[str, tuple[int, float, str]] = {
     "overture/db73729f-7f9": (2, 7.0, "#C8C1B5"),
     HERO_GUEST_HOUSE_ID: (2, 7.4, "#C2B8AA"),
     "overture/ad2c8b1e-452": (1, 3.4, "#CFC8BC"),
-    "way/546394567": (1, 3.8, "#CEC7BB"),
     "overture/5d5587c9-1c1": (1, 3.6, "#D3CCC0"),
-    "overture/a7905bc9-634": (1, 3.4, "#D0C9BD"),
 }
 GUEST_HOUSE_DOME = ((-183.6, -138.2), 6.6, 3.2)  # centre, radius, rise: circle fitted to the OSM round bay
 GUEST_HOUSE_BAY_WEST_X = -187.7  # the bay is a circle cut by the building's front wall here
@@ -84,6 +82,10 @@ def calibration(fid: str) -> tuple[int, float] | None:
     if fid in PITCHED:
         floors, wall, _ = PITCHED[fid]
         return floors, wall
+    if fid == ASHRAM_OFFICE_ID:
+        return 4, 13.6
+    if fid == ASHRAM_ANNEX_ID or fid in LINK_QUARTERS_IDS:
+        return 2, 6.6
     if fid == HALL_ID:
         return 1, HALL_WALL_M
     if fid in FLAT:
@@ -99,7 +101,14 @@ def get_roof_hex(fid: str) -> str | None:
 
 
 def builds(fid: str) -> bool:
-    return fid == HERO_GARGI_ID or fid in PITCHED or fid == HALL_ID
+    return (
+        fid == HERO_GARGI_ID
+        or fid in PITCHED
+        or fid == HALL_ID
+        or fid == ASHRAM_OFFICE_ID
+        or fid == ASHRAM_ANNEX_ID
+        or fid in LINK_QUARTERS_IDS
+    )
 
 
 def _gargi_xy(u: float, v: float) -> tuple[float, float]:
@@ -124,6 +133,19 @@ def build(
     """Build one styled building. Returns world vertices."""
     if fid == HERO_GARGI_ID:
         return _build_gargi(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
+    if fid in (ASHRAM_OFFICE_ID, ASHRAM_ANNEX_ID, *LINK_QUARTERS_IDS):
+        frame = _east_north_frame(rings[0])
+        kit = Kit(bm, col_layer, win_lit_bm, win_dark_bm, offset_xyz, to_xy=frame.to_xy)
+        zs = [terrain.sample(x, y) for x, y in rings[0]]
+        z_bottom, z_floor = min(zs) - 1.0, max(zs) + 0.2
+        rect = frame.bbox(rings[0])
+        if fid == ASHRAM_OFFICE_ID:
+            _build_ashram_office(kit, rect, z_bottom, z_floor)
+        elif fid == ASHRAM_ANNEX_ID:
+            _build_ashram_annex(kit, rect, z_bottom, z_floor)
+        else:
+            _build_link_rd_quarters(kit, rect, z_bottom, z_floor, has_east_porch=(fid == "way/380702799"))
+        return kit.world_pts
     frame = _ring_frame(rings[0])
     kit = Kit(bm, col_layer, win_lit_bm, win_dark_bm, offset_xyz, to_xy=frame.to_xy)
     zs = [terrain.sample(x, y) for x, y in rings[0]]
@@ -298,6 +320,129 @@ def _hall(kit: Kit, rect: Rect, z_bottom: float, z_floor: float) -> None:
         for v, flip in ((v0, False), (v1, True)):
             tri = [(u0, v, z_eave), (u1, v, z_eave), (um, v, z_eave + HALL_RISE_M)]
             kit.tri(tri[::-1] if flip else tri, color("stucco_cream"))
+
+
+def _east_north_frame(ring: list[tuple[float, float]]) -> _Frame:
+    """Frame aligned to the ring's longest edge, normalised so +u ~ East and +v ~ North."""
+    a, b = max(zip(ring, ring[1:] + ring[:1]), key=lambda e: math.dist(*e))
+    angle = math.atan2(b[1] - a[1], b[0] - a[0])
+    while angle > math.pi / 4.0:
+        angle -= math.pi / 2.0
+    while angle <= -math.pi / 4.0:
+        angle += math.pi / 2.0
+    cx = sum(p[0] for p in ring) / len(ring)
+    cy = sum(p[1] for p in ring) / len(ring)
+    return _Frame((cx, cy), angle)
+
+
+def _parapet_terrace(kit: Kit, rect: Rect, z_roof: float, deck_rgba: Any, coping_rgba: Any, rim_h: float = 0.40) -> None:
+    """Flat concrete terrace roof inside a thin raised parapet rim (low-poly)."""
+    u0, u1, v0, v1 = rect
+    w = 0.30
+    kit.box(rect, z_roof, z_roof + rim_h, color("stucco_white"), coping_rgba)
+    kit.flat((u0 + w, u1 - w, v0 + w, v1 - w), z_roof + rim_h + 0.02, deck_rgba)
+
+
+def _build_ashram_office(kit: Kit, rect: Rect, z_bottom: float, z_floor: float) -> None:
+    """4-storey Ashram Office: south open-corridor bay openings, east silver metal roof, west terrace & stairhead."""
+    u0, u1, v0, v1 = rect
+    step = 3.4
+    z_roof = z_floor + 4 * step
+    wall = color("stucco_cream")
+    corridor_dark = srgb_hex_to_linear_rgba("#27303A")
+    slab_band = srgb_hex_to_linear_rgba("#EAE5DC")
+    metal_roof = srgb_hex_to_linear_rgba("#A8B0B8")
+    terrace = srgb_hex_to_linear_rgba("#B7B5AE")
+    stair_tile = srgb_hex_to_linear_rgba("#B56145")
+
+    kit.box(rect, z_bottom, z_roof, wall, terrace)
+    # 4 south open-corridor balcony tiers broken into 5 distinct bays by cream structural columns
+    span = u1 - u0
+    n_bays = 5
+    col_w = 0.65
+    bay_span = (span - 2.0 - (n_bays - 1) * col_w) / n_bays
+    for level in range(4):
+        za = z_floor + level * step
+        kit.panel(rect, "s", 1.0, span - 1.0, za + 0.05, za + 1.05, slab_band, proud=0.05)
+        for bi in range(n_bays):
+            d0 = 1.0 + bi * (bay_span + col_w)
+            kit.panel(rect, "s", d0, d0 + bay_span, za + 1.08, za + 2.75, corridor_dark, proud=0.04)
+    for side in ("n", "e", "w"):
+        for level in range(4):
+            za = z_floor + level * step
+            kit.window_row(rect, side, za + 0.9, za + 2.3, 4.4, 1.3, margin=1.5)
+
+    u_split = u0 + 0.27 * (u1 - u0)
+    # West ~27% open concrete terrace + NW terracotta-capped stairhead cabin
+    _parapet_terrace(kit, (u0, u_split, v0, v1), z_roof, terrace, slab_band, rim_h=0.45)
+    kit.box((u0 + 0.8, u_split - 0.8, v1 - 4.0, v1 - 0.6), z_roof, z_roof + 2.1, wall, stair_tile)
+
+    # East ~73% silver-grey shallow gable metal roof with slight eave overhang
+    ov = 0.4
+    vm = 0.5 * (v0 + v1)
+    z_eave, z_peak = z_roof + 0.15, z_roof + 1.15
+    kit.quad([(u_split, v0 - ov, z_eave), (u1 + ov, v0 - ov, z_eave), (u1 + ov, vm, z_peak), (u_split, vm, z_peak)], metal_roof)
+    kit.quad([(u1 + ov, v1 + ov, z_eave), (u_split, v1 + ov, z_eave), (u_split, vm, z_peak), (u1 + ov, vm, z_peak)], metal_roof)
+    for u, flip in ((u_split, False), (u1, True)):
+        tri = [(u, v0, z_eave), (u, v1, z_eave), (u, vm, z_peak)]
+        kit.tri(tri if flip else tri[::-1], wall)
+
+
+def _build_ashram_annex(kit: Kit, rect: Rect, z_bottom: float, z_floor: float) -> None:
+    """2-storey pale-cream/blue-grey Ashram Office Annex with flat terrace & west scooter canopy."""
+    u0, u1, v0, v1 = rect
+    wall = srgb_hex_to_linear_rgba("#DFE4E8")
+    terrace = srgb_hex_to_linear_rgba("#C8C1B5")
+    coping = srgb_hex_to_linear_rgba("#ECE8E0")
+    canopy = srgb_hex_to_linear_rgba("#9AA4AE")
+    post = srgb_hex_to_linear_rgba("#555C63")
+    z_roof = z_floor + 6.6
+
+    kit.box(rect, z_bottom, z_roof, wall, terrace)
+    for side in ("s", "e", "n", "w"):
+        for level in range(2):
+            za = z_floor + level * 3.3
+            kit.window_row(rect, side, za + 0.9, za + 2.2, 3.8, 1.3, margin=1.0)
+    _parapet_terrace(kit, rect, z_roof, terrace, coping, rim_h=0.38)
+    # West pipe-frame two-wheeler parking canopy facing Amrita Ashram Rd
+    cu0, cu1, cv0, cv1 = u0 - 3.6, u0, v0 + 0.4, v1 - 0.4
+    kit.quad([(cu0, cv0, z_floor + 2.45), (cu1, cv0, z_floor + 2.65), (cu1, cv1, z_floor + 2.65), (cu0, cv1, z_floor + 2.45)], canopy)
+    kit.quad([(cu1, cv0, z_floor + 2.60), (cu0, cv0, z_floor + 2.40), (cu0, cv1, z_floor + 2.40), (cu1, cv1, z_floor + 2.60)], post)
+    for py in (cv0 + 0.2, cv1 - 0.2):
+        kit.box((cu0 + 0.1, cu0 + 0.22, py - 0.06, py + 0.06), z_floor - 0.4, z_floor + 2.45, post, post)
+
+
+def _build_link_rd_quarters(kit: Kit, rect: Rect, z_bottom: float, z_floor: float, has_east_porch: bool = False) -> None:
+    """2-storey stepped flat-roofed Staff Quarters east of Link Rd (parapets, west portico, stairhead)."""
+    u0, u1, v0, v1 = rect
+    wall = srgb_hex_to_linear_rgba("#E4E6E6")
+    terrace = srgb_hex_to_linear_rgba("#BDB8AE")
+    coping = srgb_hex_to_linear_rgba("#EAE6DE")
+    alcove = srgb_hex_to_linear_rgba("#303841")
+    z_roof = z_floor + 6.6
+
+    # Main 2-storey block + slightly inset stepped corner terraces & projecting west portico facing Link Rd
+    core = (u0 + 1.2, u1 - 0.6, v0 + 0.8, v1 - 0.8)
+    kit.box(core, z_bottom, z_roof, wall, terrace)
+    _parapet_terrace(kit, core, z_roof, terrace, coping, rim_h=0.42)
+    # Projecting west entrance portico bay facing Link Rd
+    vm = 0.5 * (v0 + v1)
+    portico = (u0 - 0.4, u0 + 1.2, vm - 2.6, vm + 2.6)
+    kit.box(portico, z_bottom, z_floor + 3.4, wall, terrace)
+    _parapet_terrace(kit, portico, z_floor + 3.4, terrace, coping, rim_h=0.30)
+    # Recessed balcony alcove on west upper level + windows around core
+    kit.panel(core, "w", 3.2, (core[3] - core[2]) - 3.2, z_floor + 3.8, z_floor + 5.9, alcove, proud=0.04)
+    for side in ("s", "e", "n"):
+        for level in range(2):
+            za = z_floor + level * 3.3
+            kit.window_row(core, side, za + 0.9, za + 2.2, 3.6, 1.2, margin=1.0)
+    # Rooftop stairhead/tank cabin
+    um = 0.5 * (core[0] + core[1])
+    kit.box((um - 1.6, um + 1.6, vm - 1.4, vm + 1.4), z_roof, z_roof + 1.8, wall, terrace)
+    if has_east_porch:
+        porch_green = srgb_hex_to_linear_rgba("#8AA58E")
+        ep = (core[1], core[1] + 2.0, vm - 1.8, vm + 1.8)
+        kit.box(ep, z_bottom, z_floor + 2.9, wall, porch_green)
 
 
 def gargi_tree_spots() -> list[tuple[float, float, int, tuple[float, float], int]]:
