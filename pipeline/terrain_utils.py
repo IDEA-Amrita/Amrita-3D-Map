@@ -16,6 +16,17 @@ except ImportError:
 POOL_COMPLEX_ID = "way/1210976885"
 PLAYGROUND_ID = "way/528938316"
 
+# Playable sunken sports bowl (6 vertices `[sw, se, ne, nw, p_hill, p_wnw]` — leaves >= 11 m embankment
+# outside Play Ground Rd on the North and East so 3.0-3.5 m descending galleries sit naturally).
+MAIN_GROUND_BOWL_RING: list[tuple[float, float]] = [
+    (174.0, -102.0),  # SW corner (east of Boys Gym)
+    (373.4, -76.5),   # SE corner (aligned with East gallery toe + clears South track curve)
+    (351.8, 111.0),   # NE corner (aligned with East & North gallery toes, 10+ m clear of roads)
+    (238.5, 97.6),    # North-NW (aligned with North gallery W toe + 100 m sprint chute)
+    (206.0, 30.0),    # NW treeline diagonal (Oushadha vanam edge)
+    (169.0, -14.0),   # West-NW corner north of Boys Gym
+]
+
 
 def latlon_to_blender_xy(lat: float, lon: float) -> tuple[float, float]:
     """Convert (lat, lon) to Blender XY meters (+X East, +Y North)."""
@@ -182,7 +193,7 @@ def grade_core_terrain_pads(
         if fid == POOL_COMPLEX_ID:
             pads.append((ring, 8.0, 24.0, area_m2))
         elif fid == PLAYGROUND_ID:
-            pads.append((ring, 10.0, 28.0, area_m2))
+            pads.append((MAIN_GROUND_BOWL_RING, 0.0, 8.5, abs(signed_area_2d(MAIN_GROUND_BOWL_RING))))
         elif area_m2 >= 150.0:
             pads.append((ring, 4.0, 14.0, area_m2))
 
@@ -208,7 +219,19 @@ def grade_core_terrain_pads(
                     inside_zs.append(float(zs_out[r, c]))
 
         if inside_zs:
-            target_z = sum(inside_zs) / len(inside_zs)
+            if apron_m == 0.0 and blend_m == 8.5:
+                # Main Sports Ground sunken bowl: use the low 15th percentile minus 0.8 m and clamp
+                # at least 3.1 m below East Play Ground Rd so descending concrete galleries fit naturally.
+                sorted_zs = sorted(inside_zs)
+                low_p15 = sorted_zs[max(0, int(0.15 * (len(sorted_zs) - 1)))]
+                east_road_zs = [
+                    _sample_core_bilinear(core_xs, core_ys, zs_out, rx, ry)
+                    for rx, ry in ((375.5, 20.0), (379.5, -18.0), (383.5, -55.0))
+                ]
+                east_road_avg = sum(east_road_zs) / len(east_road_zs)
+                target_z = min(low_p15 - 0.8, east_road_avg - 3.1)
+            else:
+                target_z = sum(inside_zs) / len(inside_zs)
         else:
             samples = [_sample_core_bilinear(core_xs, core_ys, zs_out, px, py) for px, py in ring]
             cx = sum(xs_r) / len(xs_r)
@@ -518,3 +541,46 @@ def apply_ab1_grade(
     if w > 0.0:
         return base_z + w * (target_z - base_z)
     return base_z
+
+
+MAIN_GROUND_GRADE_BLEND_M = 6.2
+MAIN_GROUND_GRADE_BBOX = (160.0, -110.0, 382.0, 120.0)
+MAIN_GROUND_BOWL_SAMPLE_XY = (307.2, 10.0)
+
+
+def main_ground_bowl_grade_weight(x: float, y: float) -> float:
+    """Return 1.0 inside MAIN_GROUND_BOWL_RING, concave 1->0 across the 6.2 m gallery rim, else 0.0."""
+    gx0, gy0, gx1, gy1 = MAIN_GROUND_GRADE_BBOX
+    if x <= gx0 or x >= gx1 or y <= gy0 or y >= gy1:
+        return 0.0
+    if point_in_ring_2d(x, y, MAIN_GROUND_BOWL_RING):
+        return 1.0
+    d = dist_point_to_ring_2d(x, y, MAIN_GROUND_BOWL_RING)
+    if d >= MAIN_GROUND_GRADE_BLEND_M:
+        return 0.0
+    t = d / MAIN_GROUND_GRADE_BLEND_M
+    return 1.0 - (t ** 1.7)
+
+
+def apply_main_ground_bowl_grade(
+    x: float,
+    y: float,
+    base_z: float,
+    grid_sample_fn: Any,
+    cache_owner: Any = None,
+) -> float:
+    """Pull fine terrain vertices down into the Main Sports Ground bowl so coarse ~30 m triangles cannot clip track/galleries."""
+    gx0, gy0, gx1, gy1 = MAIN_GROUND_GRADE_BBOX
+    if not (gx0 < x < gx1 and gy0 < y < gy1):
+        return base_z
+    w = main_ground_bowl_grade_weight(x, y)
+    if w <= 0.0:
+        return base_z
+    if cache_owner is not None:
+        bowl_z = getattr(cache_owner, "_mg_bowl_z", None)
+        if bowl_z is None:
+            bowl_z = float(grid_sample_fn(*MAIN_GROUND_BOWL_SAMPLE_XY))
+            cache_owner._mg_bowl_z = bowl_z
+    else:
+        bowl_z = float(grid_sample_fn(*MAIN_GROUND_BOWL_SAMPLE_XY))
+    return base_z + w * (bowl_z - base_z)

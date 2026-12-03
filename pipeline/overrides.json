@@ -111,7 +111,12 @@
     "overture/a6086595-61f",
     "way/380926302",
     "overture/4c9e71f6-106",
-    "overture/d3d56723-15c"
+    "overture/d3d56723-15c",
+    "overture/9094508d-558",
+    "overture/a7905bc9-634",
+    "way/531088211",
+    "way/380702793",
+    "overture/3172f278-88b"
   ],
   "bridges": [
     {
@@ -128,9 +133,28 @@
   ],
   "rename_or_retag": {
     "way/380702807": {"name": "Maitheyi Bhavanam", "subtitle": "UG girls' hostel", "category": "hostel", "floors": 3, "height_m": 10.7, "tags": ["Mythreyi Bhavanam", "Maitreyi Bhavanam", "UG girls hostel", "girls hostel"]},
-    "way/380925379": {"name": "Aerospace Engineering Labs (North Block)", "subtitle": "Department of Aerospace Engineering", "category": "academic", "floors": 3, "tags": ["aerospace", "aerospace engineering", "aerospace labs", "aero labs"], "departments": ["Aerospace Engineering"], "roof_color": "#C77A63"},
+    "way/380925379": {
+      "name": "Aerospace Hangar",
+      "subtitle": "Department of Aerospace Engineering — Aircraft Training Hangar (MiG-23 & Kamov-25)",
+      "category": "academic",
+      "floors": 1,
+      "height_m": 8.8,
+      "tags": ["aerospace", "aerospace engineering", "aerospace hangar", "aerospace labs", "aircraft hangar"],
+      "departments": ["Aerospace Engineering"],
+      "roof_color": "#B85A42"
+    },
     "way/380925373": {"name": "KB Mess", "subtitle": "Yagnavalkya Bhavanam dining hall", "category": "food", "floors": 1, "height_m": 8.0, "roof_color": "#B5674A", "tags": ["kb mess", "mess", "yagnavalkya mess"]},
-    "way/380925380": {"name": "Aerospace Engineering Labs (Centre Block)", "subtitle": "Department of Aerospace Engineering", "category": "academic", "floors": 3, "tags": ["aerospace", "aerospace engineering", "aerospace labs", "aero labs"], "departments": ["Aerospace Engineering"], "roof_color": "#D9D4C8", "roof_style": "flat"},
+    "way/380925380": {
+      "name": "Mechanical & Robotics Lab (Lab 2)",
+      "subtitle": "Robotics, Automation, Mechatronics & Instrumentation Labs",
+      "category": "academic",
+      "floors": 3,
+      "height_m": 10.8,
+      "tags": ["mechanical", "lab 2", "robotics", "automation", "mechatronics", "aerospace", "aerospace labs"],
+      "departments": ["Mechanical Engineering", "Aerospace Engineering"],
+      "roof_color": "#CFCAC0",
+      "roof_style": "flat"
+    },
     "way/380829758": {"name": "Amrita Pandal", "subtitle": "Open-sided convocation and event hall", "category": "landmark", "floors": 1, "height_m": 8.2, "tags": ["pandal", "convocation hall", "convocation"]},
     "way/380829760": {"name": "MBA Canteen", "subtitle": "ASB Canteen", "category": "food", "floors": 1, "height_m": 5.0, "tags": ["asb canteen", "canteen"]},
     "way/1080744354": {
@@ -373,13 +397,100 @@
         "post office",
         "main gate"
       ]
+    },
+    "way/546394566": {
+      "name": "Ashram Office",
+      "subtitle": "Mata Amritanandamayi Math — Amrita Ashram Office & Quarters",
+      "category": "admin",
+      "floors": 4,
+      "height_m": 13.6,
+      "tags": [
+        "ashram office",
+        "amrita ashram",
+        "math",
+        "ashram"
+      ]
+    },
+    "way/546394567": {
+      "name": "Ashram Office Annex",
+      "subtitle": "Amrita Ashram Staff Quarters & Two-Wheeler Shed",
+      "category": "admin",
+      "floors": 2,
+      "height_m": 6.6,
+      "roof_style": "flat",
+      "tags": [
+        "ashram annex",
+        "ashram office",
+        "amrita ashram"
+      ]
+    },
+    "overture/5d5587c9-1c1": {
+      "name": "Ashram Annex & Coconut Store",
+      "subtitle": "Ashram Store & Utility Cottage along Store Shortcut",
+      "category": "food",
+      "floors": 1,
+      "height_m": 3.6,
+      "roof_style": "flat",
+      "tags": [
+        "coconut store",
+        "ashram store",
+        "store shortcut",
+        "amrita ashram"
+      ]
+    },
+    "way/531394576": {
+      "name": "Amrita Ashram (Campus Temple)",
+      "subtitle": "Campus Temple Shrine & Prayer Courtyard",
+      "category": "landmark",
+      "floors": 1,
+      "height_m": 4.8,
+      "tags": [
+        "amrita ashram",
+        "temple",
+        "shrine",
+        "kalari",
+        "prayer hall",
+        "ashram"
+      ]
+    },
+    "way/380702798": {
+      "name": "Staff Quarters (Link Rd North)",
+      "subtitle": "Senior Faculty Residence East of Link Road",
+      "category": "hostel",
+      "floors": 2,
+      "height_m": 6.6,
+      "roof_style": "flat",
+      "tags": [
+        "staff quarters",
+        "faculty quarters",
+        "link road",
+        "quarters"
+      ]
+    },
+    "way/380702799": {
+      "name": "Staff Quarters (Link Rd South)",
+      "subtitle": "Senior Faculty Residence East of Link Road",
+      "category": "hostel",
+      "floors": 2,
+      "height_m": 6.6,
+      "roof_style": "flat",
+      "tags": [
+        "staff quarters",
+        "faculty quarters",
+        "link road",
+        "quarters"
+      ]
     }
   },
   "shift_footprints": {
     "way/1080744354": [-23.9, -10.25],
-    "way/380925379": [21.1, -6.7],
-    "way/380925380": [17.6, -5.3],
-    "way/546394562": [7.5, 2.0]
+    "way/380925379": [3.0, 1.5],
+    "way/380925380": [3.0, 0.5],
+    "way/546394562": [7.5, 2.0],
+    "way/546394566": [3.0, -8.0],
+    "way/546394567": [2.0, -4.5],
+    "way/380702798": [4.5, -0.5],
+    "way/380702799": [4.5, 0.0]
   },
   "footbridges": [
     {
@@ -400,14 +511,15 @@
   "custom_buildings": [
     {
       "id": "custom/aerospace-labs-south",
-      "name": "Aerospace Engineering Labs (South Block)",
-      "subtitle": "Department of Aerospace Engineering",
+      "name": "Aerospace & Mechanical Labs (South Block)",
+      "subtitle": "Department of Aerospace & Mechanical Engineering",
       "category": "academic",
       "floors": 3,
-      "tags": ["aerospace", "aerospace engineering", "aerospace labs", "aero labs"],
-      "departments": ["Aerospace Engineering"],
-      "roofColor": "#C77A63",
-      "footprint": [[10.902301, 76.904655], [10.902087, 76.904676], [10.902046, 76.904363], [10.902272, 76.904341], [10.902301, 76.904655]]
+      "height_m": 11.4,
+      "tags": ["aerospace", "mechanical", "aerospace engineering", "aerospace labs", "aero labs"],
+      "departments": ["Aerospace Engineering", "Mechanical Engineering"],
+      "roofColor": "#B85A42",
+      "footprint": [[10.90206, 76.904226], [10.902093, 76.904554], [10.902325, 76.90453], [10.902292, 76.904202], [10.90206, 76.904226]]
     },
     {
       "id": "custom/academic-block-4",
@@ -626,15 +738,6 @@
       ]
     },
     {
-      "id": "road/footway-531088211-link",
-      "name": "Campus Footway Connector",
-      "subtype": "footway",
-      "points": [
-        [10.9022567, 76.9019000],
-        [10.9022620, 76.9019580]
-      ]
-    },
-    {
       "id": "road/maitheyi-tennis-loop",
       "name": "Maitheyi - Tennis Court Loop Road",
       "subtype": "service",
@@ -813,20 +916,46 @@
       ]
     },
     {
-      "id": "road/amrita-ashram-rd",
-      "name": "Amrita Ashram Road",
+      "id": "road/amrita-ashram-rd-north",
+      "name": "Amrita Ashram Road (North)",
       "subtype": "service",
       "render": false,
       "points": [
-        [10.902062, 76.902009],
-        [10.902085, 76.901917],
-        [10.902179, 76.901780],
-        [10.902260, 76.901561],
-        [10.902305, 76.901332],
-        [10.902215, 76.901167],
-        [10.902044, 76.901048],
-        [10.901730, 76.900966],
-        [10.901564, 76.900952]
+        [10.903890, 76.900906],
+        [10.903751, 76.900971],
+        [10.903616, 76.901016],
+        [10.903473, 76.901035],
+        [10.903275, 76.901044],
+        [10.902898, 76.901071],
+        [10.902610, 76.901103],
+        [10.902359, 76.901149],
+        [10.902197, 76.901204]
+      ]
+    },
+    {
+      "id": "road/amrita-ashram-rd-south",
+      "name": "Amrita Ashram Road (South)",
+      "subtype": "service",
+      "render": false,
+      "points": [
+        [10.902197, 76.901204],
+        [10.902017, 76.901218],
+        [10.901838, 76.901204],
+        [10.901694, 76.901094],
+        [10.901564, 76.900975]
+      ]
+    },
+    {
+      "id": "road/store-shortcut-bridge",
+      "name": "Store Shortcut & Pedestrian Bridge",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.902197, 76.901204],
+        [10.902157, 76.901405],
+        [10.902116, 76.901625],
+        [10.902076, 76.901826],
+        [10.902053, 76.901968]
       ]
     },
     {
@@ -836,8 +965,8 @@
       "render": false,
       "points": [
         [10.901945, 76.901808],
-        [10.902026, 76.901917],
-        [10.902062, 76.902009]
+        [10.902008, 76.901908],
+        [10.902022, 76.901982]
       ]
     },
     {

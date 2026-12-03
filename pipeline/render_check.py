@@ -228,6 +228,12 @@ def _resolve_target(target: str) -> tuple[str, tuple[float, float, float, float,
             (-258.0, -144.0, 314.0, 458.0, 10.0, 28.0),
         )
 
+    if q_norm in {"ashram", "ashramprecinct"}:
+        return (
+            "Amrita Ashram, Gargi East & Store Shortcut Precinct",
+            (-45.0, 165.0, -125.0, 140.0, -4.0, 16.0),
+        )
+
     canonical_id = BUILTIN_ALIASES.get(q_norm)
     items: list[dict[str, Any]] = list(meta.get("buildings") or []) + list(meta.get("inspectables") or [])
 

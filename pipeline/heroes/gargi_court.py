@@ -1,8 +1,8 @@
-"""Basketball court beside the Gargi hall (`way/380702793`): blue-grey acrylic court with white lines and two
-hoops inside the red surround the OSM pitch slab already draws (Google satellite).
+"""Basketball court beside the Gargi hall (`way/380702793`): terracotta surround, slate-blue court, full FIBA lines and hoops.
 
-The court follows the OSM pitch outline (same registration as the hall next to it); the inner court
-covers the middle of the pitch the way the satellite shows it.
+`way/380702793` is listed in `overrides.json` `exclude_ids` so this module emits the satellite-aligned
+level terracotta slab + retaining skirt + slate-blue acrylic court + painted keys + full FIBA markings + hoops
+cleanly inside a dedicated local-bounds mesh (zero z-fighting).
 """
 
 from __future__ import annotations
@@ -13,74 +13,83 @@ from typing import Any
 import bmesh
 import bpy
 
-from hero_models.facade_kit import Kit
-from hero_models.geom_helpers import srgb_hex_to_linear_rgba
-from terrain_utils import latlon_to_blender_xy
+from hero_models.geom_helpers import add_quad_vc, srgb_hex_to_linear_rgba
+from .yagnavalkya_courts import C_LINE, C_SKIRT, _arc, _Frame, _hoop, _line, _make_vcol_material, _outline, _rect, _skirt
 
 PITCH_ID = "way/380702793"
-INNER_S, INNER_T = (0.21, 0.79), (0.12, 0.88)  # fractions of the pitch (s across, t along)
-SLAB_LIFT_M = 0.22  # height of the OSM pitch slab above the highest ground under it
-LINE_M = 0.12
+SHIFT_XY = (3.0, 0.0)  # +3.0 m east to lock onto z20 satellite footprint
+COURT_ROT_DEG = -3.0   # slight CCW tilt matching satellite court alignment
+COURT_CENTER_XY = (-20.30 + SHIFT_XY[0], -43.04 + SHIFT_XY[1])  # (-17.30, -43.04)
+SLAB_W, SLAB_L = 22.8, 38.2
+PLAY_HW, PLAY_HL = 7.5, 14.0
 
-
-def _pitch_corners(raw_osm: dict[str, Any]) -> list[tuple[float, float]] | None:
-    feat = next((f for f in raw_osm.get("features", []) if f.get("id") == PITCH_ID), None)
-    if not feat:
-        return None
-    ring = [latlon_to_blender_xy(float(c[1]), float(c[0])) for c in feat["geometry"]["coordinates"][0]]
-    if len(ring) > 4 and math.dist(ring[0], ring[-1]) < 1e-3:
-        ring = ring[:-1]
-    return ring if len(ring) == 4 else None
+C_SURROUND = "#B55D4B"  # weathered terracotta acrylic surround
+C_PLAY = "#455973"      # slate-blue acrylic play area
+C_KEY = "#B55D4B"       # terracotta painted keys
+Z_LINES = 0.05          # flush visually, safely clear of local-mesh Draco quantisation
 
 
 def build_hero(context: dict[str, Any]) -> None:
-    corners = _pitch_corners(context.get("raw_osm") or {})
-    if corners is None:
-        print(f"[gargi_court] {PITCH_ID} not found; court markings skipped")
-        return
-    # order: put the short edge first so s runs across the court and t along it
-    if math.dist(corners[0], corners[1]) > math.dist(corners[1], corners[2]):
-        corners = corners[1:] + corners[:1]
-    p00, p10, p11, p01 = corners
-
-    def to_xy(s: float, t: float) -> tuple[float, float]:
-        return tuple(  # bilinear over the pitch quad
-            (1 - s) * (1 - t) * p00[i] + s * (1 - t) * p10[i] + s * t * p11[i] + (1 - s) * t * p01[i] for i in (0, 1)
-        )
-
     terrain = context["terrain"]
-    z = max(terrain.sample(*p) for p in corners) + SLAB_LIFT_M + 0.02
-    width = math.dist(p00, p10)
-    length = math.dist(p10, p11)
-    ls, lt = LINE_M / width, LINE_M / length
+    cx, cy = COURT_CENTER_XY
+    fr = _Frame(cx, cy, math.radians(COURT_ROT_DEG))
+    hw, hl = SLAB_W * 0.5, SLAB_L * 0.5
+
+    zs = [terrain.sample(*fr.w(-hw + 2 * hw * i / 4, -hl + 2 * hl * j / 6)) for i in range(5) for j in range(7)]
+    z_top = max(zs) + 0.22
+    ring = _rect(fr, hw, hl)
 
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Color")
-    kit = Kit(bm, col, None, None, to_xy=to_xy)
-    s0, s1 = INNER_S
-    t0, t1 = INNER_T
-    kit.quad([(s0, t0, z), (s1, t0, z), (s1, t1, z), (s0, t1, z)], srgb_hex_to_linear_rgba("#4C5F78"))
-    white = srgb_hex_to_linear_rgba("#F2F2EE")
-    zl = z + 0.01
-    for a0, a1, b0, b1 in (
-        (s0, s1, t0, t0 + lt), (s0, s1, t1 - lt, t1), (s0, s0 + ls, t0, t1), (s1 - ls, s1, t0, t1),
-        (s0, s1, 0.5 - lt / 2, 0.5 + lt / 2),
-    ):
-        kit.quad([(a0, b0, zl), (a1, b0, zl), (a1, b1, zl), (a0, b1, zl)], white)
-    # painted keys at both ends
-    key = srgb_hex_to_linear_rgba("#B5574A")
-    for ta, tb in ((t0, t0 + 0.15), (t1 - 0.15, t1)):
-        kit.quad([(0.42, ta, zl - 0.005), (0.58, ta, zl - 0.005), (0.58, tb, zl - 0.005), (0.42, tb, zl - 0.005)], key)
-    # hoop poles and backboards at the ends
-    pole, board = srgb_hex_to_linear_rgba("#3A3D42"), srgb_hex_to_linear_rgba("#F4F4F0")
-    for t, sign in ((t0 - 0.02, 1), (t1 + 0.02, -1)):
-        kit.box((0.485, 0.515, t - 0.006, t + 0.006), z, z + 3.0, pole)
-        bt = t + sign * 0.03
-        kit.box((0.45, 0.55, bt - 0.004, bt + 0.004), z + 2.9, z + 3.9, board)
+    c_surr = srgb_hex_to_linear_rgba(C_SURROUND)
+    c_play = srgb_hex_to_linear_rgba(C_PLAY)
+    c_key = srgb_hex_to_linear_rgba(C_KEY)
+    c_line = srgb_hex_to_linear_rgba(C_LINE)
+
+    _skirt(bm, col, ring, z_top, min(zs) - 1.5, srgb_hex_to_linear_rgba(C_SKIRT))
+
+    # Non-overlapping surround strips + slate-blue inner court on single plane
+    def _q(pts: list[tuple[float, float]], z: float, rgba: Any) -> None:
+        v = [bm.verts.new((*fr.w(u, w), z)) for u, w in pts]
+        add_quad_vc(bm, col, v[0], v[1], v[2], v[3], rgba)
+
+    _q([(-hw, -hl), (hw, -hl), (hw, -PLAY_HL), (-hw, -PLAY_HL)], z_top, c_surr)
+    _q([(-hw, PLAY_HL), (hw, PLAY_HL), (hw, hl), (-hw, hl)], z_top, c_surr)
+    _q([(-hw, -PLAY_HL), (-PLAY_HW, -PLAY_HL), (-PLAY_HW, PLAY_HL), (-hw, PLAY_HL)], z_top, c_surr)
+    _q([(PLAY_HW, -PLAY_HL), (hw, -PLAY_HL), (hw, PLAY_HL), (PLAY_HW, PLAY_HL)], z_top, c_surr)
+    _q([(-PLAY_HW, -PLAY_HL), (PLAY_HW, -PLAY_HL), (PLAY_HW, PLAY_HL), (-PLAY_HW, PLAY_HL)], z_top, c_play)
+
+    # Compact white FIBA markings (low-poly arcs) + terracotta keys + two hoops
+    z_ln = z_top + Z_LINES
+    _outline(bm, col, fr, PLAY_HW, PLAY_HL, z_ln, c_line)
+    _line(bm, col, fr, -PLAY_HW, 0.0, PLAY_HW, 0.0, z_ln, c_line)
+    _arc(bm, col, fr, 0.0, 0.0, 1.8, 0.0, 2 * math.pi, 10, z_ln, c_line)
+    key_hw, key_d, three_r = 2.45, 5.8, 6.75
+    corner_u = PLAY_HW - 0.9
+    for sgn in (-1.0, 1.0):
+        base = sgn * PLAY_HL
+        ft = sgn * (PLAY_HL - key_d)
+        hoop_v = sgn * (PLAY_HL - 1.575)
+        a_in = -sgn * math.pi / 2
+        _q([(-key_hw, base), (key_hw, base), (key_hw, ft), (-key_hw, ft)], z_top + Z_LINES - 0.01, c_key)
+        _line(bm, col, fr, -key_hw, base, -key_hw, ft, z_ln, c_line)
+        _line(bm, col, fr, key_hw, base, key_hw, ft, z_ln, c_line)
+        _line(bm, col, fr, -key_hw, ft, key_hw, ft, z_ln, c_line)
+        _arc(bm, col, fr, 0.0, ft, 1.8, a_in - math.pi / 2, a_in + math.pi / 2, 6, z_ln, c_line)
+        dv = math.sqrt(three_r * three_r - corner_u * corner_u)
+        v_meet = hoop_v - sgn * dv
+        for su in (-1.0, 1.0):
+            _line(bm, col, fr, su * corner_u, base, su * corner_u, v_meet, z_ln, c_line)
+        span = math.pi / 2 - math.atan2(dv, corner_u)
+        _arc(bm, col, fr, 0.0, hoop_v, three_r, a_in - span, a_in + span, 10, z_ln, c_line)
+        _hoop(bm, col, fr, sgn, PLAY_HL, z_top)
+
+    xs, ys = [p[0] for p in ring], [p[1] for p in ring]
+    context["solid_colliders"].append(((min(xs) - 1.0, min(ys) - 1.0, max(xs) + 1.0, max(ys) + 1.0), [ring]))
 
     bm.normal_update()
     mesh = bpy.data.meshes.new("GROUND_GargiCourt")
     bm.to_mesh(mesh)
     bm.free()
-    mesh.materials.append(context["mat_hero_accents"])
+    mesh.materials.append(context.get("mat_hero_accents") or _make_vcol_material("MAT_GargiCourt"))
     bpy.context.scene.collection.objects.link(bpy.data.objects.new("GROUND_GargiCourt", mesh))
