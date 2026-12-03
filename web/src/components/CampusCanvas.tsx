@@ -190,7 +190,7 @@ export default function CampusCanvas({
   return (
     <div className="relative h-full w-full touch-none select-none">
       <Canvas
-        shadows={shadowsEnabled ? "basic" : false}
+        shadows={shadowsEnabled}
         dpr={profile.dpr}
         camera={{
           position: DEFAULT_CAMERA_POSITION,
@@ -231,14 +231,14 @@ export default function CampusCanvas({
           castShadow={shadowsEnabled}
           key={`${profile.shadowMapSize}-${shadowsEnabled}`}
           shadow-mapSize={[profile.shadowMapSize, profile.shadowMapSize]}
-          shadow-bias={-0.0003}
-          shadow-normalBias={0.04}
+          shadow-bias={-0.00002}
+          shadow-normalBias={0.08}
           shadow-camera-left={-680}
           shadow-camera-right={680}
           shadow-camera-top={680}
           shadow-camera-bottom={-680}
-          shadow-camera-near={50}
-          shadow-camera-far={1750}
+          shadow-camera-near={80}
+          shadow-camera-far={1450}
         />
         <directionalLight
           position={[-340, 220, -280]}
