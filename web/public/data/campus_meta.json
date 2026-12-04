@@ -25,13 +25,13 @@
     "maxZ": 1110.18
   },
   "counts": {
-    "buildings": 65,
-    "namedBuildings": 64,
+    "buildings": 68,
+    "namedBuildings": 67,
     "bridges": 2,
-    "inspectables": 151,
-    "trees": 2988,
-    "palms": 407,
-    "canopy": 2581,
+    "inspectables": 154,
+    "trees": 2989,
+    "palms": 406,
+    "canopy": 2583,
     "overtureBuildings": 41,
     "overturePlaces": 17,
     "unmatchedPois": 2
@@ -72,8 +72,7 @@
           "category": "academic",
           "rawCategory": "campus_building"
         }
-      ],
-      "nearestNodeId": 813
+      ]
     },
     {
       "id": "way/380702789",
@@ -111,8 +110,7 @@
           "category": "academic",
           "rawCategory": "college_university"
         }
-      ],
-      "nearestNodeId": 63
+      ]
     },
     {
       "id": "way/380829415",
@@ -154,8 +152,7 @@
         "building": "university",
         "name": "Academic Block 3 - International school of Law"
       },
-      "subtitle": "School of Computing & International School of Law",
-      "nearestNodeId": 157
+      "subtitle": "School of Computing & International School of Law"
     },
     {
       "id": "custom/academic-block-4",
@@ -188,8 +185,7 @@
         76.904261
       ],
       "rawTags": {},
-      "subtitle": "Amrita School of Artificial Intelligence",
-      "nearestNodeId": 754
+      "subtitle": "Amrita School of Artificial Intelligence"
     },
     {
       "id": "way/1256941484",
@@ -221,8 +217,7 @@
         "building": "yes",
         "name": "Adithi Bhavanam",
         "tourism": "hostel"
-      },
-      "nearestNodeId": 142
+      }
     },
     {
       "id": "custom/aerospace-labs-south",
@@ -256,8 +251,7 @@
         76.904378
       ],
       "rawTags": {},
-      "subtitle": "Department of Aerospace & Mechanical Engineering",
-      "nearestNodeId": 425
+      "subtitle": "Department of Aerospace & Mechanical Engineering"
     },
     {
       "id": "way/380925379",
@@ -293,8 +287,7 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Department of Aerospace Engineering — Aircraft Training Hangar (MiG-23 & Kamov-25)",
-      "nearestNodeId": 235
+      "subtitle": "Department of Aerospace Engineering — Aircraft Training Hangar (MiG-23 & Kamov-25)"
     },
     {
       "id": "way/380829421",
@@ -310,21 +303,20 @@
       "floors": 5,
       "heightM": 18.0,
       "center": [
-        -479.525,
-        10.018,
-        19.479
+        -478.483,
+        10.007,
+        19.958
       ],
-      "boundingRadius": 46.28,
+      "boundingRadius": 62.74,
       "latLon": [
-        10.902525,
-        76.896213
+        10.902521,
+        76.896223
       ],
       "rawTags": {
         "building": "yes",
         "name": "Agasthya Bhavanam",
         "tourism": "hostel"
-      },
-      "nearestNodeId": 120
+      }
     },
     {
       "id": "way/380829422",
@@ -356,8 +348,7 @@
         "building": "university",
         "fast_food": "cafeteria",
         "name": "Agastya/Gautama Bhavanam Mess"
-      },
-      "nearestNodeId": 298
+      }
     },
     {
       "id": "way/380702842",
@@ -396,8 +387,7 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "General Store, 24h Pharmacy, Medical Aid & Student Amenities",
-      "nearestNodeId": 704
+      "subtitle": "General Store, 24h Pharmacy, Medical Aid & Student Amenities"
     },
     {
       "id": "way/531394576",
@@ -435,8 +425,7 @@
         "name": "Shrine",
         "religion": "hindu"
       },
-      "subtitle": "Campus Temple Shrine & Prayer Courtyard",
-      "nearestNodeId": 889
+      "subtitle": "Campus Temple Shrine & Prayer Courtyard"
     },
     {
       "id": "way/380829419",
@@ -465,8 +454,7 @@
       "rawTags": {
         "building": "university",
         "name": "Amrita Automative Research & Testing Centre"
-      },
-      "nearestNodeId": 315
+      }
     },
     {
       "id": "way/380829427",
@@ -496,8 +484,7 @@
         "name": "Amrita Guest House",
         "operator": "Amrita Vishwa Vidyapeetham University",
         "tourism": "guest_house"
-      },
-      "nearestNodeId": 579
+      }
     },
     {
       "id": "way/380829758",
@@ -530,8 +517,7 @@
         "building": "university",
         "name": "Auditorium"
       },
-      "subtitle": "Open-sided convocation and event hall",
-      "nearestNodeId": 627
+      "subtitle": "Open-sided convocation and event hall"
     },
     {
       "id": "way/380829759",
@@ -568,8 +554,7 @@
           "category": "academic",
           "rawCategory": "college_university"
         }
-      ],
-      "nearestNodeId": 630
+      ]
     },
     {
       "id": "way/380925370",
@@ -598,8 +583,7 @@
       "rawTags": {
         "building": "university",
         "name": "Amriteshwari Hall"
-      },
-      "nearestNodeId": 429
+      }
     },
     {
       "id": "way/380926301",
@@ -633,8 +617,7 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Festival Hall & Student Activity Center",
-      "nearestNodeId": 912
+      "subtitle": "Festival Hall & Student Activity Center"
     },
     {
       "id": "way/380829426",
@@ -663,8 +646,7 @@
         "building": "yes",
         "leisure": "fitness_centre",
         "name": "Aroyga Sadhanam - Boys Gym"
-      },
-      "nearestNodeId": 133
+      }
     },
     {
       "id": "overture/5d5587c9-1c1",
@@ -698,8 +680,7 @@
         "source": "Google Open Buildings",
         "overture_id": "5d5587c9-1c13-43d5-aa0d-bb46bfcdd6ac"
       },
-      "subtitle": "Ashram Store & Utility Cottage along Store Shortcut",
-      "nearestNodeId": 898
+      "subtitle": "Ashram Store & Utility Cottage along Store Shortcut"
     },
     {
       "id": "way/546394566",
@@ -732,8 +713,7 @@
       "rawTags": {
         "building": "residential"
       },
-      "subtitle": "Mata Amritanandamayi Math — Amrita Ashram Office & Quarters",
-      "nearestNodeId": 883
+      "subtitle": "Mata Amritanandamayi Math — Amrita Ashram Office & Quarters"
     },
     {
       "id": "way/546394567",
@@ -765,8 +745,116 @@
       "rawTags": {
         "building": "residential"
       },
-      "subtitle": "Amrita Ashram Staff Quarters & Two-Wheeler Shed",
-      "nearestNodeId": 885
+      "subtitle": "Amrita Ashram Staff Quarters & Two-Wheeler Shed"
+    },
+    {
+      "id": "custom/bhrigu-bhavanam-east",
+      "meshName": "BLDG_custom_bhrigu_bhavanam_east",
+      "name": "Bhrigu Bhavanam",
+      "source": "custom",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "Bhrigu Bhavanam",
+        "Bhrigu",
+        "hostel"
+      ],
+      "departments": [],
+      "floors": 4,
+      "heightM": 14.4,
+      "center": [
+        623.068,
+        17.576,
+        -228.205
+      ],
+      "boundingRadius": 49.81,
+      "latLon": [
+        10.90475,
+        76.9063
+      ],
+      "rawTags": {}
+    },
+    {
+      "id": "custom/bhrigu-bhavanam-north",
+      "meshName": "BLDG_custom_bhrigu_bhavanam_north",
+      "name": "Bhrigu Bhavanam",
+      "source": "custom",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "Bhrigu Bhavanam",
+        "Bhrigu",
+        "hostel"
+      ],
+      "departments": [],
+      "floors": 4,
+      "heightM": 14.4,
+      "center": [
+        584.809,
+        17.576,
+        -259.374
+      ],
+      "boundingRadius": 57.84,
+      "latLon": [
+        10.90503,
+        76.90595
+      ],
+      "rawTags": {},
+      "subtitle": "Boys hostel north of Kashyapa Bhavanam"
+    },
+    {
+      "id": "custom/bhrigu-bhavanam-south",
+      "meshName": "BLDG_custom_bhrigu_bhavanam_south",
+      "name": "Bhrigu Bhavanam",
+      "source": "custom",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "Bhrigu Bhavanam",
+        "Bhrigu",
+        "hostel"
+      ],
+      "departments": [],
+      "floors": 4,
+      "heightM": 14.4,
+      "center": [
+        584.809,
+        13.573,
+        -197.035
+      ],
+      "boundingRadius": 57.49,
+      "latLon": [
+        10.90447,
+        76.90595
+      ],
+      "rawTags": {}
+    },
+    {
+      "id": "custom/bhrigu-bhavanam-west",
+      "meshName": "BLDG_custom_bhrigu_bhavanam_west",
+      "name": "Bhrigu Bhavanam",
+      "source": "custom",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "Bhrigu Bhavanam",
+        "Bhrigu",
+        "hostel"
+      ],
+      "departments": [],
+      "floors": 4,
+      "heightM": 14.4,
+      "center": [
+        548.19,
+        15.222,
+        -228.205
+      ],
+      "boundingRadius": 49.89,
+      "latLon": [
+        10.90475,
+        76.905615
+      ],
+      "rawTags": {}
     },
     {
       "id": "way/380702809",
@@ -800,8 +888,7 @@
         "building": "university",
         "name": "Central Kitchen"
       },
-      "subtitle": "Campus Central Dining Kitchen & Stores",
-      "nearestNodeId": 707
+      "subtitle": "Campus Central Dining Kitchen & Stores"
     },
     {
       "id": "way/380702810",
@@ -833,8 +920,7 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Steam Cooking & Kitchen Service Wing",
-      "nearestNodeId": 707
+      "subtitle": "Steam Cooking & Kitchen Service Wing"
     },
     {
       "id": "way/380702790",
@@ -865,8 +951,7 @@
         "building": "yes",
         "name": "Central Library",
         "operator": "Amrita Vishwa Vidyapeetham University"
-      },
-      "nearestNodeId": 64
+      }
     },
     {
       "id": "way/380926299",
@@ -917,8 +1002,7 @@
           "category": "admin",
           "rawCategory": "medical_supply_store"
         }
-      ],
-      "nearestNodeId": 835
+      ]
     },
     {
       "id": "way/380829757",
@@ -947,8 +1031,7 @@
       "rawTags": {
         "building": "university",
         "name": "Corporate and Industry Relations"
-      },
-      "nearestNodeId": 200
+      }
     },
     {
       "id": "way/531088134",
@@ -982,8 +1065,7 @@
         "leisure": "fitness_centre",
         "name": "Amrita Boys Gym"
       },
-      "subtitle": "Campus Gym & Physical Education Office",
-      "nearestNodeId": 22
+      "subtitle": "Campus Gym & Physical Education Office"
     },
     {
       "id": "way/380829418",
@@ -1012,8 +1094,7 @@
       "rawTags": {
         "building": "university",
         "name": "Fabrication workshop"
-      },
-      "nearestNodeId": 327
+      }
     },
     {
       "id": "way/380702791",
@@ -1043,8 +1124,7 @@
         "building": "yes",
         "name": "Gargi Bhavanam",
         "tourism": "hostel"
-      },
-      "nearestNodeId": 276
+      }
     },
     {
       "id": "way/380829420",
@@ -1062,14 +1142,14 @@
       "floors": 5,
       "heightM": 18.0,
       "center": [
-        -376.682,
-        11.81,
-        -8.598
+        -375.851,
+        11.774,
+        -7.401
       ],
-      "boundingRadius": 65.77,
+      "boundingRadius": 71.85,
       "latLon": [
-        10.902777,
-        76.897154
+        10.902766,
+        76.897162
       ],
       "rawTags": {
         "building": "yes",
@@ -1082,8 +1162,7 @@
           "category": "academic",
           "rawCategory": "college_university"
         }
-      ],
-      "nearestNodeId": 114
+      ]
     },
     {
       "id": "way/380829429",
@@ -1112,8 +1191,7 @@
       "rawTags": {
         "building": "university",
         "name": "Hostel"
-      },
-      "nearestNodeId": 342
+      }
     },
     {
       "id": "way/1080744354",
@@ -1147,40 +1225,65 @@
         "building": "yes",
         "name": "IT Canteen"
       },
-      "subtitle": "AB-2 IT Canteen: single-storey dining hall with garden seating",
-      "nearestNodeId": 764
+      "subtitle": "AB-2 IT Canteen: single-storey dining hall with garden seating"
     },
     {
-      "id": "custom/kashyapa-bhavanam-north-wing-1",
-      "meshName": "BLDG_custom_kashyapa_bhavanam_north_wing_1",
-      "name": "Kashyapa Bhavan",
+      "id": "custom/kashyapa-bhavan-annexe-central",
+      "meshName": "BLDG_custom_kashyapa_bhavan_annexe_central",
+      "name": "Kashyapa Bhavan Annexe",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
       "tags": [
-        "Kashyapa Bhavan",
-        "Kashyapa Bhavanam",
+        "Kashyapa Bhavan Annexe",
+        "Kashyapa Annexe",
         "Kashyapa",
-        "First-Year Boys Hostel",
-        "UG Boys Hostel",
+        "Hostel Services",
         "hostel"
       ],
       "departments": [],
-      "floors": 4,
-      "heightM": 14.4,
+      "floors": 3,
+      "heightM": 10.8,
       "center": [
-        519.967,
-        11.72,
-        -92.985
+        541.04,
+        9.865,
+        -31.75
       ],
-      "boundingRadius": 37.31,
+      "boundingRadius": 53.49,
       "latLon": [
-        10.903535,
-        76.905357
+        10.902985,
+        76.90555
       ],
-      "rawTags": {},
-      "subtitle": "First-Year UG Boys Hostel — North Wing",
-      "nearestNodeId": 242
+      "rawTags": {}
+    },
+    {
+      "id": "custom/kashyapa-bhavan-annexe-entry",
+      "meshName": "BLDG_custom_kashyapa_bhavan_annexe_entry",
+      "name": "Kashyapa Bhavan Annexe",
+      "source": "custom",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "Kashyapa Bhavan Annexe",
+        "Kashyapa Annexe",
+        "Kashyapa",
+        "Hostel Services",
+        "hostel"
+      ],
+      "departments": [],
+      "floors": 3,
+      "heightM": 10.8,
+      "center": [
+        548.134,
+        8.492,
+        9.661
+      ],
+      "boundingRadius": 53.52,
+      "latLon": [
+        10.902613,
+        76.905614
+      ],
+      "rawTags": {}
     },
     {
       "id": "custom/kashyapa-bhavan-annexe-north",
@@ -1210,73 +1313,12 @@
         76.905517
       ],
       "rawTags": {},
-      "subtitle": "Kashyapa Bhavan Annexe — North Block",
-      "nearestNodeId": 243
-    },
-    {
-      "id": "custom/kashyapa-bhavan-annexe-central",
-      "meshName": "BLDG_custom_kashyapa_bhavan_annexe_central",
-      "name": "Kashyapa Bhavan Annexe — Central Block",
-      "source": "custom",
-      "isNamed": true,
-      "category": "hostel",
-      "tags": [
-        "Kashyapa Bhavan Annexe",
-        "Kashyapa Annexe",
-        "Kashyapa",
-        "Hostel Services",
-        "hostel"
-      ],
-      "departments": [],
-      "floors": 3,
-      "heightM": 10.8,
-      "center": [
-        541.04,
-        9.865,
-        -31.75
-      ],
-      "boundingRadius": 53.49,
-      "latLon": [
-        10.902985,
-        76.90555
-      ],
-      "rawTags": {},
-      "nearestNodeId": 244
-    },
-    {
-      "id": "custom/kashyapa-bhavan-annexe-entry",
-      "meshName": "BLDG_custom_kashyapa_bhavan_annexe_entry",
-      "name": "Kashyapa Bhavan Annexe — Entry Block",
-      "source": "custom",
-      "isNamed": true,
-      "category": "hostel",
-      "tags": [
-        "Kashyapa Bhavan Annexe",
-        "Kashyapa Annexe",
-        "Kashyapa",
-        "Hostel Services",
-        "hostel"
-      ],
-      "departments": [],
-      "floors": 3,
-      "heightM": 10.8,
-      "center": [
-        548.134,
-        8.492,
-        9.661
-      ],
-      "boundingRadius": 53.52,
-      "latLon": [
-        10.902613,
-        76.905614
-      ],
-      "rawTags": {},
-      "nearestNodeId": 247
+      "subtitle": "Single connected Kashyapa Bhavan Annexe complex"
     },
     {
       "id": "custom/kashyapa-bhavan-annexe-south",
       "meshName": "BLDG_custom_kashyapa_bhavan_annexe_south",
-      "name": "Kashyapa Bhavan Annexe — South Block",
+      "name": "Kashyapa Bhavan Annexe",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
@@ -1300,13 +1342,12 @@
         10.902799,
         76.905582
       ],
-      "rawTags": {},
-      "nearestNodeId": 245
+      "rawTags": {}
     },
     {
-      "id": "custom/kashyapa-bhavanam-east-wing-1",
-      "meshName": "BLDG_custom_kashyapa_bhavanam_east_wing_1",
-      "name": "Kashyapa Bhavan — East Wing 1",
+      "id": "custom/kashyapa-bhavanam-north-wing-1",
+      "meshName": "BLDG_custom_kashyapa_bhavanam_north_wing_1",
+      "name": "Kashyapa Bhavanam — Block A",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
@@ -1314,89 +1355,30 @@
         "Kashyapa Bhavan",
         "Kashyapa Bhavanam",
         "Kashyapa",
-        "Hostel Services",
+        "First-Year Boys Hostel",
+        "UG Boys Hostel",
         "hostel"
       ],
       "departments": [],
-      "floors": 3,
-      "heightM": 10.8,
+      "floors": 4,
+      "heightM": 14.4,
       "center": [
-        655.156,
-        10.256,
-        -72.313
+        519.967,
+        11.72,
+        -92.985
       ],
-      "boundingRadius": 50.68,
+      "boundingRadius": 37.31,
       "latLon": [
-        10.90335,
-        76.906594
+        10.903535,
+        76.905357
       ],
       "rawTags": {},
-      "nearestNodeId": 242
-    },
-    {
-      "id": "custom/kashyapa-bhavanam-east-wing-2",
-      "meshName": "BLDG_custom_kashyapa_bhavanam_east_wing_2",
-      "name": "Kashyapa Bhavan — East Wing 2",
-      "source": "custom",
-      "isNamed": true,
-      "category": "hostel",
-      "tags": [
-        "Kashyapa Bhavan",
-        "Kashyapa Bhavanam",
-        "Kashyapa",
-        "Hostel Services",
-        "hostel"
-      ],
-      "departments": [],
-      "floors": 3,
-      "heightM": 10.8,
-      "center": [
-        659.354,
-        9.781,
-        -47.843
-      ],
-      "boundingRadius": 50.84,
-      "latLon": [
-        10.90313,
-        76.906632
-      ],
-      "rawTags": {},
-      "nearestNodeId": 244
-    },
-    {
-      "id": "custom/kashyapa-bhavanam-east-wing-3",
-      "meshName": "BLDG_custom_kashyapa_bhavanam_east_wing_3",
-      "name": "Kashyapa Bhavan — East Wing 3",
-      "source": "custom",
-      "isNamed": true,
-      "category": "hostel",
-      "tags": [
-        "Kashyapa Bhavan",
-        "Kashyapa Bhavanam",
-        "Kashyapa",
-        "Hostel Services",
-        "hostel"
-      ],
-      "departments": [],
-      "floors": 3,
-      "heightM": 10.8,
-      "center": [
-        663.546,
-        8.793,
-        -23.375
-      ],
-      "boundingRadius": 50.8,
-      "latLon": [
-        10.90291,
-        76.90667
-      ],
-      "rawTags": {},
-      "nearestNodeId": 245
+      "subtitle": "Main Kashyapa Bhavanam complex — Block A"
     },
     {
       "id": "custom/kashyapa-bhavanam-north-wing-2",
       "meshName": "BLDG_custom_kashyapa_bhavanam_north_wing_2",
-      "name": "Kashyapa Bhavan — North Wing 2",
+      "name": "Kashyapa Bhavanam — Block B",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
@@ -1420,13 +1402,12 @@
         10.903601,
         76.905733
       ],
-      "rawTags": {},
-      "nearestNodeId": 242
+      "rawTags": {}
     },
     {
       "id": "custom/kashyapa-bhavanam-north-wing-3",
       "meshName": "BLDG_custom_kashyapa_bhavanam_north_wing_3",
-      "name": "Kashyapa Bhavan — North Wing 3",
+      "name": "Kashyapa Bhavanam — Block C",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
@@ -1450,13 +1431,12 @@
         10.903666,
         76.906109
       ],
-      "rawTags": {},
-      "nearestNodeId": 242
+      "rawTags": {}
     },
     {
       "id": "custom/kashyapa-bhavanam-north-wing-4",
       "meshName": "BLDG_custom_kashyapa_bhavanam_north_wing_4",
-      "name": "Kashyapa Bhavan — North Wing 4",
+      "name": "Kashyapa Bhavanam — Block D",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
@@ -1480,13 +1460,99 @@
         10.903731,
         76.906485
       ],
-      "rawTags": {},
-      "nearestNodeId": 242
+      "rawTags": {}
+    },
+    {
+      "id": "custom/kashyapa-bhavanam-east-wing-1",
+      "meshName": "BLDG_custom_kashyapa_bhavanam_east_wing_1",
+      "name": "Kashyapa Bhavanam — Block E",
+      "source": "custom",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "Kashyapa Bhavan",
+        "Kashyapa Bhavanam",
+        "Kashyapa",
+        "Hostel Services",
+        "hostel"
+      ],
+      "departments": [],
+      "floors": 3,
+      "heightM": 10.8,
+      "center": [
+        655.156,
+        10.256,
+        -72.313
+      ],
+      "boundingRadius": 50.68,
+      "latLon": [
+        10.90335,
+        76.906594
+      ],
+      "rawTags": {}
+    },
+    {
+      "id": "custom/kashyapa-bhavanam-east-wing-2",
+      "meshName": "BLDG_custom_kashyapa_bhavanam_east_wing_2",
+      "name": "Kashyapa Bhavanam — Block F",
+      "source": "custom",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "Kashyapa Bhavan",
+        "Kashyapa Bhavanam",
+        "Kashyapa",
+        "Hostel Services",
+        "hostel"
+      ],
+      "departments": [],
+      "floors": 3,
+      "heightM": 10.8,
+      "center": [
+        659.354,
+        9.781,
+        -47.843
+      ],
+      "boundingRadius": 50.84,
+      "latLon": [
+        10.90313,
+        76.906632
+      ],
+      "rawTags": {}
+    },
+    {
+      "id": "custom/kashyapa-bhavanam-east-wing-3",
+      "meshName": "BLDG_custom_kashyapa_bhavanam_east_wing_3",
+      "name": "Kashyapa Bhavanam — Block G",
+      "source": "custom",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "Kashyapa Bhavan",
+        "Kashyapa Bhavanam",
+        "Kashyapa",
+        "Hostel Services",
+        "hostel"
+      ],
+      "departments": [],
+      "floors": 3,
+      "heightM": 10.8,
+      "center": [
+        663.546,
+        8.793,
+        -23.375
+      ],
+      "boundingRadius": 50.8,
+      "latLon": [
+        10.90291,
+        76.90667
+      ],
+      "rawTags": {}
     },
     {
       "id": "custom/kashyapa-bhavanam-south-block",
       "meshName": "BLDG_custom_kashyapa_bhavanam_south_block",
-      "name": "Kashyapa Bhavan — South Block",
+      "name": "Kashyapa Bhavanam — Block H",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
@@ -1510,8 +1576,7 @@
         10.902544,
         76.906167
       ],
-      "rawTags": {},
-      "nearestNodeId": 247
+      "rawTags": {}
     },
     {
       "id": "way/380925373",
@@ -1543,8 +1608,7 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Yagnavalkya Bhavanam dining hall",
-      "nearestNodeId": 463
+      "subtitle": "Yagnavalkya Bhavanam dining hall"
     },
     {
       "id": "way/380926300",
@@ -1581,8 +1645,7 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "1-Floor Machine Shop & Production Sheds",
-      "nearestNodeId": 840
+      "subtitle": "1-Floor Machine Shop & Production Sheds"
     },
     {
       "id": "way/546394562",
@@ -1612,8 +1675,7 @@
         "amenity": "restaurant",
         "building": "yes",
         "name": "Main Canteen"
-      },
-      "nearestNodeId": 846
+      }
     },
     {
       "id": "way/380702807",
@@ -1655,8 +1717,7 @@
           "category": "hostel",
           "rawCategory": "hostel"
         }
-      ],
-      "nearestNodeId": 803
+      ]
     },
     {
       "id": "way/380829760",
@@ -1689,8 +1750,7 @@
         "building": "yes",
         "name": "MBA Canteen"
       },
-      "subtitle": "ASB Canteen",
-      "nearestNodeId": 627
+      "subtitle": "ASB Canteen"
     },
     {
       "id": "way/380925380",
@@ -1729,8 +1789,7 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Robotics, Automation, Mechatronics & Instrumentation Labs",
-      "nearestNodeId": 252
+      "subtitle": "Robotics, Automation, Mechatronics & Instrumentation Labs"
     },
     {
       "id": "way/380925368",
@@ -1760,8 +1819,7 @@
         "building:levels": "3",
         "name": "Nachiketas Bhavanam",
         "tourism": "hostel"
-      },
-      "nearestNodeId": 418
+      }
     },
     {
       "id": "custom/hostel-south-of-nataraja",
@@ -1788,8 +1846,7 @@
         76.898967
       ],
       "rawTags": {},
-      "subtitle": "Five-floor courtyard hostel south-east of the Nataraja fountain",
-      "nearestNodeId": 88
+      "subtitle": "Five-floor courtyard hostel south-east of the Nataraja fountain"
     },
     {
       "id": "way/531088132",
@@ -1819,8 +1876,7 @@
       "rawTags": {
         "building": "yes"
       },
-      "subtitle": "Sports Room & Indoor Fitness Hall",
-      "nearestNodeId": 24
+      "subtitle": "Sports Room & Indoor Fitness Hall"
     },
     {
       "id": "way/380702798",
@@ -1853,8 +1909,7 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Senior Faculty Residence East of Link Road",
-      "nearestNodeId": 279
+      "subtitle": "Senior Faculty Residence East of Link Road"
     },
     {
       "id": "way/380702799",
@@ -1887,8 +1942,7 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Senior Faculty Residence East of Link Road",
-      "nearestNodeId": 711
+      "subtitle": "Senior Faculty Residence East of Link Road"
     },
     {
       "id": "overture/92ed51bd-ee0",
@@ -1921,8 +1975,7 @@
         "source": "Google Open Buildings",
         "overture_id": "92ed51bd-ee03-4a55-bd37-155b9a647a92"
       },
-      "subtitle": "Campus Ambulance Yard & Stores Parking Shed",
-      "nearestNodeId": 900
+      "subtitle": "Campus Ambulance Yard & Stores Parking Shed"
     },
     {
       "id": "way/380829425",
@@ -1951,8 +2004,7 @@
         "building": "yes",
         "name": "Vasishta Bhavanam",
         "tourism": "hostel"
-      },
-      "nearestNodeId": 125
+      }
     },
     {
       "id": "way/380925375",
@@ -1982,8 +2034,7 @@
         "building:levels": "3",
         "name": "Vyasa Maharishi Bhavanam",
         "tourism": "hostel"
-      },
-      "nearestNodeId": 609
+      }
     },
     {
       "id": "way/380925366",
@@ -2021,46 +2072,7 @@
           "category": "academic",
           "rawCategory": "college_university"
         }
-      ],
-      "nearestNodeId": 455
-    },
-    {
-      "id": "way/380925377",
-      "meshName": "BLDG_way_380925377",
-      "name": "Yagnavalkya Bhavanam Annexe",
-      "source": "osm",
-      "isNamed": true,
-      "category": "hostel",
-      "tags": [
-        "Sri Venkateswara College Coimbatore",
-        "hostel"
-      ],
-      "departments": [],
-      "floors": 4,
-      "heightM": 14.4,
-      "center": [
-        484.726,
-        11.22,
-        -16.529
-      ],
-      "boundingRadius": 37.49,
-      "latLon": [
-        10.902848,
-        76.905034
-      ],
-      "rawTags": {
-        "building": "yes",
-        "name": "Yagnavalkya Bhavanam Annexe",
-        "tourism": "hostel"
-      },
-      "places": [
-        {
-          "name": "Sri Venkateswara College Coimbatore",
-          "category": "academic",
-          "rawCategory": "educational_service"
-        }
-      ],
-      "nearestNodeId": 250
+      ]
     },
     {
       "id": "hero/main-gate",
@@ -2094,8 +2106,7 @@
       "rawTags": {
         "hero": "hero/main-gate"
       },
-      "subtitle": "Kerala-style Timber Gatehouse & Campus Entrance",
-      "nearestNodeId": 71
+      "subtitle": "Kerala-style Timber Gatehouse & Campus Entrance"
     },
     {
       "id": "hero/security-office",
@@ -2129,8 +2140,7 @@
       "rawTags": {
         "hero": "hero/security-office"
       },
-      "subtitle": "Face-Scan Security Check & Visitor Shelter",
-      "nearestNodeId": 70
+      "subtitle": "Face-Scan Security Check & Visitor Shelter"
     },
     {
       "id": "hero/students-parking",
@@ -2158,8 +2168,7 @@
       ],
       "rawTags": {
         "hero": "hero/students-parking"
-      },
-      "nearestNodeId": 733
+      }
     },
     {
       "id": "way/531088187",
@@ -2197,8 +2206,7 @@
       "rawTags": {
         "hero": "way/531088187"
       },
-      "subtitle": "Amrita Nagar Post Office, Dhanlaxmi Bank (AIT Branch) & Campus Offices",
-      "nearestNodeId": 736
+      "subtitle": "Amrita Nagar Post Office, Dhanlaxmi Bank (AIT Branch) & Campus Offices"
     },
     {
       "id": "hero/visitor-parking",
@@ -2230,8 +2238,7 @@
       "rawTags": {
         "hero": "hero/visitor-parking"
       },
-      "subtitle": "Main Gate Courtyard beside Dhanlaxmi Bank & Post Office",
-      "nearestNodeId": 738
+      "subtitle": "Main Gate Courtyard beside Dhanlaxmi Bank & Post Office"
     }
   ],
   "inspectables": [
@@ -4351,14 +4358,14 @@
       "floors": 5,
       "heightM": 18.0,
       "center": [
-        -376.682,
-        11.81,
-        -8.598
+        -375.851,
+        11.774,
+        -7.401
       ],
-      "boundingRadius": 65.77,
+      "boundingRadius": 71.85,
       "latLon": [
-        10.902777,
-        76.897154
+        10.902766,
+        76.897162
       ],
       "rawTags": {
         "building": "yes",
@@ -4374,10 +4381,10 @@
       ],
       "kind": "building",
       "boundsXZ": [
-        -418.6,
+        -418.0,
         -57.2,
-        -332.4,
-        35.4
+        -331.3,
+        43.0
       ],
       "footprintXZ": [
         [
@@ -4385,23 +4392,39 @@
           34.3
         ],
         [
+          -388.0,
+          34.7
+        ],
+        [
+          -388.1,
+          42.7
+        ],
+        [
+          -363.2,
+          43.0
+        ],
+        [
+          -363.0,
+          35.0
+        ],
+        [
           -332.4,
           35.4
         ],
         [
-          -333.0,
-          -46.7
-        ],
-        [
-          -372.3,
+          -331.3,
           -46.1
         ],
         [
-          -372.3,
-          -55.5
+          -372.4,
+          -46.6
         ],
         [
-          -418.6,
+          -372.3,
+          -56.6
+        ],
+        [
+          -416.8,
           -57.2
         ]
       ]
@@ -4420,14 +4443,14 @@
       "floors": 5,
       "heightM": 18.0,
       "center": [
-        -479.525,
-        10.018,
-        19.479
+        -478.483,
+        10.007,
+        19.958
       ],
-      "boundingRadius": 46.28,
+      "boundingRadius": 62.74,
       "latLon": [
-        10.902525,
-        76.896213
+        10.902521,
+        76.896223
       ],
       "rawTags": {
         "building": "yes",
@@ -4436,10 +4459,10 @@
       },
       "kind": "building",
       "boundsXZ": [
-        -517.1,
-        -3.9,
-        -442.1,
-        43.6
+        -516.0,
+        -4.2,
+        -441.0,
+        44.9
       ],
       "footprintXZ": [
         [
@@ -4447,15 +4470,47 @@
           41.9
         ],
         [
+          -481.0,
+          42.7
+        ],
+        [
+          -481.0,
+          44.7
+        ],
+        [
+          -473.0,
+          44.9
+        ],
+        [
+          -473.0,
+          42.9
+        ],
+        [
           -442.1,
           43.6
         ],
         [
-          -443.8,
-          -3.9
+          -441.0,
+          -2.1
         ],
         [
-          -517.1,
+          -481.2,
+          -3.1
+        ],
+        [
+          -481.2,
+          -4.1
+        ],
+        [
+          -487.1,
+          -4.2
+        ],
+        [
+          -487.1,
+          -3.2
+        ],
+        [
+          -514.9,
           -3.9
         ]
       ]
@@ -5888,68 +5943,6 @@
         [
           523.9,
           136.0
-        ]
-      ]
-    },
-    {
-      "id": "way/380925377",
-      "meshName": "BLDG_way_380925377",
-      "name": "Yagnavalkya Bhavanam Annexe",
-      "source": "osm",
-      "isNamed": true,
-      "category": "hostel",
-      "tags": [
-        "Sri Venkateswara College Coimbatore",
-        "hostel"
-      ],
-      "departments": [],
-      "floors": 4,
-      "heightM": 14.4,
-      "center": [
-        484.726,
-        11.22,
-        -16.529
-      ],
-      "boundingRadius": 37.49,
-      "latLon": [
-        10.902848,
-        76.905034
-      ],
-      "rawTags": {
-        "building": "yes",
-        "name": "Yagnavalkya Bhavanam Annexe",
-        "tourism": "hostel"
-      },
-      "places": [
-        {
-          "name": "Sri Venkateswara College Coimbatore",
-          "category": "academic",
-          "rawCategory": "educational_service"
-        }
-      ],
-      "kind": "building",
-      "boundsXZ": [
-        458.8,
-        -44.6,
-        511.0,
-        10.5
-      ],
-      "footprintXZ": [
-        [
-          463.5,
-          10.5
-        ],
-        [
-          511.0,
-          7.0
-        ],
-        [
-          505.1,
-          -44.6
-        ],
-        [
-          458.8,
-          -39.3
         ]
       ]
     },
@@ -11046,7 +11039,7 @@
     {
       "id": "custom/kashyapa-bhavanam-north-wing-1",
       "meshName": "BLDG_custom_kashyapa_bhavanam_north_wing_1",
-      "name": "Kashyapa Bhavan",
+      "name": "Kashyapa Bhavanam — Block A",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
@@ -11072,7 +11065,7 @@
         76.905357
       ],
       "rawTags": {},
-      "subtitle": "First-Year UG Boys Hostel — North Wing",
+      "subtitle": "Main Kashyapa Bhavanam complex — Block A",
       "kind": "building",
       "boundsXZ": [
         499.8,
@@ -11102,7 +11095,7 @@
     {
       "id": "custom/kashyapa-bhavanam-north-wing-2",
       "meshName": "BLDG_custom_kashyapa_bhavanam_north_wing_2",
-      "name": "Kashyapa Bhavan — North Wing 2",
+      "name": "Kashyapa Bhavanam — Block B",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
@@ -11156,7 +11149,7 @@
     {
       "id": "custom/kashyapa-bhavanam-north-wing-3",
       "meshName": "BLDG_custom_kashyapa_bhavanam_north_wing_3",
-      "name": "Kashyapa Bhavan — North Wing 3",
+      "name": "Kashyapa Bhavanam — Block C",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
@@ -11210,7 +11203,7 @@
     {
       "id": "custom/kashyapa-bhavanam-north-wing-4",
       "meshName": "BLDG_custom_kashyapa_bhavanam_north_wing_4",
-      "name": "Kashyapa Bhavan — North Wing 4",
+      "name": "Kashyapa Bhavanam — Block D",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
@@ -11289,7 +11282,7 @@
         76.905517
       ],
       "rawTags": {},
-      "subtitle": "Kashyapa Bhavan Annexe — North Block",
+      "subtitle": "Single connected Kashyapa Bhavan Annexe complex",
       "kind": "building",
       "boundsXZ": [
         485.0,
@@ -11319,7 +11312,7 @@
     {
       "id": "custom/kashyapa-bhavan-annexe-central",
       "meshName": "BLDG_custom_kashyapa_bhavan_annexe_central",
-      "name": "Kashyapa Bhavan Annexe — Central Block",
+      "name": "Kashyapa Bhavan Annexe",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
@@ -11373,7 +11366,7 @@
     {
       "id": "custom/kashyapa-bhavan-annexe-south",
       "meshName": "BLDG_custom_kashyapa_bhavan_annexe_south",
-      "name": "Kashyapa Bhavan Annexe — South Block",
+      "name": "Kashyapa Bhavan Annexe",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
@@ -11427,7 +11420,7 @@
     {
       "id": "custom/kashyapa-bhavan-annexe-entry",
       "meshName": "BLDG_custom_kashyapa_bhavan_annexe_entry",
-      "name": "Kashyapa Bhavan Annexe — Entry Block",
+      "name": "Kashyapa Bhavan Annexe",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
@@ -11481,7 +11474,7 @@
     {
       "id": "custom/kashyapa-bhavanam-east-wing-1",
       "meshName": "BLDG_custom_kashyapa_bhavanam_east_wing_1",
-      "name": "Kashyapa Bhavan — East Wing 1",
+      "name": "Kashyapa Bhavanam — Block E",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
@@ -11535,7 +11528,7 @@
     {
       "id": "custom/kashyapa-bhavanam-east-wing-2",
       "meshName": "BLDG_custom_kashyapa_bhavanam_east_wing_2",
-      "name": "Kashyapa Bhavan — East Wing 2",
+      "name": "Kashyapa Bhavanam — Block F",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
@@ -11589,7 +11582,7 @@
     {
       "id": "custom/kashyapa-bhavanam-east-wing-3",
       "meshName": "BLDG_custom_kashyapa_bhavanam_east_wing_3",
-      "name": "Kashyapa Bhavan — East Wing 3",
+      "name": "Kashyapa Bhavanam — Block G",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
@@ -11643,7 +11636,7 @@
     {
       "id": "custom/kashyapa-bhavanam-south-block",
       "meshName": "BLDG_custom_kashyapa_bhavanam_south_block",
-      "name": "Kashyapa Bhavan — South Block",
+      "name": "Kashyapa Bhavanam — Block H",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
@@ -11691,6 +11684,215 @@
         [
           498.2,
           27.2
+        ]
+      ]
+    },
+    {
+      "id": "custom/bhrigu-bhavanam-north",
+      "meshName": "BLDG_custom_bhrigu_bhavanam_north",
+      "name": "Bhrigu Bhavanam",
+      "source": "custom",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "Bhrigu Bhavanam",
+        "Bhrigu",
+        "hostel"
+      ],
+      "departments": [],
+      "floors": 4,
+      "heightM": 14.4,
+      "center": [
+        584.809,
+        17.576,
+        -259.374
+      ],
+      "boundingRadius": 57.84,
+      "latLon": [
+        10.90503,
+        76.90595
+      ],
+      "rawTags": {},
+      "subtitle": "Boys hostel north of Kashyapa Bhavanam",
+      "kind": "building",
+      "boundsXZ": [
+        530.2,
+        -272.7,
+        639.5,
+        -246.0
+      ],
+      "footprintXZ": [
+        [
+          639.5,
+          -246.0
+        ],
+        [
+          639.5,
+          -272.7
+        ],
+        [
+          530.2,
+          -272.7
+        ],
+        [
+          530.2,
+          -246.0
+        ]
+      ]
+    },
+    {
+      "id": "custom/bhrigu-bhavanam-south",
+      "meshName": "BLDG_custom_bhrigu_bhavanam_south",
+      "name": "Bhrigu Bhavanam",
+      "source": "custom",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "Bhrigu Bhavanam",
+        "Bhrigu",
+        "hostel"
+      ],
+      "departments": [],
+      "floors": 4,
+      "heightM": 14.4,
+      "center": [
+        584.809,
+        13.573,
+        -197.035
+      ],
+      "boundingRadius": 57.49,
+      "latLon": [
+        10.90447,
+        76.90595
+      ],
+      "rawTags": {},
+      "kind": "building",
+      "boundsXZ": [
+        530.2,
+        -210.4,
+        639.5,
+        -183.7
+      ],
+      "footprintXZ": [
+        [
+          639.5,
+          -183.7
+        ],
+        [
+          639.5,
+          -210.4
+        ],
+        [
+          530.2,
+          -210.4
+        ],
+        [
+          530.2,
+          -183.7
+        ]
+      ]
+    },
+    {
+      "id": "custom/bhrigu-bhavanam-west",
+      "meshName": "BLDG_custom_bhrigu_bhavanam_west",
+      "name": "Bhrigu Bhavanam",
+      "source": "custom",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "Bhrigu Bhavanam",
+        "Bhrigu",
+        "hostel"
+      ],
+      "departments": [],
+      "floors": 4,
+      "heightM": 14.4,
+      "center": [
+        548.19,
+        15.222,
+        -228.205
+      ],
+      "boundingRadius": 49.89,
+      "latLon": [
+        10.90475,
+        76.905615
+      ],
+      "rawTags": {},
+      "kind": "building",
+      "boundsXZ": [
+        530.2,
+        -272.7,
+        566.2,
+        -183.7
+      ],
+      "footprintXZ": [
+        [
+          566.2,
+          -183.7
+        ],
+        [
+          566.2,
+          -272.7
+        ],
+        [
+          530.2,
+          -272.7
+        ],
+        [
+          530.2,
+          -183.7
+        ]
+      ]
+    },
+    {
+      "id": "custom/bhrigu-bhavanam-east",
+      "meshName": "BLDG_custom_bhrigu_bhavanam_east",
+      "name": "Bhrigu Bhavanam",
+      "source": "custom",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "Bhrigu Bhavanam",
+        "Bhrigu",
+        "hostel"
+      ],
+      "departments": [],
+      "floors": 4,
+      "heightM": 14.4,
+      "center": [
+        623.068,
+        17.576,
+        -228.205
+      ],
+      "boundingRadius": 49.81,
+      "latLon": [
+        10.90475,
+        76.9063
+      ],
+      "rawTags": {},
+      "kind": "building",
+      "boundsXZ": [
+        606.7,
+        -272.7,
+        639.5,
+        -183.7
+      ],
+      "footprintXZ": [
+        [
+          639.5,
+          -183.7
+        ],
+        [
+          639.5,
+          -272.7
+        ],
+        [
+          606.7,
+          -272.7
+        ],
+        [
+          606.7,
+          -183.7
         ]
       ]
     },

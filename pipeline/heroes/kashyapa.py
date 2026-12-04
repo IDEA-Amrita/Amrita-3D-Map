@@ -151,6 +151,23 @@ def build_hero(context: dict[str, Any]) -> None:
         if "annexe" not in building["id"]:
             _facade_bands(bm, col, terrain, building["footprint"], int(building.get("floors", 4)), config)
 
+    # The annotated aerials show a planted verge immediately outside the
+    # Kashyapa east road and a palm belt along the southern forecourt.  Feed
+    # these as instanced tree placements so the road remains legible without
+    # adding expensive mesh geometry to the hero.
+    hand_tree_spots = context.setdefault("hand_tree_spots", [])
+    for lat, lon, tree_type, scale in (
+        (10.90402, 76.90734, 1, (0.85, 1.15)),
+        (10.90372, 76.90742, 1, (0.80, 1.10)),
+        (10.90342, 76.90744, 0, (0.75, 1.00)),
+        (10.90310, 76.90740, 0, (0.75, 1.00)),
+        (10.90274, 76.90736, 0, (0.80, 1.05)),
+        (10.90234, 76.90718, 1, (0.80, 1.10)),
+        (10.90220, 76.90670, 0, (0.75, 1.00)),
+    ):
+        tx, ty = _xy(config, [lat, lon])
+        hand_tree_spots.append((tx, ty, tree_type, scale))
+
     if not bm.verts:
         bm.free()
         return
