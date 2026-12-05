@@ -195,6 +195,27 @@ export default function CampusModel({
     return map;
   }, [buildings]);
 
+  // Kashyapa Annexe and Bhrigu are each a single named campus complex made of
+  // several connected roof masses. Keep the individual mesh records for
+  // highlighting/search, but route hover/click state through one canonical
+  // record so the label never changes as the pointer crosses a wing.
+  const hoverGroupCanonical = useMemo(() => {
+    const groups = new Map<string, string>();
+    for (const b of buildings) {
+      const name = b.name.trim().toLowerCase();
+      const group =
+        name === "kashyapa bhavan annexe"
+          ? "kashyapa-annexe"
+          : name === "bhrigu bhavanam"
+            ? "bhrigu-bhavanam"
+            : null;
+      if (group && !groups.has(group)) {
+        groups.set(group, b.id);
+      }
+    }
+    return groups;
+  }, [buildings]);
+
   const inspectableByMesh = useMemo(() => {
     const map = new Map<string, InspectableFeature>();
     for (const item of inspectables) {
@@ -262,8 +283,18 @@ export default function CampusModel({
           return;
         }
 
-        obj.userData.buildingId = meta.id;
-        cloneMeshMaterialsIntoMap(obj, meta.id, recordsMap, restoreQueue);
+        const metaName = meta.name.trim().toLowerCase();
+        const hoverGroup =
+          metaName === "kashyapa bhavan annexe"
+            ? "kashyapa-annexe"
+            : metaName === "bhrigu bhavanam"
+              ? "bhrigu-bhavanam"
+              : null;
+        const canonicalId = hoverGroup
+          ? hoverGroupCanonical.get(hoverGroup) ?? meta.id
+          : meta.id;
+        obj.userData.buildingId = canonicalId;
+        cloneMeshMaterialsIntoMap(obj, canonicalId, recordsMap, restoreQueue);
         return;
       }
 
@@ -296,7 +327,7 @@ export default function CampusModel({
       recordsMap.clear();
       document.body.style.cursor = "auto";
     };
-  }, [scene, buildingByMesh, onReady]);
+  }, [scene, buildingByMesh, hoverGroupCanonical, onReady]);
 
   // Apply hover, selection, category filter, bridge/ghost debug highlights, and nocturnal window/facade glow
   useEffect(() => {

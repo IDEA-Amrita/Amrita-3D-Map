@@ -1018,6 +1018,7 @@
       "id": "road/kashyapa-bhrigu-north-connector",
       "name": "Kashyapa–Bhrigu North Connector",
       "subtype": "service",
+      "render": false,
       "points": [
         [10.90392, 76.90502],
         [10.90418, 76.90506],
@@ -1030,6 +1031,7 @@
       "id": "road/bhrigu-back-loop",
       "name": "Bhrigu Bhavanam Back Loop",
       "subtype": "service",
+      "render": false,
       "points": [
         [10.90478, 76.90542],
         [10.90522, 76.90542],
@@ -1043,6 +1045,7 @@
       "id": "road/ab4-to-bhrigu-link",
       "name": "AB-4 to Bhrigu Service Road",
       "subtype": "service",
+      "render": false,
       "points": [
         [10.90526, 76.90434],
         [10.90534, 76.90472],
@@ -1054,6 +1057,7 @@
       "id": "road/kashyapa-east-pond-loop",
       "name": "Kashyapa East Boundary and Pond Loop",
       "subtype": "service",
+      "render": false,
       "points": [
         [10.90450, 76.90672],
         [10.90412, 76.90718],
