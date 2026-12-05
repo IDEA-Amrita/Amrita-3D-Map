@@ -7,6 +7,8 @@ corrugated-metal hip roof with deep overhangs on slim pink posts, and a brick-pa
 kerb with round concrete tables ringed by curved red bench seats, plus a green umbrella. The plaza
 stops ~3 m short of Gauthama's south wall (a grass strip), and a paved walkway leads from it north
 through the gap beside Agasthya, then west along Agasthya's north side to the Agastya/Gautama Mess.
+At that corner a second branch turns east and north along Gauthama's west side, past the volleyball
+courts, then east along Gauthama's north side to the main road.
 
 Positions use Agasthya Bhavanam's local frame (u east along its south face, v north), since the
 canteen sits ~15-25 m east of that building's south-east corner. Everything is merged into the existing
@@ -38,6 +40,12 @@ PATH_RECTS = (
     (45.5, 78.5, 49.0, 52.0),  # west along Agasthya's north side
     (42.5, 45.5, 49.0, 52.0),  # corner
     (42.5, 45.5, 52.0, 55.3),  # into the Mess
+    # branch east at the same corner: along Gauthama's west side (past the volleyball courts), then east
+    # along Gauthama's north side (north face at v ~101.4) to the main road's kerb at u ~190
+    (81.5, 91.5, 49.0, 52.0),  # east to Gauthama's side
+    (91.5, 94.5, 49.0, 103.0),  # north between the volleyball courts and Gauthama's west face (u ~95-97)
+    (91.5, 94.5, 103.0, 106.0),  # corner
+    (94.5, 190.0, 103.0, 106.0),  # east along Gauthama's north side to the main road
 )
 PATH_STEP = 8.0  # coarse enough to save GLB bytes, fine enough to follow the slope
 PATH_LIFT = 0.25  # clear of the terrain mesh after the GLB's ~9 cm height quantisation
