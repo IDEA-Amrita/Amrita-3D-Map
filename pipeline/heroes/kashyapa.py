@@ -120,10 +120,11 @@ def _bhrigu_cross(bm: bmesh.types.BMesh, col: Any, terrain: Any, config: Any) ->
     """Raised orthogonal links split Bhrigu's ring into four courtyards."""
     cx, cy = _xy(config, [10.90475, 76.90595])
     z0 = terrain.sample(cx, cy) + 0.08
-    # Thin roofed links are enough to read the cross from the aerial camera;
-    # the four perimeter wings carry the façade and window detail.
-    add_box_vc(bm, col, cx, cy, z0 + 11.7, z0 + 12.0, 3.7, 38.0, CREAM, PEACH, 0.0)
-    add_box_vc(bm, col, cx, cy, z0 + 11.7, z0 + 12.0, 38.0, 3.7, CREAM, PEACH, 0.0)
+    # Full-height orthogonal links make the four courtyard wings read as one
+    # hostel, matching the structural plan rather than looking like a roof
+    # graphic laid over four separate masses.
+    add_box_vc(bm, col, cx, cy, z0, z0 + 13.1, 3.7, 38.0, CREAM, PEACH, 0.0)
+    add_box_vc(bm, col, cx, cy, z0, z0 + 13.1, 38.0, 3.7, CREAM, PEACH, 0.0)
 
 
 def build_hero(context: dict[str, Any]) -> None:
@@ -150,6 +151,9 @@ def build_hero(context: dict[str, Any]) -> None:
     links = [
         ((10.903315, 76.905020), (10.903315, 76.906700), 6.8),
         ((10.903370, 76.905965), (10.902565, 76.905965), 6.8),
+        ((10.903315, 76.905020), (10.902565, 76.905020), 5.8),
+        ((10.903315, 76.906700), (10.902620, 76.906700), 5.8),
+        ((10.902565, 76.905020), (10.902565, 76.906700), 5.8),
     ]
     connector_rings: list[list[tuple[float, float]]] = []
     for latlon_a, latlon_b, width in links:
