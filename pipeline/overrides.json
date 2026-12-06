@@ -637,6 +637,19 @@
   ],
   "custom_roads": [
     {
+      "id": "road/kashyapa-cycle-shed-entry",
+      "name": "Kashyapa Cycle Shed Access Road",
+      "subtype": "service",
+      "render": true,
+      "points": [
+        [10.902475, 76.905449],
+        [10.902700, 76.905430],
+        [10.902969, 76.905421],
+        [10.903239, 76.905412],
+        [10.903464, 76.905394]
+      ]
+    },
+    {
       "id": "road/ab4-play-ground-road",
       "name": "Play Ground Road",
       "subtype": "unclassified",
