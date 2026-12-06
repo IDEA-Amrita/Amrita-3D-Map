@@ -18,6 +18,17 @@ SOURCE = ROOT / "pipeline" / "refs" / "kashyapa_v4_reference" / "kashyapa_bhavan
 OUTPUT = ROOT / "pipeline" / "hero_models" / "kashyapa_complex.glb"
 SIDECAR = OUTPUT.with_suffix(".json")
 TARGET_TRIANGLES = 11_600
+HOSTEL_IVORY = "#EFE8DC"  # same wall tone used by the academic blocks, including AB-4
+
+
+def _srgb_channel_to_linear(value: float) -> float:
+    value /= 255.0
+    return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+
+
+def _hex_rgba_linear(hex_color: str) -> tuple[float, float, float, float]:
+    raw = hex_color.lstrip("#")
+    return (*(_srgb_channel_to_linear(int(raw[i:i + 2], 16)) for i in (0, 2, 4)), 1.0)
 
 
 def main() -> None:
@@ -27,9 +38,20 @@ def main() -> None:
     if not meshes:
         raise RuntimeError("The reference GLB contains no mesh objects")
 
-    # Remove image-map links while keeping each material's authored PBR color,
-    # roughness, and metallic values. Geometry carries the architectural cues.
+    # The broad, bright paving plane is not part of the hostel; remove that
+    # separate plaza mesh while retaining all building and courtyard geometry.
+    for obj in list(meshes):
+        if obj.name.startswith("06_Courtyard_Plazas_and_Stone_Wall"):
+            bpy.data.objects.remove(obj, do_unlink=True)
+            meshes.remove(obj)
+
+    # Match AB-4's ivory wall tone. Remove oversized image-map links while
+    # retaining authored PBR roughness/metallic values and all geometry cues.
     for material in bpy.data.materials:
+        if material.name.startswith("Wall_Cream_Stucco") and material.use_nodes:
+            principled = next((n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if principled:
+                principled.inputs["Base Color"].default_value = _hex_rgba_linear(HOSTEL_IVORY)
         if not material.use_nodes:
             continue
         for node in list(material.node_tree.nodes):
@@ -67,7 +89,7 @@ def main() -> None:
         export_draco_position_quantization=13,
         export_draco_normal_quantization=10,
     )
-    SIDECAR.write_text(json.dumps({"x": 600.0, "y": 52.0, "z_offset": 0.0, "scale": 1.0}, indent=2) + "\n", encoding="utf-8")
+    SIDECAR.write_text(json.dumps({"x": 600.0, "y": 52.0, "z_offset": 0.0, "scale": 1.0, "rot_z_deg": 90.0}, indent=2) + "\n", encoding="utf-8")
     print(f"Optimized reference: {final_tris:,} triangles; {OUTPUT.stat().st_size:,} bytes")
 
 
