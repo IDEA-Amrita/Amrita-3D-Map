@@ -26,7 +26,8 @@ PLAY_HW, PLAY_HL = 7.5, 14.0
 C_SURROUND = "#B55D4B"  # weathered terracotta acrylic surround
 C_PLAY = "#455973"      # slate-blue acrylic play area
 C_KEY = "#B55D4B"       # terracotta painted keys
-Z_LINES = 0.05          # flush visually, safely clear of local-mesh Draco quantisation
+Z_LINES = 0.06          # flush visually, safely clear of local-mesh Draco quantisation
+Z_KEYS = 0.03           # painted keys sit between the court and the lines (3 cm steps, no z-fighting)
 
 
 def build_hero(context: dict[str, Any]) -> None:
@@ -35,7 +36,9 @@ def build_hero(context: dict[str, Any]) -> None:
     fr = _Frame(cx, cy, math.radians(COURT_ROT_DEG))
     hw, hl = SLAB_W * 0.5, SLAB_L * 0.5
 
-    zs = [terrain.sample(*fr.w(-hw + 2 * hw * i / 4, -hl + 2 * hl * j / 6)) for i in range(5) for j in range(7)]
+    # 1 m probe grid: a coarse 5x7 grid missed a terrain vertex that came within 1 cm of the slab top
+    nu, nv = int(math.ceil(2 * hw)), int(math.ceil(2 * hl))
+    zs = [terrain.sample(*fr.w(-hw + 2 * hw * i / nu, -hl + 2 * hl * j / nv)) for i in range(nu + 1) for j in range(nv + 1)]
     z_top = max(zs) + 0.22
     ring = _rect(fr, hw, hl)
 
@@ -71,7 +74,7 @@ def build_hero(context: dict[str, Any]) -> None:
         ft = sgn * (PLAY_HL - key_d)
         hoop_v = sgn * (PLAY_HL - 1.575)
         a_in = -sgn * math.pi / 2
-        _q([(-key_hw, base), (key_hw, base), (key_hw, ft), (-key_hw, ft)], z_top + Z_LINES - 0.01, c_key)
+        _q([(-key_hw, base), (key_hw, base), (key_hw, ft), (-key_hw, ft)], z_top + Z_KEYS, c_key)
         _line(bm, col, fr, -key_hw, base, -key_hw, ft, z_ln, c_line)
         _line(bm, col, fr, key_hw, base, key_hw, ft, z_ln, c_line)
         _line(bm, col, fr, -key_hw, ft, key_hw, ft, z_ln, c_line)

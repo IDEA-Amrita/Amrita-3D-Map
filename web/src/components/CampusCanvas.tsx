@@ -129,6 +129,9 @@ function ExposureSync({ exposure }: { exposure: number }) {
   return null;
 }
 
+/** Normal-bias numerator: 1,200 m / shadow map size ~= one texel of the 1,360 m shadow camera. */
+const SHADOW_NORMAL_BIAS_TEXELS_M = 1200;
+
 export default function CampusCanvas({
   buildings,
   inspectables,
@@ -231,8 +234,10 @@ export default function CampusCanvas({
           castShadow={shadowsEnabled}
           key={`${profile.shadowMapSize}-${shadowsEnabled}`}
           shadow-mapSize={[profile.shadowMapSize, profile.shadowMapSize]}
-          shadow-bias={-0.0003}
-          shadow-normalBias={0.04}
+          // The shadow camera spans 1,360 m, so one shadow texel is ~1.3 m (1024 map). A 4 cm normal bias left
+          // speckled "shadow acne" over every lit wall and roof; offset by about one texel instead.
+          shadow-bias={-0.0002}
+          shadow-normalBias={SHADOW_NORMAL_BIAS_TEXELS_M / profile.shadowMapSize}
           shadow-camera-left={-680}
           shadow-camera-right={680}
           shadow-camera-top={680}
