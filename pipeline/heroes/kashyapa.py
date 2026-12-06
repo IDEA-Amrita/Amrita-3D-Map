@@ -123,77 +123,61 @@ def _bhrigu_cross(bm: bmesh.types.BMesh, col: Any, terrain: Any, config: Any) ->
     # Full-height orthogonal links make the four courtyard wings read as one
     # hostel, matching the structural plan rather than looking like a roof
     # graphic laid over four separate masses.
-    add_box_vc(bm, col, cx, cy, z0, z0 + 13.1, 3.7, 38.0, CREAM, PEACH, 0.0)
-    add_box_vc(bm, col, cx, cy, z0, z0 + 13.1, 38.0, 3.7, CREAM, PEACH, 0.0)
+    # The plan shows a continuous cream circulation cross; the roof is kept
+    # cream as well so it reads as a covered bridge, not a red graphic painted
+    # across the courtyard.
+    add_box_vc(bm, col, cx, cy, z0, z0 + 13.1, 3.7, 38.0, CREAM, CREAM, 0.0)
+    add_box_vc(bm, col, cx, cy, z0, z0 + 13.1, 38.0, 3.7, CREAM, CREAM, 0.0)
+
+
+def _mass_span(
+    bm: bmesh.types.BMesh,
+    col: Any,
+    terrain: Any,
+    config: Any,
+    a: tuple[float, float],
+    b: tuple[float, float],
+    width: float,
+    height: float = 11.2,
+) -> None:
+    """Full-height orthogonal wing/corridor used by the blueprint plan."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = math.hypot(dx, dy)
+    if length < 4.0:
+        return
+    rot = math.atan2(dy, dx)
+    cx, cy = (a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5
+    z0 = max(terrain.sample(a[0], a[1]), terrain.sample(b[0], b[1])) + 0.08
+    add_box_vc(bm, col, cx, cy, z0, z0 + height, length * 0.5, width * 0.5, CREAM, CREAM, rot)
+    add_box_vc(bm, col, cx, cy, z0 + height, z0 + height + 0.24, length * 0.5 + 0.18, width * 0.5 + 0.18, CREAM, CREAM, rot)
+
+
+def _stair_core(bm: bmesh.types.BMesh, col: Any, terrain: Any, config: Any, point: tuple[float, float]) -> None:
+    """Small stepped service/stair tower shown at blueprint corners."""
+    cx, cy = _xy(config, list(point))
+    z0 = terrain.sample(cx, cy) + 0.08
+    add_box_vc(bm, col, cx, cy, z0, z0 + 8.8, 3.0, 3.0, CREAM, CREAM, 0.0)
+    add_box_vc(bm, col, cx, cy, z0 + 8.8, z0 + 9.05, 3.25, 3.25, DARK_ROOF, DARK_ROOF, 0.0)
+
+
+def _roof_slot(
+    bm: bmesh.types.BMesh,
+    col: Any,
+    terrain: Any,
+    config: Any,
+    point: tuple[float, float],
+    half_length: float,
+    half_width: float,
+    rot: float,
+    roof_height: float,
+) -> None:
+    cx, cy = _xy(config, list(point))
+    z0 = terrain.sample(cx, cy) + roof_height
+    add_box_vc(bm, col, cx, cy, z0, z0 + 0.16, half_length, half_width, DARK_ROOF, DARK_ROOF, rot)
 
 
 def build_hero(context: dict[str, Any]) -> None:
-    config = context["config"]
-    terrain = context["terrain"]
-    buildings = [
-        b for b in context["overrides"].get("custom_buildings", [])
-        if b.get("id", "").startswith("custom/kashyapa-")
-    ]
-    bhrigu = [
-        b for b in context["overrides"].get("custom_buildings", [])
-        if b.get("id", "").startswith("custom/bhrigu-bhavanam-")
-    ]
-    by_id = {b["id"]: b for b in buildings}
-    if len(by_id) < 8:
-        return
-
-    bm = bmesh.new()
-    col = bm.loops.layers.color.new("Color")
-
-    # These three connectors follow the hand-marked circulation route: a north
-    # cross-link, a central north-south link, and the southern entry turn.  They
-    # bridge the apparent gaps while retaining the real courtyard voids.
-    links = [
-        ((10.903315, 76.905020), (10.903315, 76.906700), 6.8),
-        ((10.903370, 76.905965), (10.902565, 76.905965), 6.8),
-        ((10.903315, 76.905020), (10.902565, 76.905020), 5.8),
-        ((10.903315, 76.906700), (10.902620, 76.906700), 5.8),
-        ((10.902565, 76.905020), (10.902565, 76.906700), 5.8),
-    ]
-    connector_rings: list[list[tuple[float, float]]] = []
-    for latlon_a, latlon_b, width in links:
-        connector_rings.append(_span(bm, col, terrain, _xy(config, list(latlon_a)), _xy(config, list(latlon_b)), width, "Kashyapa circulation"))
-
-    if len(bhrigu) == 4:
-        _bhrigu_cross(bm, col, terrain, config)
-
-    # The base building generator already supplies the window grid. Keep this
-    # hero focused on the connected circulation geometry so the GLB remains
-    # within the compressed performance budget.
-
-    # The annotated aerials show a planted verge immediately outside the
-    # Kashyapa east road and a palm belt along the southern forecourt.  Feed
-    # these as instanced tree placements so the road remains legible without
-    # adding expensive mesh geometry to the hero.
-    hand_tree_spots = context.setdefault("hand_tree_spots", [])
-    for lat, lon, tree_type, scale in (
-        (10.90402, 76.90734, 1, (0.85, 1.15)),
-        (10.90372, 76.90742, 1, (0.80, 1.10)),
-        (10.90342, 76.90744, 0, (0.75, 1.00)),
-        (10.90310, 76.90740, 0, (0.75, 1.00)),
-        (10.90274, 76.90736, 0, (0.80, 1.05)),
-        (10.90234, 76.90718, 1, (0.80, 1.10)),
-        (10.90220, 76.90670, 0, (0.75, 1.00)),
-    ):
-        tx, ty = _xy(config, [lat, lon])
-        hand_tree_spots.append((tx, ty, tree_type, scale))
-
-    if not bm.verts:
-        bm.free()
-        return
-    mesh = bpy.data.meshes.new("HERO_Kashyapa_Bhavan_Connections")
-    bm.to_mesh(mesh)
-    bm.free()
-    mesh.materials.append(context["mat_hero_accents"])
-    obj = bpy.data.objects.new("HERO Kashyapa Bhavan — connected corridors", mesh)
-    bpy.context.scene.collection.objects.link(obj)
-
-    for ring in connector_rings:
-        if ring:
-            xs, ys = zip(*ring)
-            context["solid_colliders"].append(((min(xs), min(ys), max(xs), max(ys)), [ring]))
+    # The previous approximate slabs and corridor overlays are removed. The
+    # authored, optimized v4 GLB is imported as the sole Kashyapa geometry by
+    # build_scene._import_manual_hero_glbs().
+    return

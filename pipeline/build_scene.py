@@ -3145,6 +3145,10 @@ def build_buildings(
 
     for rec in records:
         fid = rec["id"]
+        # The authored v4 Kashyapa hero replaces the previous approximate
+        # hand-entered blocks. Its GLB is imported after the hero builders.
+        if fid.startswith("custom/kashyapa-"):
+            continue
         rings: list[list[tuple[float, float]]] = rec["rings"]
         outer_ring = rings[0]
         cx_b, cy_b = ring_centroid_2d(outer_ring)
