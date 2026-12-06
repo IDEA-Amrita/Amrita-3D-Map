@@ -46,17 +46,19 @@ def append_shrine_hero(
     c_canopy_under = srgb_hex_to_linear_rgba("#21473B")
     c_post = srgb_hex_to_linear_rgba("#55625D")
 
-    # Courtyard plinth slab inside the perimeter wall
+    # Courtyard plinth slab inside the perimeter wall (its edges end inside the walls, not flush with them)
     z_court = z_plinth + 0.18
-    add_box_vc(bm, col_layer, cx, cy, cz0, z_court, 8.0, 4.6, c_stone, c_plinth, offset_xyz=offset_xyz)
+    add_box_vc(bm, col_layer, cx, cy, cz0, z_court, 7.9, 4.5, c_stone, c_plinth, offset_xyz=offset_xyz)
 
-    # Low grey/cream stone compound boundary walls (~1.55 m above ground) with east entrance gap facing dirt fork
+    # Low grey/cream stone compound boundary walls (~1.55 m above ground) with east entrance gap facing dirt fork.
+    # The end walls run the full outer depth and the long walls stop at their centre line, so no two wall faces
+    # share a plane (coincident end faces flickered in the browser).
     z_wall = z_court + 1.55
     for wy in (-4.45, 4.45):
-        add_box_vc(bm, col_layer, cx, cy + wy, cz0, z_wall, 8.0, 0.18, c_cream, c_plinth, offset_xyz=offset_xyz)
-    add_box_vc(bm, col_layer, cx - 7.82, cy, cz0, z_wall, 0.18, 4.45, c_cream, c_plinth, offset_xyz=offset_xyz)
-    for wy in (-2.95, 2.95):
-        add_box_vc(bm, col_layer, cx + 7.82, cy + wy, cz0, z_wall, 0.18, 1.5, c_cream, c_plinth, offset_xyz=offset_xyz)
+        add_box_vc(bm, col_layer, cx, cy + wy, cz0, z_wall, 7.82, 0.18, c_cream, c_plinth, offset_xyz=offset_xyz)
+    add_box_vc(bm, col_layer, cx - 7.82, cy, cz0, z_wall + 0.02, 0.18, 4.63, c_cream, c_plinth, offset_xyz=offset_xyz)
+    for wy in (-3.04, 3.04):
+        add_box_vc(bm, col_layer, cx + 7.82, cy + wy, cz0, z_wall + 0.02, 0.18, 1.59, c_cream, c_plinth, offset_xyz=offset_xyz)
 
     # Traditional low Kerala terracotta-tiled sanctum shrine on the west side of the compound
     scx = cx - 3.6

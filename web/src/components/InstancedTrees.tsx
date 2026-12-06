@@ -13,7 +13,8 @@ interface InstancedTreesProps {
 
 // Shades 0-3 are the campus-wide greens; 4 and 5 are the lighter planting of the AB-1 garden
 const PALM_SHADES = ["#3E663A", "#497141", "#355934", "#557A46", "#69A63C", "#82BC46"];
-const CANOPY_SHADES = ["#2F5534", "#3E623B", "#4B693D", "#2A4A30", "#5B9038", "#79AE40"];
+// 0-5 greens; 6 flowering flame tree (red-orange crowns in the satellite imagery); 7 dry-season olive crown
+const CANOPY_SHADES = ["#2F5534", "#3E623B", "#4B693D", "#2A4A30", "#5B9038", "#79AE40", "#A9532F", "#6F6A37"];
 
 function toFlatNonIndexed(geom: THREE.BufferGeometry): THREE.BufferGeometry {
   const nonIdx = geom.index ? geom.toNonIndexed() : geom;

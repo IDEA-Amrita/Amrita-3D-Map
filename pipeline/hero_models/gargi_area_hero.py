@@ -46,14 +46,17 @@ GARGI_SPINE: Rect = (47.5, 52.0, 0.0, GARGI_DEPTH_V)
 GARGI_BAY_PITCH_M = 6.0
 GARGI_BAY_DEPTH_M = 1.4
 
+# Roof colours below were re-checked against Google Earth imagery of the area (Dec 2026, relative to the pale
+# new-hostel roof next to Gargi): the green roofs are faded sage sheet, the grey ones blue-grey metal sheet.
+# Hexes go through srgb_hex_to_linear_rgba into byte colour layers, so they display as their linear values.
 # Pitched-roof houses: fid -> (floors, wall height m, roof colour hex)
 PITCHED: dict[str, tuple[int, float, str]] = {
-    "way/380702796": (2, 6.4, "#7FA36A"),   # Business School Dean's Residence (green roof)
-    "way/380702797": (2, 6.4, "#86A872"),   # green roof
-    "way/380702800": (2, 6.4, "#C3C6C8"),   # Director - ICT Residence
-    "way/380702801": (2, 6.4, "#BFC3C6"),   # A1 Staff Quarters
-    "way/380702805": (2, 6.4, "#C6C9CB"),
-    "way/380702806": (2, 6.4, "#C1C4C6"),
+    "way/380702796": (2, 6.4, "#ABBDAF"),   # Business School Dean's Residence (faded green sheet roof)
+    "way/380702797": (2, 6.4, "#B0C0B5"),   # faded green sheet roof
+    "way/380702800": (2, 6.4, "#C0C7D1"),   # Director - ICT Residence (blue-grey metal sheet)
+    "way/380702801": (2, 6.4, "#BCC3CF"),   # A1 Staff Quarters
+    "way/380702805": (2, 6.4, "#C5CAD3"),
+    "way/380702806": (2, 6.4, "#C2C8D1"),
     "overture/3ce226d1-484": (2, 6.0, "#9A9C9C"),
     "overture/92ed51bd-ee0": (1, 3.6, "#B85A3E"),   # Ambulance Yard shed
     "overture/5f45283a-f87": (1, 3.4, "#B5583C"),   # Guest House annex
@@ -66,12 +69,23 @@ HALL_ID = "way/380702792"
 HALL_WALL_M, HALL_RISE_M, HALL_ROOF_HEX = 8.0, 2.4, "#CDAE90"
 # Flat-roofed blocks: fid -> (floors, height m, roof colour hex)
 FLAT: dict[str, tuple[int, float, str]] = {
-    "way/380702802": (3, 10.2, "#9C8070"),
-    "way/380702803": (3, 10.2, "#A08573"),
+    "way/380702802": (3, 10.2, "#AFA9A9"),   # weathered grey concrete terrace (imagery), not brown
+    "way/380702803": (3, 10.2, "#ABA4A4"),
     "overture/db73729f-7f9": (2, 7.0, "#C8C1B5"),
     HERO_GUEST_HOUSE_ID: (2, 7.4, "#C2B8AA"),
     "overture/ad2c8b1e-452": (1, 3.4, "#CFC8BC"),
     "overture/5d5587c9-1c1": (1, 3.6, "#D3CCC0"),
+}
+# Generic flat-roofed bungalows south-west of the Guest House (Guest House Rd): light weathered concrete
+# terraces in the imagery (one blue-grey sheet roof), not the default dark slate.
+SW_BUNGALOW_ROOFS: dict[str, str] = {
+    "way/546394572": "#CECAC8",
+    "way/546394573": "#B9B2B2",
+    "way/546394574": "#BDB6B6",
+    "way/546394575": "#BEC2CC",
+    "way/546394576": "#BCB6B7",
+    "way/546394578": "#CDC8C5",
+    "overture/4f8592e4-d5e": "#BBB3AE",
 }
 GUEST_HOUSE_DOME = ((-183.6, -138.2), 6.6, 3.2)  # centre, radius, rise: circle fitted to the OSM round bay
 GUEST_HOUSE_BAY_WEST_X = -187.7  # the bay is a circle cut by the building's front wall here
@@ -97,7 +111,9 @@ def calibration(fid: str) -> tuple[int, float] | None:
 
 
 def get_roof_hex(fid: str) -> str | None:
-    return FLAT[fid][2] if fid in FLAT else None
+    if fid in FLAT:
+        return FLAT[fid][2]
+    return SW_BUNGALOW_ROOFS.get(fid)
 
 
 def builds(fid: str) -> bool:
@@ -182,7 +198,8 @@ def _build_gargi(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz) ->
     zs = [terrain.sample(*_gargi_xy(u, v)) for u in (1.5, 48.0, 96.0) for v in (0.0, 47.0, GARGI_DEPTH_V)]
     z_bottom, z_floor = min(zs) - 1.5, max(zs) + 0.2
     z_roof = z_floor + GARGI_FLOORS * GARGI_STEP_M
-    wall, roof, well = color("stucco_cream"), srgb_hex_to_linear_rgba("#8F776A"), srgb_hex_to_linear_rgba("#4F3F38")
+    # Grey-taupe weathered concrete roofs with dark light-well slots (imagery), not chocolate brown
+    wall, roof, well = color("stucco_cream"), srgb_hex_to_linear_rgba("#AAA7A4"), srgb_hex_to_linear_rgba("#5A5450")
     for u0, u1, blocks in GARGI_HALVES:
         for v0, v1, light_well in blocks:
             rect = (u0, u1, v0, v1)
@@ -351,7 +368,7 @@ def _build_ashram_office(kit: Kit, rect: Rect, z_bottom: float, z_floor: float) 
     wall = color("stucco_cream")
     corridor_dark = srgb_hex_to_linear_rgba("#27303A")
     slab_band = srgb_hex_to_linear_rgba("#EAE5DC")
-    metal_roof = srgb_hex_to_linear_rgba("#A8B0B8")
+    metal_roof = srgb_hex_to_linear_rgba("#CDCCD6")  # pale grey metal sheet (imagery)
     terrace = srgb_hex_to_linear_rgba("#B7B5AE")
     stair_tile = srgb_hex_to_linear_rgba("#B56145")
 
