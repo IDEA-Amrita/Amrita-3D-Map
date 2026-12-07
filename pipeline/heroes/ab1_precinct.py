@@ -24,6 +24,7 @@ from hero_models.geom_helpers import (
     add_box_vc,
     add_cylinder_vc,
     add_gabled_roof_vc,
+    add_hipped_roof_vc,
     add_quad_vc,
     add_tri_vc,
     local_to_world_2d,
@@ -590,6 +591,80 @@ class _PrecinctBuilder:
             add_box_vc(self.bm, self.col, rx, ry, bgz + 0.44, bgz + 0.86, 0.85, 0.06, c_wood, c_wood, rot_rad=brot)
             self._add_rect_collider(bx, by, 1.1, 0.6, rot=brot)
 
+    def build_se_canteen_precinct(self) -> None:
+        """SE Main Canteen Perimeter: detailed `way/546394565` terracotta hall, slim `9f77c37c-c6e` utility shed,
+        paved access walk to Hall Rd, and draped service apron (`ab1_top_google.webp` & `se_canteen_sat.jpg`).
+        """
+        c_plinth = self._rgba(PLINTH_HEX)
+        c_wall = self._rgba(WALL_CREAM_HEX)
+        c_roof = self._rgba("#B85B40")
+        c_soffit = self._rgba(SOFFIT_HEX)
+        c_glass = self._rgba(GLASS_DARK_HEX)
+        c_metal = self._rgba("#B9BFC4")
+        c_steel = self._rgba(STEEL_DARK_HEX)
+
+        # 1. Rebuild `way/546394565` (349.2, -330.6, 27.4m x 8.1m) with stepped plinth, veranda bays & hipped terracotta roof
+        sx, sy, srot = 349.2, -330.6, 0.015
+        hx, hy = 13.7, 4.05
+        zs = [self.terrain.sample(*local_to_world_2d(sx, sy, lx, ly, srot)) for lx in (-hx, 0.0, hx) for ly in (-hy, hy)]
+        z_bot = min(zs) - 1.8
+        z_base = max(zs) + 0.35
+        z_eave = z_base + 3.45
+        z_peak = z_eave + 1.45
+        add_box_vc(self.bm, self.col, sx, sy, z_bot, z_base, hx + 0.35, hy + 0.35, c_plinth, c_wall, rot_rad=srot)
+        add_box_vc(self.bm, self.col, sx, sy, z_base, z_eave, hx, hy, c_wall, c_wall, rot_rad=srot)
+        # Spaced dark window/veranda bays along North & South facades
+        for side_y in (-hy - 0.04, hy + 0.04):
+            for lx in (-10.2, -5.2, 0.0, 5.2, 10.2):
+                wx, wy = local_to_world_2d(sx, sy, lx, side_y, srot)
+                add_box_vc(self.bm, self.col, wx, wy, z_base + 0.95, z_base + 2.35, 1.35, 0.05, c_glass, c_wall, rot_rad=srot)
+        add_hipped_roof_vc(
+            self.bm, self.col, sx, sy, z_eave, z_peak,
+            hx + 0.65, hy + 0.65, c_roof, rot_rad=srot, soffit_rgba=c_soffit,
+        )
+        # Draped north entry apron & connecting footpath to Hall Rd South
+        self.draped_rect(344.5, -324.8, 9.5, 2.2, srot, 0.17, PAVER_HEX, nx=3, ny=1)
+        self._add_rect_collider(344.5, -324.8, 10.0, 2.8, rot=srot)
+        self.draped_strip(
+            [(336.5, -324.8), (326.5, -321.5), (321.0, -320.5)],
+            half_w=1.25, lift=0.17, hex_col=PAVER_HEX, step_m=4.0, trim_w=0.16, trim_hex=PAVER_TRIM_HEX,
+        )
+        self._add_rect_collider(sx, sy, hx + 1.5, hy + 1.5, rot=srot)
+
+        # 2. Rebuild `overture/9f77c37c-c6e` true slender diagonal shed (375.5, -355.0, 19.0m x 5.2m, ~24 deg)
+        ux, uy, urot = 375.6, -355.0, math.radians(24.5)
+        uhx, uhy = 9.5, 2.6
+        uzs = [self.terrain.sample(*local_to_world_2d(ux, uy, lx, ly, urot)) for lx in (-uhx, uhx) for ly in (-uhy, uhy)]
+        uz_bot = min(uzs) - 1.5
+        uz_base = max(uzs) + 0.25
+        uz_eave = uz_base + 2.85
+        uz_peak = uz_eave + 0.95
+        add_box_vc(self.bm, self.col, ux, uy, uz_bot, uz_base, uhx + 0.2, uhy + 0.2, c_plinth, c_metal, rot_rad=urot)
+        add_box_vc(self.bm, self.col, ux, uy, uz_base, uz_eave, uhx, uhy, c_wall, c_wall, rot_rad=urot)
+        add_gabled_roof_vc(
+            self.bm, self.col, ux, uy, uz_eave, uz_peak,
+            uhx + 0.4, uhy + 0.4, c_metal, c_wall, rot_rad=urot, ridge_along_x=True, soffit_rgba=c_steel,
+        )
+        self._add_rect_collider(ux, uy, uhx + 1.2, uhy + 1.2, rot=urot)
+        # Subtle red-earth boundary track north of railway & past `9f77c37c-c6e` (matches `se_canteen_sat.jpg`)
+        self.draped_strip(
+            [(320.0, -378.0), (355.0, -376.5), (392.0, -374.5), (418.0, -372.5)],
+            half_w=1.8, lift=0.14, hex_col=RED_EARTH_HEX, step_m=8.0,
+        )
+        # Keep `way/546394564` collider clean
+        self._add_rect_collider(401.8, -281.7, 6.8, 6.6)
+
+        # 3. Flowering red gulmohar / flame trees (`shade=6`) immediately south/SE of `way/546394565` (`ab1_top_google.webp`)
+        for gx, gy, gsc in (
+            (338.8, -339.8, 1.18),
+            (346.2, -342.0, 1.26),
+            (354.5, -340.5, 1.22),
+            (366.8, -336.5, 1.16),
+            (367.4, -327.0, 1.12),
+            (356.0, -346.5, 1.15),
+        ):
+            self.hand_trees.append((gx, gy, 1, (gsc, gsc), 6))
+
     def populate_precinct_trees(self) -> None:
         """Restore lush Ettimadai workshop, Hall Rd, Staff Parking & Amriteshwari canopy (`0` GLB tris)."""
         # Import AB-1 garden fixed tree spots lazily to keep clear of south garden trees
@@ -597,7 +672,7 @@ class _PrecinctBuilder:
 
         existing_xy: list[tuple[float, float]] = [
             (t[0], t[1]) for t in hero_ab1_garden.TREE_SPOTS
-        ] + list(hero_ab1_garden.BELT_SPOTS)
+        ] + list(hero_ab1_garden.BELT_SPOTS) + [(t[0], t[1]) for t in self.hand_trees]
 
         def _point_in_ring(px: float, py: float, ring: list[tuple[float, float]]) -> bool:
             inside = False
@@ -743,6 +818,9 @@ class _PrecinctBuilder:
         # 6. Shankaracharya Park SW shade canopy enrichment (x=172..200, y=-354..-256)
         add_grid(173.0, -352.0, 199.0, -258.0, step_x=7.0, step_y=7.0, palm_mod=6, scale=(0.90, 1.24))
 
+        # 7. SE Main Canteen Perimeter, `way/546394565`, `way/546394564` & woodland border (x=325..428, y=-375..-250)
+        add_grid(326.0, -374.0, 428.0, -250.0, step_x=6.4, step_y=6.4, palm_mod=7, scale=(0.88, 1.25))
+
         for tx, ty, ttype, sc_rng, shade in candidates:
             if _tree_ok(tx, ty, min_sep=5.2):
                 self.hand_trees.append((tx, ty, ttype, sc_rng, shade))
@@ -769,5 +847,6 @@ def build_hero(context: dict[str, Any]) -> None:
     builder.build_viruksa_and_workshop_walks()
     builder.build_amriteshwari_canteen_plaza()
     builder.build_shankaracharya_park()
+    builder.build_se_canteen_precinct()
     builder.populate_precinct_trees()
     builder.finish(context)

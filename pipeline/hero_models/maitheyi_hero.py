@@ -331,12 +331,21 @@ def _entrance(b: _B, terrain: Any, z_ring_floor: float) -> None:
             else:
                 b.stucco(a, c, z_bottom, z_floor, floors, z_top, pitch=3.0)
         b.roof(ring, [], z_roof, z_top)
-    # Barrel-vaulted hall: cream walls, glazed south end under the arch, white vault running north-south
+    # Barrel-vaulted hall: stucco corner piers framing recessed glazed double doors + portico steps, white vault running north-south
     u0, u1, v0, v1 = VAULT
     z_eave = z_floor + 4.4
     b.wall((u0, v0), (u1, v0), z_bottom, z_floor, C["plinth"])
-    b.wall((u0, v0), (u1, v0), z_floor, z_floor + 3.4, C["glass_dark"])
-    b.wall((u0, v0), (u1, v0), z_floor + 3.4, z_eave, C["vault"])
+    b.wall((u0, v0), (u0 + 2.3, v0), z_floor, z_eave, C["wall"])
+    b.wall((u1 - 2.3, v0), (u1, v0), z_floor, z_eave, C["wall"])
+    b.wall((u0 + 2.3, v0), (u1 - 2.3, v0), z_floor, z_floor + 2.8, C["wall_shade"])
+    b.wall((u0 + 2.3, v0), (u1 - 2.3, v0), z_floor + 2.8, z_eave, C["vault"])
+    b.k.strip_window((u0 + 2.3, v0), (u1 - 2.3, v0), 0.7, 3.0, z_floor + 0.25, z_floor + 2.6)
+    b.k.strip_window((u0 + 2.3, v0), (u1 - 2.3, v0), 3.4, 5.7, z_floor + 0.25, z_floor + 2.6)
+    b.k.strip((u0 + 2.3, v0), (u1 - 2.3, v0), 2.95, 3.45, z_floor, z_floor + 2.85, C["cap"], proud=0.14)
+    b.k.strip((u0 + 2.3, v0), (u1 - 2.3, v0), 0.2, 6.2, z_floor + 2.65, z_floor + 2.95, C["cap"], proud=0.18)
+    # Stone entry steps & portico apron aligning straight onto `road/maitheyi-entrance-walk`
+    b.box((u0 + 2.0, u1 - 2.0, v0 - 2.2, v0), z_bottom, z_floor - 0.15, C["plinth"], C["roof"])
+    b.box((u0 + 2.4, u1 - 2.4, v0 - 1.2, v0), z_floor - 0.15, z_floor + 0.05, C["plinth"], C["cap"])
     for a, c in (((u1, v0), (u1, v1)), ((u0, v1), (u0, v0))):
         b.wall(a, c, z_bottom, z_floor, C["plinth"])
         b.wall(a, c, z_floor, z_eave, C["wall"])

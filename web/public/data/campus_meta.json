@@ -28,11 +28,11 @@
     "buildings": 56,
     "namedBuildings": 55,
     "bridges": 2,
-    "inspectables": 142,
-    "trees": 3282,
-    "palms": 338,
-    "canopy": 2944,
-    "overtureBuildings": 41,
+    "inspectables": 143,
+    "trees": 3260,
+    "palms": 336,
+    "canopy": 2924,
+    "overtureBuildings": 43,
     "overturePlaces": 17,
     "unmatchedPois": 2
   },
@@ -73,7 +73,7 @@
           "rawCategory": "campus_building"
         }
       ],
-      "nearestNodeId": 823
+      "nearestNodeId": 827
     },
     {
       "id": "way/380702789",
@@ -189,7 +189,7 @@
       ],
       "rawTags": {},
       "subtitle": "Amrita School of Artificial Intelligence",
-      "nearestNodeId": 764
+      "nearestNodeId": 767
     },
     {
       "id": "way/1256941484",
@@ -257,7 +257,7 @@
       ],
       "rawTags": {},
       "subtitle": "Department of Aerospace & Mechanical Engineering",
-      "nearestNodeId": 427
+      "nearestNodeId": 429
     },
     {
       "id": "way/380925379",
@@ -397,7 +397,7 @@
         "building": "university"
       },
       "subtitle": "General Store, 24h Pharmacy, Medical Aid & Student Amenities",
-      "nearestNodeId": 706
+      "nearestNodeId": 709
     },
     {
       "id": "way/531394576",
@@ -436,7 +436,7 @@
         "religion": "hindu"
       },
       "subtitle": "Campus Temple Shrine & Prayer Courtyard",
-      "nearestNodeId": 899
+      "nearestNodeId": 902
     },
     {
       "id": "way/380829419",
@@ -497,7 +497,7 @@
         "operator": "Amrita Vishwa Vidyapeetham University",
         "tourism": "guest_house"
       },
-      "nearestNodeId": 581
+      "nearestNodeId": 584
     },
     {
       "id": "way/380829758",
@@ -531,7 +531,7 @@
         "name": "Auditorium"
       },
       "subtitle": "Open-sided convocation and event hall",
-      "nearestNodeId": 629
+      "nearestNodeId": 632
     },
     {
       "id": "way/380829759",
@@ -569,7 +569,7 @@
           "rawCategory": "college_university"
         }
       ],
-      "nearestNodeId": 632
+      "nearestNodeId": 635
     },
     {
       "id": "way/380925370",
@@ -586,20 +586,20 @@
       "floors": 4,
       "heightM": 14.4,
       "center": [
-        353.887,
-        10.085,
-        241.25
+        347.686,
+        10.45,
+        246.911
       ],
-      "boundingRadius": 26.67,
+      "boundingRadius": 30.54,
       "latLon": [
-        10.900533,
-        76.903837
+        10.900482,
+        76.903781
       ],
       "rawTags": {
         "building": "university",
         "name": "Amriteshwari Hall"
       },
-      "nearestNodeId": 431
+      "nearestNodeId": 415
     },
     {
       "id": "way/380926301",
@@ -634,7 +634,7 @@
         "building": "university"
       },
       "subtitle": "Festival Hall & Student Activity Center",
-      "nearestNodeId": 922
+      "nearestNodeId": 925
     },
     {
       "id": "way/380829426",
@@ -699,7 +699,7 @@
         "overture_id": "5d5587c9-1c13-43d5-aa0d-bb46bfcdd6ac"
       },
       "subtitle": "Ashram Store & Utility Cottage along Store Shortcut",
-      "nearestNodeId": 908
+      "nearestNodeId": 911
     },
     {
       "id": "way/546394566",
@@ -733,7 +733,7 @@
         "building": "residential"
       },
       "subtitle": "Mata Amritanandamayi Math — Amrita Ashram Office & Quarters",
-      "nearestNodeId": 893
+      "nearestNodeId": 896
     },
     {
       "id": "way/546394567",
@@ -766,7 +766,7 @@
         "building": "residential"
       },
       "subtitle": "Amrita Ashram Staff Quarters & Two-Wheeler Shed",
-      "nearestNodeId": 895
+      "nearestNodeId": 898
     },
     {
       "id": "custom/bhrigu-bhavanam-east",
@@ -794,7 +794,7 @@
         76.9063
       ],
       "rawTags": {},
-      "nearestNodeId": 749
+      "nearestNodeId": 752
     },
     {
       "id": "custom/bhrigu-bhavanam-north",
@@ -823,7 +823,7 @@
       ],
       "rawTags": {},
       "subtitle": "Boys hostel north of Kashyapa Bhavanam",
-      "nearestNodeId": 755
+      "nearestNodeId": 758
     },
     {
       "id": "custom/bhrigu-bhavanam-south",
@@ -851,7 +851,7 @@
         76.90595
       ],
       "rawTags": {},
-      "nearestNodeId": 749
+      "nearestNodeId": 752
     },
     {
       "id": "custom/bhrigu-bhavanam-west",
@@ -879,7 +879,7 @@
         76.905615
       ],
       "rawTags": {},
-      "nearestNodeId": 755
+      "nearestNodeId": 758
     },
     {
       "id": "way/380702809",
@@ -914,7 +914,7 @@
         "name": "Central Kitchen"
       },
       "subtitle": "Campus Central Dining Kitchen & Stores",
-      "nearestNodeId": 709
+      "nearestNodeId": 712
     },
     {
       "id": "way/380702810",
@@ -947,7 +947,7 @@
         "building": "university"
       },
       "subtitle": "Steam Cooking & Kitchen Service Wing",
-      "nearestNodeId": 709
+      "nearestNodeId": 712
     },
     {
       "id": "way/380702790",
@@ -1031,7 +1031,7 @@
           "rawCategory": "medical_supply_store"
         }
       ],
-      "nearestNodeId": 845
+      "nearestNodeId": 849
     },
     {
       "id": "way/380829757",
@@ -1261,7 +1261,7 @@
         "name": "IT Canteen"
       },
       "subtitle": "AB-2 IT Canteen: single-storey dining hall with garden seating",
-      "nearestNodeId": 774
+      "nearestNodeId": 777
     },
     {
       "id": "way/380925373",
@@ -1294,7 +1294,7 @@
         "building": "university"
       },
       "subtitle": "Yagnavalkya Bhavanam dining hall",
-      "nearestNodeId": 465
+      "nearestNodeId": 467
     },
     {
       "id": "way/380926300",
@@ -1332,7 +1332,7 @@
         "building": "university"
       },
       "subtitle": "1-Floor Machine Shop & Production Sheds",
-      "nearestNodeId": 850
+      "nearestNodeId": 854
     },
     {
       "id": "way/546394562",
@@ -1349,21 +1349,21 @@
       "floors": 2,
       "heightM": 7.2,
       "center": [
-        347.731,
-        7.095,
-        285.783
+        350.831,
+        5.797,
+        282.483
       ],
-      "boundingRadius": 38.29,
+      "boundingRadius": 36.21,
       "latLon": [
-        10.900133,
-        76.903781
+        10.900162,
+        76.903809
       ],
       "rawTags": {
         "amenity": "restaurant",
         "building": "yes",
         "name": "Main Canteen"
       },
-      "nearestNodeId": 856
+      "nearestNodeId": 415
     },
     {
       "id": "way/380702807",
@@ -1406,7 +1406,7 @@
           "rawCategory": "hostel"
         }
       ],
-      "nearestNodeId": 813
+      "nearestNodeId": 816
     },
     {
       "id": "way/380829760",
@@ -1440,7 +1440,7 @@
         "name": "MBA Canteen"
       },
       "subtitle": "ASB Canteen",
-      "nearestNodeId": 629
+      "nearestNodeId": 632
     },
     {
       "id": "way/380925380",
@@ -1511,7 +1511,7 @@
         "name": "Nachiketas Bhavanam",
         "tourism": "hostel"
       },
-      "nearestNodeId": 420
+      "nearestNodeId": 422
     },
     {
       "id": "custom/hostel-south-of-nataraja",
@@ -1638,7 +1638,7 @@
         "building": "university"
       },
       "subtitle": "Senior Faculty Residence East of Link Road",
-      "nearestNodeId": 713
+      "nearestNodeId": 716
     },
     {
       "id": "overture/92ed51bd-ee0",
@@ -1672,7 +1672,7 @@
         "overture_id": "92ed51bd-ee03-4a55-bd37-155b9a647a92"
       },
       "subtitle": "Campus Ambulance Yard & Stores Parking Shed",
-      "nearestNodeId": 910
+      "nearestNodeId": 913
     },
     {
       "id": "way/380829425",
@@ -1733,7 +1733,7 @@
         "name": "Vyasa Maharishi Bhavanam",
         "tourism": "hostel"
       },
-      "nearestNodeId": 611
+      "nearestNodeId": 614
     },
     {
       "id": "way/380925366",
@@ -1772,7 +1772,7 @@
           "rawCategory": "college_university"
         }
       ],
-      "nearestNodeId": 457
+      "nearestNodeId": 459
     },
     {
       "id": "hero/main-gate",
@@ -1871,7 +1871,7 @@
       "rawTags": {
         "hero": "hero/students-parking"
       },
-      "nearestNodeId": 735
+      "nearestNodeId": 738
     },
     {
       "id": "way/531088187",
@@ -1910,7 +1910,7 @@
         "hero": "way/531088187"
       },
       "subtitle": "Amrita Nagar Post Office, Dhanlaxmi Bank (AIT Branch) & Campus Offices",
-      "nearestNodeId": 738
+      "nearestNodeId": 741
     },
     {
       "id": "hero/visitor-parking",
@@ -1943,7 +1943,7 @@
         "hero": "hero/visitor-parking"
       },
       "subtitle": "Main Gate Courtyard beside Dhanlaxmi Bank & Post Office",
-      "nearestNodeId": 740
+      "nearestNodeId": 743
     }
   ],
   "inspectables": [
@@ -5383,14 +5383,14 @@
       "floors": 4,
       "heightM": 14.4,
       "center": [
-        353.887,
-        10.085,
-        241.25
+        347.686,
+        10.45,
+        246.911
       ],
-      "boundingRadius": 26.67,
+      "boundingRadius": 30.54,
       "latLon": [
-        10.900533,
-        76.903837
+        10.900482,
+        76.903781
       ],
       "rawTags": {
         "building": "university",
@@ -5398,59 +5398,79 @@
       },
       "kind": "building",
       "boundsXZ": [
-        332.0,
-        231.0,
-        375.5,
-        251.5
+        324.6,
+        234.8,
+        369.9,
+        258.6
       ],
       "footprintXZ": [
         [
-          375.5,
-          251.5
+          369.9,
+          255.2
         ],
         [
-          375.5,
-          231.0
+          368.1,
+          234.8
         ],
         [
-          335.5,
-          231.0
+          329.1,
+          238.3
         ],
         [
-          334.2,
-          231.3
+          327.4,
+          238.9
         ],
         [
-          333.0,
-          232.0
+          326.3,
+          240.3
         ],
         [
-          332.3,
-          233.2
+          326.0,
+          242.0
         ],
         [
-          332.0,
-          234.5
+          326.0,
+          242.0
         ],
         [
-          332.0,
-          248.0
+          326.2,
+          245.0
         ],
         [
-          332.3,
-          249.3
+          324.9,
+          246.8
         ],
         [
-          333.0,
-          250.5
+          324.6,
+          249.0
         ],
         [
-          334.2,
-          251.2
+          325.3,
+          251.1
         ],
         [
-          335.5,
-          251.5
+          326.9,
+          252.6
+        ],
+        [
+          327.2,
+          255.6
+        ],
+        [
+          327.8,
+          257.2
+        ],
+        [
+          329.1,
+          258.4
+        ],
+        [
+          330.9,
+          258.6
+        ],
+        [
+          330.9,
+          258.6
         ]
       ]
     },
@@ -7281,14 +7301,14 @@
       "floors": 2,
       "heightM": 7.2,
       "center": [
-        347.731,
-        7.095,
-        285.783
+        350.831,
+        5.797,
+        282.483
       ],
-      "boundingRadius": 38.29,
+      "boundingRadius": 36.21,
       "latLon": [
-        10.900133,
-        76.903781
+        10.900162,
+        76.903809
       ],
       "rawTags": {
         "amenity": "restaurant",
@@ -7297,51 +7317,51 @@
       },
       "kind": "building",
       "boundsXZ": [
-        329.0,
-        273.1,
-        361.9,
-        298.4
+        332.1,
+        269.8,
+        365.0,
+        295.1
       ],
       "footprintXZ": [
         [
-          329.0,
-          283.9
+          332.1,
+          280.6
         ],
         [
-          329.6,
-          290.3
+          332.7,
+          287.0
         ],
         [
-          335.2,
-          290.3
+          338.3,
+          287.0
         ],
         [
-          343.4,
-          298.4
+          346.5,
+          295.1
         ],
         [
-          355.1,
-          298.3
+          358.2,
+          295.0
         ],
         [
-          361.9,
-          290.7
+          365.0,
+          287.4
         ],
         [
-          361.5,
+          364.6,
+          276.7
+        ],
+        [
+          358.6,
+          269.8
+        ],
+        [
+          346.2,
+          269.8
+        ],
+        [
+          337.5,
           280.0
-        ],
-        [
-          355.5,
-          273.1
-        ],
-        [
-          343.1,
-          273.1
-        ],
-        [
-          334.4,
-          283.3
         ]
       ]
     },
@@ -7362,7 +7382,7 @@
       "heightM": 3.6,
       "center": [
         402.052,
-        3.091,
+        3.09,
         281.773
       ],
       "boundingRadius": 9.42,
@@ -7396,58 +7416,6 @@
       ],
       "rawTags": {
         "amenity": "toilets",
-        "building": "yes"
-      }
-    },
-    {
-      "id": "way/546394565",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (way/546394565)",
-      "source": "osm",
-      "isNamed": false,
-      "category": "default",
-      "tags": [
-        "default"
-      ],
-      "departments": [],
-      "floors": 2,
-      "heightM": 7.2,
-      "center": [
-        349.329,
-        1.12,
-        330.541
-      ],
-      "boundingRadius": 15.76,
-      "latLon": [
-        10.899731,
-        76.903796
-      ],
-      "boundsXZ": [
-        335.5,
-        326.5,
-        362.9,
-        334.5
-      ],
-      "footprintXZ": [
-        [
-          335.5,
-          327.0
-        ],
-        [
-          335.8,
-          334.5
-        ],
-        [
-          362.9,
-          334.2
-        ],
-        [
-          362.9,
-          326.5
-        ]
-      ],
-      "rawTags": {
         "building": "yes"
       }
     },
@@ -8183,6 +8151,68 @@
         "building": "yes",
         "source": "Google Open Buildings",
         "overture_id": "52696dc5-203b-4328-bb45-1d44dbe553f2"
+      }
+    },
+    {
+      "id": "overture/e5145467-516",
+      "meshName": "STATIC_Buildings",
+      "kind": "building",
+      "name": "Unnamed Structure (overture/e5145467-516)",
+      "source": "overture",
+      "isNamed": false,
+      "category": "default",
+      "tags": [
+        "default"
+      ],
+      "departments": [],
+      "floors": 1,
+      "heightM": 5.4,
+      "center": [
+        17.391,
+        -10.336,
+        544.462
+      ],
+      "boundingRadius": 15.89,
+      "latLon": [
+        10.897809,
+        76.900759
+      ],
+      "boundsXZ": [
+        7.3,
+        532.0,
+        27.2,
+        555.4
+      ],
+      "footprintXZ": [
+        [
+          9.0,
+          555.4
+        ],
+        [
+          27.2,
+          553.8
+        ],
+        [
+          25.3,
+          532.0
+        ],
+        [
+          21.7,
+          532.3
+        ],
+        [
+          21.9,
+          534.3
+        ],
+        [
+          7.3,
+          535.6
+        ]
+      ],
+      "rawTags": {
+        "building": "yes",
+        "source": "Google Open Buildings",
+        "overture_id": "e5145467-5162-4ac9-8481-ca80da531887"
       }
     },
     {
@@ -8922,60 +8952,6 @@
       }
     },
     {
-      "id": "overture/9f77c37c-c6e",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (overture/9f77c37c-c6e)",
-      "source": "overture",
-      "isNamed": false,
-      "category": "default",
-      "tags": [
-        "default"
-      ],
-      "departments": [],
-      "floors": 1,
-      "heightM": 3.6,
-      "center": [
-        376.136,
-        -0.706,
-        354.976
-      ],
-      "boundingRadius": 14.06,
-      "latLon": [
-        10.899511,
-        76.904041
-      ],
-      "boundsXZ": [
-        363.3,
-        347.0,
-        389.0,
-        362.9
-      ],
-      "footprintXZ": [
-        [
-          363.3,
-          357.7
-        ],
-        [
-          365.6,
-          362.9
-        ],
-        [
-          389.0,
-          352.2
-        ],
-        [
-          386.7,
-          347.0
-        ]
-      ],
-      "rawTags": {
-        "building": "yes",
-        "source": "Google Open Buildings",
-        "overture_id": "9f77c37c-c6e4-49c4-9255-cc226c9b774e"
-      }
-    },
-    {
       "id": "overture/1dc1a1ef-216",
       "meshName": "STATIC_Buildings",
       "kind": "building",
@@ -9027,60 +9003,6 @@
         "building": "yes",
         "source": "Google Open Buildings",
         "overture_id": "1dc1a1ef-216c-4cdb-9442-c8c98f5ebd42"
-      }
-    },
-    {
-      "id": "overture/3bb1272a-3ac",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (overture/3bb1272a-3ac)",
-      "source": "overture",
-      "isNamed": false,
-      "category": "default",
-      "tags": [
-        "default"
-      ],
-      "departments": [],
-      "floors": 1,
-      "heightM": 3.6,
-      "center": [
-        398.676,
-        -0.839,
-        343.994
-      ],
-      "boundingRadius": 13.85,
-      "latLon": [
-        10.89961,
-        76.904247
-      ],
-      "boundsXZ": [
-        386.1,
-        336.3,
-        411.3,
-        351.7
-      ],
-      "footprintXZ": [
-        [
-          388.3,
-          351.7
-        ],
-        [
-          411.3,
-          341.5
-        ],
-        [
-          409.0,
-          336.3
-        ],
-        [
-          386.1,
-          346.5
-        ]
-      ],
-      "rawTags": {
-        "building": "yes",
-        "source": "Google Open Buildings",
-        "overture_id": "3bb1272a-3ac6-49a3-9bbc-b9ebde97bd50"
       }
     },
     {
@@ -9463,6 +9385,60 @@
         "building": "yes",
         "source": "Google Open Buildings",
         "overture_id": "312f40d8-b852-43f2-8e59-b6c0e01d455f"
+      }
+    },
+    {
+      "id": "overture/89ca4b3e-435",
+      "meshName": "STATIC_Buildings",
+      "kind": "building",
+      "name": "Unnamed Structure (overture/89ca4b3e-435)",
+      "source": "overture",
+      "isNamed": false,
+      "category": "default",
+      "tags": [
+        "default"
+      ],
+      "departments": [],
+      "floors": 1,
+      "heightM": 3.8,
+      "center": [
+        -72.836,
+        -13.525,
+        553.063
+      ],
+      "boundingRadius": 10.52,
+      "latLon": [
+        10.897732,
+        76.899934
+      ],
+      "boundsXZ": [
+        -76.5,
+        544.3,
+        -69.2,
+        561.8
+      ],
+      "footprintXZ": [
+        [
+          -75.9,
+          561.8
+        ],
+        [
+          -69.2,
+          561.6
+        ],
+        [
+          -69.7,
+          544.3
+        ],
+        [
+          -76.5,
+          544.5
+        ]
+      ],
+      "rawTags": {
+        "building": "yes",
+        "source": "Google Open Buildings",
+        "overture_id": "89ca4b3e-4353-48dd-9dee-701e8931f9b5"
       }
     },
     {
@@ -10278,6 +10254,114 @@
         "building": "yes",
         "source": "Google Open Buildings",
         "overture_id": "9778816d-ac17-4786-bc88-2634aef6e4ed"
+      }
+    },
+    {
+      "id": "overture/a3e0a9c6-956",
+      "meshName": "STATIC_Buildings",
+      "kind": "building",
+      "name": "Unnamed Structure (overture/a3e0a9c6-956)",
+      "source": "overture",
+      "isNamed": false,
+      "category": "default",
+      "tags": [
+        "default"
+      ],
+      "departments": [],
+      "floors": 1,
+      "heightM": 3.8,
+      "center": [
+        -24.6,
+        -12.036,
+        525.517
+      ],
+      "boundingRadius": 6.66,
+      "latLon": [
+        10.897979,
+        76.900375
+      ],
+      "boundsXZ": [
+        -28.6,
+        523.7,
+        -20.6,
+        527.3
+      ],
+      "footprintXZ": [
+        [
+          -28.6,
+          527.3
+        ],
+        [
+          -20.6,
+          527.2
+        ],
+        [
+          -20.6,
+          523.7
+        ],
+        [
+          -28.6,
+          523.9
+        ]
+      ],
+      "rawTags": {
+        "building": "yes",
+        "source": "Google Open Buildings",
+        "overture_id": "a3e0a9c6-9562-4c90-bc6f-539148dfda30"
+      }
+    },
+    {
+      "id": "overture/a4893af1-a13",
+      "meshName": "STATIC_Buildings",
+      "kind": "building",
+      "name": "Unnamed Structure (overture/a4893af1-a13)",
+      "source": "overture",
+      "isNamed": false,
+      "category": "default",
+      "tags": [
+        "default"
+      ],
+      "departments": [],
+      "floors": 1,
+      "heightM": 3.8,
+      "center": [
+        -28.341,
+        -12.16,
+        514.968
+      ],
+      "boundingRadius": 6.18,
+      "latLon": [
+        10.898074,
+        76.900341
+      ],
+      "boundsXZ": [
+        -30.1,
+        511.7,
+        -26.6,
+        518.3
+      ],
+      "footprintXZ": [
+        [
+          -30.0,
+          518.3
+        ],
+        [
+          -26.6,
+          518.2
+        ],
+        [
+          -26.7,
+          511.7
+        ],
+        [
+          -30.1,
+          511.7
+        ]
+      ],
+      "rawTags": {
+        "building": "yes",
+        "source": "Google Open Buildings",
+        "overture_id": "a4893af1-a13e-4054-a2b9-a64f1e59b14f"
       }
     },
     {

@@ -92,7 +92,7 @@ EXTEND_MOUNTAIN_M = (60.0, 140.0, 240.0, 380.0, 540.0, 740.0, 980.0, 1250.0)
 GARDEN_PALM_SHADE, GARDEN_TREE_SHADE = 5, 4  # light greens in the web viewer's tree palettes
 TARGET_TREE_COUNT = 2800
 MIN_TREE_COUNT = 2520
-MAX_TREE_COUNT = 3400  # headroom above the scatter target for hand-placed site trees and hero tree zones
+MAX_TREE_COUNT = 3700  # headroom above the scatter target for hand-placed site trees and hero tree zones
 
 # Amrita South Indian institutional maquette palette (sRGB hex, sampled from reference photos)
 PALETTE: dict[str, str] = {
@@ -2230,6 +2230,11 @@ def _compute_building_floors_and_height(category: str, area_m2: float, rec: dict
         f = min(8, max(1, int(round(h / FLOOR_HEIGHT_M))))
         return f, round(h, 2)
 
+    if fid == "overture/e5145467-516":
+        return 1, 5.4
+    if fid in ("overture/89ca4b3e-435", "overture/a4893af1-a13", "overture/a3e0a9c6-956"):
+        return 1, 3.8
+
     if category == "academic":
         f = 4 if area_m2 >= 2200.0 else 3 if area_m2 >= 750.0 else 2
         return f, round(f * FLOOR_HEIGHT_M, 2)
@@ -2332,11 +2337,17 @@ def _prepare_building_records(
             }
         )
 
+    south_gate_ov_ids = frozenset({
+        "overture/e5145467-516",
+        "overture/89ca4b3e-435",
+        "overture/a4893af1-a13",
+        "overture/a3e0a9c6-956",
+    })
     for feat in ov_new_buildings:
-        props = feat.get("properties") or {}
-        if not props.get("include_in_scene"):
-            continue
         fid = str(feat.get("id") or "")
+        props = feat.get("properties") or {}
+        if not props.get("include_in_scene") and fid not in south_gate_ov_ids:
+            continue
         if not fid:
             continue
         tags = dict(props.get("tags") or {})
@@ -3144,6 +3155,7 @@ def build_buildings(
     list[dict[str, Any]],
     list[tuple[tuple[float, float, float, float], list[list[tuple[float, float]]]]],
     list[tuple[tuple[float, float, float, float], list[list[tuple[float, float]]]]],
+    list[tuple[tuple[float, float, float, float], list[list[tuple[float, float]]]]],
     list[list[tuple[float, float]]],
 ]:
     """Build clickable named BLDG_* landmarks, STATIC_Buildings, elevated BRIDGE_* walkways, and 60/40 WindowGlass."""
@@ -3175,6 +3187,7 @@ def build_buildings(
     inspectables: list[dict[str, Any]] = []
     solid_colliders: list[tuple[tuple[float, float, float, float], list[list[tuple[float, float]]]]] = []
     courtyard_polys: list[tuple[tuple[float, float, float, float], list[list[tuple[float, float]]]]] = []
+    terrain_courtyard_polys: list[tuple[tuple[float, float, float, float], list[list[tuple[float, float]]]]] = []
     courtyard_lawns: list[list[tuple[float, float]]] = []
     used_mesh_names: set[str] = set()
 
@@ -3208,6 +3221,7 @@ def build_buildings(
             rail_lines,
             pad_m=8.0,
             rail_margin_m=8.0,
+            allow_south_gate_corridor=True,
         ):
             continue
 
@@ -3293,7 +3307,10 @@ def build_buildings(
                     for lot in gauthama_hero.parking_rings():
                         solid_colliders.append((bbox_of_ring(lot), [lot]))
                 if category in {"academic", "landmark"} and fid != HERO_AB1_ID:
-                    courtyard_polys.append(((bx0 - 24.0, by0 - 24.0, bx1 + 24.0, by1 + 24.0), [outer_ring]))
+                    entry_cp = ((bx0 - 24.0, by0 - 24.0, bx1 + 24.0, by1 + 24.0), [outer_ring])
+                    courtyard_polys.append(entry_cp)
+                    if fid not in scatter_legacy.SCATTER_ONLY_IDS:
+                        terrain_courtyard_polys.append(entry_cp)
 
         if fid in scatter_legacy.SCATTER_ONLY_IDS:
             continue  # replaced by a hero; kept only so the tree scatter stays unchanged (scatter_legacy.py)
@@ -3307,6 +3324,9 @@ def build_buildings(
         )
         roof_hex = str(
             rec.get("roof_color")
+            or ("#C2C8CE" if fid == "overture/e5145467-516"
+                else "#B8664B" if fid in ("way/546394564", "overture/a4893af1-a13", "overture/a3e0a9c6-956", "overture/89ca4b3e-435")
+                else None)
             or yagnavalkya_area_hero.get_roof_hex(fid)
             or gargi_area_hero.get_roof_hex(fid)
             or amenity_area_hero.get_roof_hex(fid)
@@ -3488,7 +3508,7 @@ def build_buildings(
         win_dark_bm.free()
 
     meta_buildings.sort(key=lambda b: (not b["isNamed"], b["name"].lower(), b["id"]))
-    return meta_buildings, inspectables, solid_colliders, courtyard_polys, courtyard_lawns
+    return meta_buildings, inspectables, solid_colliders, courtyard_polys, terrain_courtyard_polys, courtyard_lawns
 
 
 def generate_trees_data(
@@ -4030,7 +4050,7 @@ def main() -> None:
     )
 
     print("Building campus-filtered Amrita blocks, spaced window bays, hero landmarks & skybridge...")
-    meta_buildings, inspectables, solid_colliders, courtyard_polys, courtyard_lawns = build_buildings(
+    meta_buildings, inspectables, solid_colliders, courtyard_polys, terrain_courtyard_polys, courtyard_lawns = build_buildings(
         by_layer["building"],
         overrides,
         terrain,
@@ -4062,7 +4082,7 @@ def main() -> None:
     _, green_entries = build_terrain_object(
         terrain,
         by_layer["green"],
-        courtyard_polys,
+        terrain_courtyard_polys,
         road_colliders,
         mat_terrain_ground,
         mat_terrain_skirt,

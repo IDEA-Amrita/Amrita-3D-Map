@@ -14,8 +14,8 @@ import bmesh
 import bpy
 import mathutils
 
-PALM_SHADES = ("#3E663A", "#497141", "#355934", "#557A46")
-CANOPY_SHADES = ("#2F5534", "#3E623B", "#4B693D", "#2A4A30")
+PALM_SHADES = ("#3E663A", "#497141", "#355934", "#557A46", "#69A63C", "#82BC46")
+CANOPY_SHADES = ("#2F5534", "#3E623B", "#4B693D", "#2A4A30", "#5B9038", "#79AE40", "#A9532F", "#6F6A37")
 
 
 def _hex_to_lin_rgba(hex_str: str) -> tuple[float, float, float, float]:
@@ -80,15 +80,14 @@ def _spawn_preview_trees(scene: bpy.types.Scene, cx: float, cy: float, max_dist:
         if (bx - cx) ** 2 + (by - cy) ** 2 > max_d2:
             continue
         sc_f = float(sc)
-        shade_idx = int(shade) % 4
         if int(ttype) == 0:
             _add_trunk(bx, by, bz, bz + 7.6 * sc_f, 0.22 * sc_f, c_trunk_palm)
-            pcol = palm_cols[shade_idx]
+            pcol = palm_cols[int(shade) % len(palm_cols)]
             cz = bz + 7.8 * sc_f
             _emit_octa_blob(bx, by, cz, 2.15 * sc_f, 2.15 * sc_f, 0.78 * sc_f, pcol)
         else:
             _add_trunk(bx, by, bz, bz + 2.8 * sc_f, 0.26 * sc_f, c_trunk_canopy)
-            ccol = canopy_cols[shade_idx]
+            ccol = canopy_cols[int(shade) % len(canopy_cols)]
             ca, sa = math.cos(float(rot_y)), math.sin(float(rot_y))
             for rad, lx, lz, ly, sy in (
                 (2.05, 0.0, 4.35, 0.0, 0.88),

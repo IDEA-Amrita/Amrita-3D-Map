@@ -367,6 +367,11 @@ def rail_north_y_at_x(
     return None
 
 
+def is_in_south_gate_corridor(x: float, y: float) -> bool:
+    """Bounded Main Entrance approach & Bus Compound corridor south of the railway line."""
+    return (-80.0 <= x <= 42.0) and (-575.0 <= y <= -405.0)
+
+
 def is_point_in_campus(
     x: float,
     y: float,
@@ -374,8 +379,12 @@ def is_point_in_campus(
     rail_lines: list[list[tuple[float, float]]],
     pad_m: float = 8.0,
     rail_margin_m: float = 8.0,
+    allow_south_gate_corridor: bool = False,
 ) -> bool:
     """Check whether Blender (x, y) lies inside campus boundary (+pad) and north of railway."""
+    if allow_south_gate_corridor and is_in_south_gate_corridor(x, y):
+        return True
+
     if boundary_ring:
         inside_bound = point_in_ring_2d(x, y, boundary_ring) or (
             dist_point_to_ring_2d(x, y, boundary_ring) <= pad_m

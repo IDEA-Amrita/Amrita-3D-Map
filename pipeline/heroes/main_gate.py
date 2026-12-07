@@ -333,6 +333,7 @@ def _build_site_crossing_and_wall(terrain: Any, mat: bpy.types.Material) -> None
     # 1. Railway level crossing (rails at y -408.3 / -417.2): warning posts, lifting-barrier gates on both
     #    approaches, and the approach road extended south of the tracks (campus roads stop at the rails)
     _append_south_approach_road(bm, col_layer, terrain)
+    _append_south_rail_corridor(bm, col_layer, terrain)
     _add_level_crossing_gate(bm, col_layer, terrain, -51.85, -403.0, -1.0)  # north approach, arm spans west
     _add_level_crossing_gate(bm, col_layer, terrain, -59.35, -422.4, 1.0)   # south approach, arm spans east
     for lx, ly in ((-55.55, -420.5), (-55.55, -404.2)):
@@ -342,10 +343,11 @@ def _build_site_crossing_and_wall(terrain: Any, mat: bpy.types.Material) -> None
             add_box_vc(bm, col_layer, bx, by, bz - 0.4, bz + 0.9, 0.16, 0.16, c_dark, c_stripe)
             add_box_vc(bm, col_layer, bx, by, bz + 0.9, bz + 1.45, 0.18, 0.18, c_stripe, c_dark)
 
-    # 2. Continuous Campus Compound Wall parallel to the northern railway tracks (gap [-63.2 .. -47.8] at Main Gate)
-    for x0, x1 in ((-165.0, -63.2), (-47.8, 122.0)):
+    # 2. Continuous Campus Compound Wall parallel to the northern railway tracks (gap [-63.2 .. -47.8] at Main Gate,
+    #    extending eastward past Tennis Courts, AB-1 Garden, and Main Canteen SE)
+    for x0, x1, bay_w in ((-165.0, -63.2, 14.0), (-47.8, 122.0, 14.0), (122.0, 415.0, 22.0)):
         span = x1 - x0
-        steps = max(2, int(round(span / 14.0)))
+        steps = max(2, int(round(span / bay_w)))
         dx_step = span / steps
         for i in range(steps):
             xa = x0 + i * dx_step
@@ -382,6 +384,167 @@ def _build_site_crossing_and_wall(terrain: Any, mat: bpy.types.Material) -> None
     _append_south_kerb_fence(bm, col_layer, terrain)
 
     _link_bmesh_object("GROUND_MainGateSite", bm, mat)
+
+
+def _append_south_rail_corridor(bm: bmesh.types.BMesh, col_layer: Any, terrain: Any) -> None:
+    """South-of-railway entrance corridor: E-W southern access road, walled sandy Bus & Overflow Parking
+    Compound (`south_of_rail_sat.jpg`), covered bus bay shelter, internal south utility enclosure, and parked buses.
+    """
+    c_asphalt = srgb_hex_to_linear_rgba("#9EA4AB")
+    c_kerbs = (srgb_hex_to_linear_rgba("#2C3035"), srgb_hex_to_linear_rgba("#E5C544"))
+    c_sand = srgb_hex_to_linear_rgba("#C8BC9F")
+    c_sand_wear = srgb_hex_to_linear_rgba("#B2A68C")
+    c_skirt = srgb_hex_to_linear_rgba("#8F8571")
+    c_wall = srgb_hex_to_linear_rgba(HERO_PALETTE["stucco_cream"])
+    c_brick = srgb_hex_to_linear_rgba("#A65E44")
+    c_coping = srgb_hex_to_linear_rgba("#9E5B42")
+    c_metal_roof = srgb_hex_to_linear_rgba("#C2C7CC")
+    c_metal_under = srgb_hex_to_linear_rgba("#8C9299")
+    c_steel = srgb_hex_to_linear_rgba("#383E46")
+    c_pad = srgb_hex_to_linear_rgba("#B2AEA6")
+    c_bus_yellow = srgb_hex_to_linear_rgba("#E2A822")
+    c_bus_roof = srgb_hex_to_linear_rgba("#F4F2EC")
+    c_glass = srgb_hex_to_linear_rgba("#232930")
+    c_dark = srgb_hex_to_linear_rgba("#1B1E23")
+
+    def _draped_road_polyline(pts: list[tuple[float, float]], half_w: float, kerb_w: float) -> None:
+        samples: list[tuple[float, float]] = [pts[0]]
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            n_seg = max(1, int(math.ceil(math.hypot(bx - ax, by - ay) / 5.5)))
+            for k in range(1, n_seg + 1):
+                t = k / n_seg
+                samples.append((ax + (bx - ax) * t, ay + (by - ay) * t))
+
+        def norm_at(i: int) -> tuple[float, float]:
+            a = samples[max(0, i - 1)]
+            b = samples[min(len(samples) - 1, i + 1)]
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            d = math.hypot(dx, dy) or 1.0
+            return (-dy / d, dx / d)
+
+        def v_road(i: int, off: float, dz: float) -> bmesh.types.BMVert:
+            nx, ny = norm_at(i)
+            wx, wy = samples[i][0] + nx * off, samples[i][1] + ny * off
+            return bm.verts.new((wx, wy, terrain.sample(wx, wy) + dz))
+
+        for i in range(len(samples) - 1):
+            ql0, qr0 = v_road(i, half_w, 0.270), v_road(i, -half_w, 0.270)
+            ql1, qr1 = v_road(i + 1, half_w, 0.270), v_road(i + 1, -half_w, 0.270)
+            add_quad_vc(bm, col_layer, qr0, qr1, ql1, ql0, c_asphalt)
+            if kerb_w > 0.0:
+                kcol = c_kerbs[i % 2]
+                mx = 0.5 * (samples[i][0] + samples[i + 1][0])
+                for side in (-1.0, 1.0):
+                    # Leave clean curb breaks at T-junction (-54.3, -562.7) and bus gate driveway (-39.0, -561.2)
+                    if side > 0.0 and ((-59.0 <= mx <= -49.5) or (-44.0 <= mx <= -33.5)):
+                        continue
+                    a_in, a_out = side * half_w, side * (half_w + kerb_w)
+                    k0 = v_road(i, a_in, 0.300)
+                    k1 = v_road(i, a_out, 0.300)
+                    k2 = v_road(i + 1, a_out, 0.300)
+                    k3 = v_road(i + 1, a_in, 0.300)
+                    if side > 0:
+                        add_quad_vc(bm, col_layer, k0, k1, k2, k3, kcol)
+                    else:
+                        add_quad_vc(bm, col_layer, k3, k2, k1, k0, kcol)
+
+    # 1. East-West southern main access road + Bus Compound entry apron (`south_of_rail_sat.jpg`)
+    _draped_road_polyline(
+        [(-80.0, -563.5), (-54.3, -562.7), (-18.0, -560.0), (18.0, -557.5), (44.0, -552.0)],
+        half_w=2.35, kerb_w=0.38,
+    )
+    _draped_road_polyline([(-39.0, -561.2), (-38.2, -545.2)], half_w=4.1, kerb_w=0.0)
+
+    # 2. Draped Sandy/Gravel Bus & Overflow Parking Compound strictly south of `way/1327801976` curved rail
+    x0, x1, y0 = -45.5, -3.5, -546.5
+    def _north_wall_y(wx: float) -> float:
+        return -421.5 - 0.095 * (wx - x0)  # -421.5 on west -> -425.5 on east (4-6m clear of southern track)
+
+    nx_g, ny_g = 3, 7
+    grid_t: list[list[bmesh.types.BMVert]] = []
+    grid_b: list[list[bmesh.types.BMVert]] = []
+    for ix in range(nx_g + 1):
+        gx = x0 + (x1 - x0) * (ix / nx_g)
+        yn_col = _north_wall_y(gx)
+        col_t: list[bmesh.types.BMVert] = []
+        col_b: list[bmesh.types.BMVert] = []
+        for iy in range(ny_g + 1):
+            gy = y0 + (yn_col - y0) * (iy / ny_g)
+            gz = terrain.sample(gx, gy) + 0.13
+            col_t.append(bm.verts.new((gx, gy, gz)))
+            if ix in (0, nx_g) or iy in (0, ny_g):
+                col_b.append(bm.verts.new((gx, gy, gz - 0.95)))
+            else:
+                col_b.append(col_t[-1])
+        grid_t.append(col_t)
+        grid_b.append(col_b)
+
+    for ix in range(nx_g):
+        for iy in range(ny_g):
+            col_sq = c_sand_wear if (ix == 1 and 2 <= iy <= 5) else c_sand
+            add_quad_vc(bm, col_layer, grid_t[ix][iy], grid_t[ix + 1][iy], grid_t[ix + 1][iy + 1], grid_t[ix][iy + 1], col_sq)
+    for ix in range(nx_g):
+        add_quad_vc(bm, col_layer, grid_b[ix][0], grid_b[ix + 1][0], grid_t[ix + 1][0], grid_t[ix][0], c_skirt)
+        add_quad_vc(bm, col_layer, grid_t[ix][ny_g], grid_t[ix + 1][ny_g], grid_b[ix + 1][ny_g], grid_b[ix][ny_g], c_skirt)
+    for iy in range(ny_g):
+        add_quad_vc(bm, col_layer, grid_b[0][iy + 1], grid_b[0][iy], grid_t[0][iy], grid_t[0][iy + 1], c_skirt)
+        add_quad_vc(bm, col_layer, grid_t[nx_g][iy], grid_b[nx_g][iy], grid_b[nx_g][iy + 1], grid_t[nx_g][iy + 1], c_skirt)
+
+    # 3. Low Cream-and-Brick Perimeter Wall around North, East & South (with bus entry gate opening at x=-42.5..-33.5)
+    def _wall_run(pa: tuple[float, float], pb: tuple[float, float], h: float = 1.65, n_bays: int = 3) -> None:
+        dx, dy = pb[0] - pa[0], pb[1] - pa[1]
+        rot = math.atan2(dy, dx)
+        for bi in range(n_bays):
+            xa = pa[0] + dx * (bi / n_bays)
+            ya = pa[1] + dy * (bi / n_bays)
+            xb = pa[0] + dx * ((bi + 1) / n_bays)
+            yb = pa[1] + dy * ((bi + 1) / n_bays)
+            xm, ym = 0.5 * (xa + xb), 0.5 * (ya + yb)
+            zm = terrain.sample(xm, ym)
+            half = 0.5 * math.hypot(xb - xa, yb - ya)
+            add_box_vc(bm, col_layer, xm, ym, zm - 1.0, zm + 0.55, half, 0.18, c_brick, c_brick, rot_rad=rot)
+            add_box_vc(bm, col_layer, xm, ym, zm + 0.55, zm + h, half, 0.16, c_wall, c_coping, rot_rad=rot)
+        for pi in range(n_bays + 1):
+            px = pa[0] + dx * (pi / n_bays)
+            py = pa[1] + dy * (pi / n_bays)
+            pz = terrain.sample(px, py)
+            add_box_vc(bm, col_layer, px, py, pz - 1.0, pz + h + 0.25, 0.26, 0.26, c_brick, c_coping, rot_rad=rot)
+
+    _wall_run((-45.5, _north_wall_y(-45.5)), (-3.5, _north_wall_y(-3.5)), h=1.75, n_bays=2)
+    _wall_run((-3.5, _north_wall_y(-3.5)), (-3.5, -546.5), h=1.75, n_bays=5)
+    _wall_run((-33.5, -546.5), (-3.5, -546.5), h=1.75, n_bays=2)
+    _wall_run((-45.5, -546.5), (-42.5, -546.5), h=1.75, n_bays=1)
+
+    # Internal walled sub-enclosure around `overture/a4893af1-a13` & `overture/a3e0a9c6-956` (`south_of_rail_sat.jpg`)
+    _wall_run((-35.5, -531.5), (-18.5, -531.5), h=1.40, n_bays=1)
+    _wall_run((-18.5, -531.5), (-18.5, -509.8), h=1.40, n_bays=1)
+    _wall_run((-35.5, -509.8), (-35.5, -531.5), h=1.40, n_bays=1)
+    _wall_run((-35.5, -509.8), (-27.5, -509.8), h=1.40, n_bays=1)
+    _wall_run((-22.0, -509.8), (-18.5, -509.8), h=1.40, n_bays=1)
+
+    # 4. Open-Sided Covered West Bus Parking Shelter (replaces crude `overture/aff9d5b9-a85` box)
+    scx, scy, shx, shy, srot = -39.7, -459.6, 2.8, 10.1, -0.025
+    szs = [terrain.sample(*local_to_world_2d(scx, scy, lx, ly, srot)) for lx in (-shx, shx) for ly in (-shy, shy)]
+    sz_bot = min(szs) - 1.2
+    sz_pad = max(szs) + 0.16
+    add_box_vc(bm, col_layer, scx, scy, sz_bot, sz_pad, shx + 0.25, shy + 0.25, c_skirt, c_pad, rot_rad=srot)
+    for bi in range(5):
+        ly = -shy + 0.9 + (2.0 * (shy - 0.9) * bi) / 4.0
+        for lx in (-shx + 0.35, shx - 0.35):
+            px, py = local_to_world_2d(scx, scy, lx, ly, srot)
+            add_box_vc(bm, col_layer, px, py, sz_pad - 0.05, sz_pad + 3.15, 0.11, 0.11, c_steel, c_steel, rot_rad=srot)
+    add_gabled_roof_vc(
+        bm, col_layer, scx, scy, sz_pad + 3.12, sz_pad + 4.02,
+        shx + 0.45, shy + 0.35, c_metal_roof, c_metal_under, rot_rad=srot, ridge_along_x=False, soffit_rgba=c_metal_under,
+    )
+
+    # 5. Low-Poly Yellow Amrita Campus Buses parked in north/central gravel compound (`south_of_rail_sat.jpg`)
+    for bx, by, brot in ((-26.8, -441.5, 0.04), (-19.2, -452.0, 0.02), (-23.8, -478.0, -0.03)):
+        bz = terrain.sample(bx, by) + 0.14
+        add_box_vc(bm, col_layer, bx, by, bz, bz + 0.55, 1.15, 4.90, c_dark, c_dark, rot_rad=brot)
+        add_box_vc(bm, col_layer, bx, by, bz + 0.42, bz + 2.75, 1.22, 5.15, c_bus_yellow, c_bus_roof, rot_rad=brot)
+        add_box_vc(bm, col_layer, bx, by, bz + 1.45, bz + 2.28, 1.24, 4.45, c_glass, c_bus_yellow, rot_rad=brot)
+        add_box_vc(bm, col_layer, bx, by, bz + 2.75, bz + 2.95, 1.18, 5.05, c_bus_roof, c_bus_roof, rot_rad=brot)
 
 
 def _append_crossing_gate(bm: bmesh.types.BMesh, col_layer: Any, terrain: Any) -> None:
@@ -749,6 +912,25 @@ def _build_students_parking_object(terrain: Any, mat: bpy.types.Material) -> lis
     z_bot = min(zs) - 1.5
     add_box_vc(bm, col_layer, cx_b, cy_b, z_bot, z_pad, hx, hy, c_curb, c_slab, rot_rad=srot, offset_xyz=offset_xyz)
 
+    # Smooth continuous gravel apron linking West Covered Shelter cleanly to Staff Quarters Rd (`way/85242112`)
+    c_apron = srgb_hex_to_linear_rgba("#BEB39E")
+    ox_loc, oy_loc, oz_loc = offset_xyz
+    p_a, p_b = (-44.2, -320.5), (-62.0, -334.5)
+    dx_s, dy_s = p_b[0] - p_a[0], p_b[1] - p_a[1]
+    ln_s = max(1e-4, math.hypot(dx_s, dy_s))
+    nx_s, ny_s = -dy_s / ln_s * 2.1, dx_s / ln_s * 2.1
+    prev_vt = None
+    for si in range(7):
+        t = si / 6.0
+        mx, my = p_a[0] + dx_s * t, p_a[1] + dy_s * t
+        lx, ly = mx + nx_s, my + ny_s
+        rx, ry = mx - nx_s, my - ny_s
+        vl = bm.verts.new((lx - ox_loc, ly - oy_loc, terrain.sample(lx, ly) + 0.16 - oz_loc))
+        vr = bm.verts.new((rx - ox_loc, ry - oy_loc, terrain.sample(rx, ry) + 0.16 - oz_loc))
+        if prev_vt is not None:
+            add_quad_vc(bm, col_layer, prev_vt[1], vr, vl, prev_vt[0], c_apron)
+        prev_vt = (vl, vr)
+
     n_bays = 4
     for i in range(n_bays + 1):
         ly = -hy + 0.7 + (2.0 * hy - 1.4) * (i / n_bays)
@@ -834,10 +1016,12 @@ def _build_office_post_office_object(terrain: Any, mat: bpy.types.Material) -> l
     for py_end in (-hy + 0.22, hy - 0.22):
         box_l(2.65, py_end, z_mid - 0.18, z_mid, 1.05, 0.22, c_cream, c_shade, bottom=True)
 
-    # Authentic 2026 fascia signs on east veranda lintel (India Post upper red + Dhanlaxmi Bank plum boards)
+    # Authentic 2026 fascia signs on east veranda lintel (India Post upper red/gold + Dhanlaxmi Bank plum boards)
     box_l(3.79, -7.2, z_up - 0.12, z_up + 0.65, 0.06, 3.1, c_post_red, c_shade)       # Amritanagar Post Office red fascia (neutral top edge)
+    box_l(3.83, -7.2, z_up + 0.22, z_up + 0.42, 0.05, 2.8, c_post_gold, c_post_gold)  # India Post emblem trim
     box_l(3.81, -7.2, z_mid - 0.65, z_mid + 0.05, 0.06, 3.2, c_bank_plum, c_bank_plum) # Dhanlaxmi Bank left sign
     box_l(3.81, 5.2, z_mid - 0.45, z_mid + 0.65, 0.06, 4.6, c_bank_plum, c_bank_plum)  # Dhanlaxmi Bank main sign
+    box_l(3.84, 5.2, z_mid - 0.42, z_mid - 0.28, 0.05, 4.3, c_post_gold, c_post_gold)  # Dhanlaxmi gold accent band
 
     # Exterior dark-steel spiral staircase climbing outside veranda edge to 2nd-floor terrace opening (`lx = 3.92, ly = -2.5`)
     sx_w, sy_w = local_to_world_2d(cx_b, cy_b, 3.92, -2.5, rot)
@@ -1043,6 +1227,55 @@ def _build_visitor_parking_object(terrain: Any, mat: bpy.types.Material) -> list
         prev_l, prev_r, prev_bl, prev_br = vl, vr, vbl, vbr
     add_quad_vc(bm, col_layer, prev_l, prev_bl, prev_br, prev_r, c_curb)
 
+    # 4. Crisp stone perimeter kerb, light bank front apron, bay stripes, NE service stalls & parked vehicles
+    c_apron = srgb_hex_to_linear_rgba("#CFC7B7")
+    c_stripe = srgb_hex_to_linear_rgba("#EDEAE2")
+    c_stone = srgb_hex_to_linear_rgba("#8A8171")
+    c_tile = srgb_hex_to_linear_rgba("#A95B45")
+    c_cream = srgb_hex_to_linear_rgba("#EFE8DC")
+    c_dark = srgb_hex_to_linear_rgba("#2B3139")
+    c_car1 = srgb_hex_to_linear_rgba("#D6DADE")
+    c_car2 = srgb_hex_to_linear_rgba("#52687E")
+    c_scoot = srgb_hex_to_linear_rgba("#B84839")
+
+    # Light stone approach pad directly in front of Bank & Post Office steps
+    ax_p, ay_p = local_to_world_2d(OFFICE_CX, OFFICE_CY, 5.6, 0.0, OFFICE_ROT)
+    az_p = _z_surf(ax_p, ay_p)
+    add_box_vc(bm, col_layer, ax_p, ay_p, az_p - 0.25, az_p + 0.025, 1.8, 12.6, c_stone, c_apron, rot_rad=OFFICE_ROT, offset_xyz=offset_xyz)
+
+    # Kerb bumpers within North border [-26.8, 26.8] + parking bay lines skipping NE stall footprint
+    for i in range(6):
+        lx_k = -21.5 + i * 8.6
+        wx_k, wy_k = local_to_world_2d(cx_b, cy_b, lx_k, hy - 0.25, rot)
+        wkz = _z_surf(wx_k, wy_k)
+        add_box_vc(bm, col_layer, wx_k, wy_k, wkz - 0.04, wkz + 0.16, 4.1, 0.22, c_stone, c_apron, rot_rad=rot, offset_xyz=offset_xyz)
+    for lx_l in (-15.0, -9.0, 7.5, 13.5, 19.5, 25.5, 31.5):
+        for ly_l in (-hy + 2.8, hy - 2.8):
+            if ly_l > 0.0 and lx_l in (19.5, 25.5):
+                continue
+            wx_l, wy_l = local_to_world_2d(cx_b, cy_b, lx_l - 8.5, ly_l, rot)
+            if -hx + 2.0 <= lx_l - 8.5 <= hx - 2.0:
+                wlz = _z_surf(wx_l, wy_l)
+                add_box_vc(bm, col_layer, wx_l, wy_l, wlz - 0.01, wlz + 0.025, 0.09, 2.2, c_stripe, c_stripe, rot_rad=rot, offset_xyz=offset_xyz)
+
+    # Two small open/terracotta service stalls at North edge of sandy forecourt (`main_gate_postoffice_sat.jpg`)
+    for st_lx, st_ly in ((10.5, hy - 1.5), (16.2, hy - 1.5)):
+        sx_s, sy_s = local_to_world_2d(cx_b, cy_b, st_lx, st_ly, rot)
+        sz_s = _z_surf(sx_s, sy_s)
+        add_box_vc(bm, col_layer, sx_s, sy_s, sz_s - 0.2, sz_s + 2.15, 1.55, 1.05, c_cream, c_cream, rot_rad=rot, offset_xyz=offset_xyz)
+        add_hipped_roof_vc(bm, col_layer, sx_s, sy_s, sz_s + 2.15, sz_s + 2.95, 1.85, 1.35, c_tile, soffit_rgba=c_stone, rot_rad=rot, offset_xyz=offset_xyz)
+
+    # Low-poly parked cars + scooters in front of Dhanlaxmi Bank & Post Office (`main_gate_postoffice_irl.jpg` & `sat`)
+    for clx, cly, crot_off, ccol in ((10.0, -7.8, 0.0, c_car1), (15.5, -7.8, 0.0, c_car2)):
+        vx, vy = local_to_world_2d(cx_b, cy_b, clx, cly, rot)
+        vz = _z_surf(vx, vy)
+        add_box_vc(bm, col_layer, vx, vy, vz, vz + 0.65, 0.92, 2.05, ccol, ccol, rot_rad=rot + crot_off, offset_xyz=offset_xyz)
+        add_box_vc(bm, col_layer, vx, vy, vz + 0.65, vz + 1.22, 0.78, 1.05, c_dark, ccol, rot_rad=rot + crot_off, offset_xyz=offset_xyz)
+    for sly, scol in ((-5.5, c_scoot), (-2.2, c_car1), (4.8, c_dark)):
+        sx_m, sy_m = local_to_world_2d(OFFICE_CX, OFFICE_CY, 6.2, sly, OFFICE_ROT)
+        mz = _z_surf(sx_m, sy_m)
+        add_box_vc(bm, col_layer, sx_m, sy_m, mz, mz + 0.85, 0.75, 0.28, scol, c_dark, rot_rad=OFFICE_ROT - 0.35, offset_xyz=offset_xyz)
+
     _link_bmesh_object("BLDG_hero_visitor_parking", bm, mat, location=offset_xyz)
     return [
         (-17.8, -344.5, _z_surf(-17.8, -344.5)),
@@ -1119,9 +1352,9 @@ def get_main_gate_feature_trees() -> list[tuple[float, float, int, float]]:
     along the verge between the kerb and the white-pier fence, and trees behind the visitor shelter.
     """
     return [
-        (-30.0, -387.0, 1, 1.85),  # big canopy over the security cabin
-        (-37.5, -388.0, 1, 1.45),
-        (-44.5, -388.6, 1, 1.35),
+        (-31.4, -387.2, 1, 1.30),  # clear canopy beside the security cabin
+        (-37.8, -388.0, 1, 1.25),
+        (-44.5, -388.6, 1, 1.20),
         (-43.0, -369.0, 1, 1.4),
         (-35.0, -369.0, 1, 1.3),
         (-27.5, -369.5, 1, 1.45),
@@ -1176,9 +1409,9 @@ def build_hero(context: dict[str, Any]) -> None:
         "Bank & Office Visitor Forecourt", "landmark", 1, ["forecourt", "main gate", "bank", "post office"], 2.0, lot_pts,
     )
 
-    # Register strict tree-exclusion colliders for sheds, office/post office, forecourt, gate & compound wall
+    # Register strict tree-exclusion colliders for sheds, office/post office, forecourt, gate, south bus lot & wall
     extra_colliders = [
-        [(-166.0, -402.5), (124.0, -392.0), (124.0, -386.5), (-166.0, -397.0)],  # Tilted compound wall
+        [(-166.0, -402.5), (416.0, -381.0), (416.0, -375.5), (-166.0, -397.0)],  # Full south railway-side compound wall
         [(-67.0, -398.5), (-44.0, -398.5), (-44.0, -393.0), (-67.0, -393.0)],    # Crossing piers & wing walls
         [(-47.0, -380.5), (-26.5, -380.5), (-26.5, -372.0), (-47.0, -372.0)],    # Visitor shelter (Security Office)
         [(-47.0, -391.5), (-23.0, -391.5), (-23.0, -389.0), (-47.0, -389.0)],    # South kerb fence
@@ -1187,8 +1420,144 @@ def build_hero(context: dict[str, Any]) -> None:
         [(-41.0, -352.5), (-18.5, -352.5), (-18.5, -323.5), (-41.0, -323.5)],    # 2-storey Office, Bank & Post Office + annex
         [(-19.5, -346.5), (42.5, -346.5), (42.5, -307.5), (-19.5, -307.5)],      # Sandy forecourt lot
         [(-16.0, -370.0), (-4.5, -370.0), (-4.5, -340.0), (-16.0, -340.0)],      # Sloped forecourt driveway
+        [(-43.5, -470.5), (-35.8, -470.5), (-35.8, -448.5), (-43.5, -448.5)],    # South bus compound covered shelter
+        [(-30.5, -485.0), (-15.0, -485.0), (-15.0, -432.0), (-30.5, -432.0)],    # Parked bus bays in sandy compound
     ]
     for ring in extra_colliders:
         x0, y0 = min(p[0] for p in ring), min(p[1] for p in ring)
         x1, y1 = max(p[0] for p in ring), max(p[1] for p in ring)
         solid_colliders.append(((x0, y0, x1, y1), [ring]))
+
+    _populate_gate_and_maitheyi_trees(context)
+
+
+def _populate_gate_and_maitheyi_trees(context: dict[str, Any]) -> None:
+    """Restore satellite-matched tropical canopy & palms south of rail, around Bank/Forecourt, Maitheyi, and Tennis Courts."""
+    import json
+    from pathlib import Path
+
+    hand_trees: list[tuple[Any, ...]] = context.setdefault("hand_tree_spots", [])
+    colliders = context.get("solid_colliders") or []
+
+    # Stay cleanly outside `gargi_guesthouse_grounds` so we never fight its `tree_zones`
+    gargi_ring: list[tuple[float, float]] = []
+    gargi_path = Path(__file__).resolve().parent.parent / "data" / "gargi_guesthouse_grounds.json"
+    if gargi_path.exists():
+        gargi_ring = [(float(x), float(y)) for x, y in json.loads(gargi_path.read_text(encoding="utf-8")).get("ring", [])]
+
+    def _pt_in_ring(px: float, py: float, ring: list[tuple[float, float]]) -> bool:
+        inside = False
+        n = len(ring)
+        for i in range(n):
+            x1, y1 = ring[i]
+            x2, y2 = ring[(i + 1) % n]
+            if ((y1 > py) != (y2 > py)) and (px < (x2 - x1) * (py - y1) / ((y2 - y1) or 1e-12) + x1):
+                inside = not inside
+        return inside
+
+    def _seg_dist(px: float, py: float, ax: float, ay: float, bx: float, by: float) -> float:
+        dx, dy = bx - ax, by - ay
+        l2 = dx * dx + dy * dy
+        if l2 <= 1e-8:
+            return math.hypot(px - ax, py - ay)
+        t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / l2))
+        return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+    road_lines: list[tuple[float, float, float, float, float]] = [
+        # Main Gate -> Maitheyi -> Tennis road (`way/128964701`)
+        (-54.3, -562.7, -55.5, -392.2, 5.2),
+        (-78.0, -563.5, 44.0, -552.0, 5.0),
+        (-39.0, -561.2, -38.2, -545.2, 5.5),
+        (-55.5, -392.2, -48.1, -384.2, 5.2),
+        (-48.1, -384.2, 162.3, -374.1, 5.0),
+        (-55.5, -392.2, -26.8, -338.0, 5.2),
+        # Staff Quarters Rd (`way/85242112`)
+        (-55.5, -392.2, -43.0, -314.0, 4.8),
+        (-43.0, -314.0, -32.6, -260.5, 5.0),
+        # Maitheyi Tennis Loop & Garden path & Entrance Walk
+        (167.5, -263.0, 76.0, -266.3, 5.0),
+        (72.0, -269.5, 79.0, -379.3, 5.0),
+        (44.5, -261.8, 75.5, -266.3, 3.8),
+        (120.6, -263.8, 120.6, -298.0, 4.2),
+        # Railway tracks
+        (-90.0, -408.5, 60.0, -404.0, 5.2),
+        (-90.0, -417.5, 60.0, -412.5, 5.2),
+    ]
+
+    placed_xy: list[tuple[float, float]] = []
+
+    def _ok(tx: float, ty: float, min_sep: float) -> bool:
+        if gargi_ring and _pt_in_ring(tx, ty, gargi_ring):
+            return False
+        for (x0, y0, x1, y1), rings in colliders:
+            if (x0 - 2.0) <= tx <= (x1 + 2.0) and (y0 - 2.0) <= ty <= (y1 + 2.0):
+                if _pt_in_ring(tx, ty, rings[0]):
+                    return False
+                r0 = rings[0]
+                for i in range(len(r0)):
+                    if _seg_dist(tx, ty, r0[i][0], r0[i][1], r0[(i + 1) % len(r0)][0], r0[(i + 1) % len(r0)][1]) < 2.0:
+                        return False
+        for ax, ay, bx, by, pad in road_lines:
+            if _seg_dist(tx, ty, ax, ay, bx, by) < pad:
+                return False
+        # Keep interior of south gravel bus compound clear (only perimeter trees along x=-3.5 & sub-compound)
+        if -44.0 <= tx <= -6.2 and -543.0 <= ty <= -420.0:
+            if not (-38.5 <= tx <= -16.0 and -538.0 <= ty <= -506.0):
+                return False
+        # Keep Maitheyi Garden terrace clear
+        if 103.5 <= tx <= 137.5 and -323.0 <= ty <= -271.5:
+            return False
+        s2 = min_sep * min_sep
+        for ex, ey in placed_xy:
+            if (tx - ex) ** 2 + (ty - ey) ** 2 < s2:
+                return False
+        return True
+
+    def _add(tx: float, ty: float, ttype: int, sc: tuple[float, float], shade: int, sep: float = 5.4) -> None:
+        if _ok(tx, ty, sep):
+            hand_trees.append((round(tx, 1), round(ty, 1), ttype, sc, shade))
+            placed_xy.append((tx, ty))
+
+    # 1. South-of-Rail coconut palm plantation (west of road) & road/compound borders (`south_of_rail_sat.jpg`)
+    idx = 0
+    yy = -542.0
+    while yy <= -424.0:
+        _add(-62.0 - (idx % 2) * 1.4, yy, 0, (1.05, 1.25), idx % 4, sep=6.5)
+        _add(-71.5 - ((idx + 1) % 2) * 1.8, yy + 2.5, 0, (0.95, 1.20), (idx + 1) % 4, sep=6.5)
+        _add(-49.0 + (idx % 2) * 0.8, yy + 1.5, 1 if idx % 3 else 0, (0.95, 1.22), (idx + 2) % 4, sep=6.8)
+        _add(-2.2 + (idx % 2) * 1.6, yy, 1, (1.05, 1.32), idx % 4, sep=6.8)
+        yy += 11.5
+        idx += 1
+    for tx, ty, tt, sh in (
+        (-39.0, -506.0, 1, 1), (-13.8, -513.5, 1, 2), (-13.8, -528.5, 1, 0),
+        (-38.0, -536.5, 1, 3), (1.8, -546.5, 1, 1), (32.5, -544.0, 1, 2),
+        (16.0, -492.0, 1, 0), (28.0, -455.0, 1, 3), (-62.5, -556.0, 1, 1),
+    ):
+        _add(tx, ty, tt, (1.05, 1.28), sh, sep=6.0)
+
+    # 2. North/East/West enclosure canopy around Bank/Post Office, West Shed & Visitor Parking (`main_gate_postoffice_sat.jpg`)
+    belts: tuple[tuple[float, float, float, float, float, float, int], ...] = (
+        (-48.5, -365.0, -28.0, -278.0, 7.2, 6.8, 0),   # West/NW behind Post Office & West Shed
+        (-24.0, -305.5, 68.5, -268.5, 6.4, 6.4, 2),    # Canopy filling bare meadow south of Maitheyi up to Bank/Forecourt
+        (43.5, -370.0, 68.5, -305.0, 6.8, 6.6, 1),     # Lush green grove east of Visitor Parking toward Tennis Loop Rd
+        (81.5, -315.5, 102.5, -269.0, 6.2, 6.6, 3),    # Canopy NW of Tennis Courts & W of Maitheyi Garden
+        (138.5, -314.0, 165.0, -269.0, 6.6, 6.8, 0),   # Canopy NE of Tennis Courts up to Amrita Univ main Rd
+    )
+    gi = 0
+    for bx0, by0, bx1, by1, sx_step, sy_step, sh_off in belts:
+        y = by0
+        while y <= by1 + 0.01:
+            x = bx0 + (1.5 if (gi % 2) else 0.0)
+            while x <= bx1 + 0.01:
+                tt = 0 if (gi % 11 == 5) else 1
+                _add(x, y, tt, (0.98, 1.32) if tt == 1 else (0.95, 1.15), (gi + sh_off) % 4, sep=5.6)
+                x += sx_step
+                gi += 1
+            y += sy_step
+
+    # 3. Flowering orange-red gulmohar / flame trees (`shade=6`) framing Visitor Parking NE edge & Maitheyi Vault (`top_google` refs)
+    for fx, fy, fsc in (
+        (14.5, -311.5, 1.20), (22.0, -310.0, 1.24), (29.5, -308.5, 1.18), (36.8, -308.0, 1.15),
+        (35.8, -267.5, 1.18), (40.5, -269.0, 1.15),
+    ):
+        _add(fx, fy, 1, (fsc, fsc), 6, sep=4.5)
