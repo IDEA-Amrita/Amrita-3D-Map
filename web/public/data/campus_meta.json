@@ -29,9 +29,9 @@
     "namedBuildings": 64,
     "bridges": 2,
     "inspectables": 151,
-    "trees": 2988,
-    "palms": 407,
-    "canopy": 2581,
+    "trees": 2986,
+    "palms": 408,
+    "canopy": 2578,
     "overtureBuildings": 41,
     "overturePlaces": 17,
     "unmatchedPois": 2
@@ -73,7 +73,7 @@
           "rawCategory": "campus_building"
         }
       ],
-      "nearestNodeId": 813
+      "nearestNodeId": 816
     },
     {
       "id": "way/380702789",
@@ -189,7 +189,7 @@
       ],
       "rawTags": {},
       "subtitle": "Amrita School of Artificial Intelligence",
-      "nearestNodeId": 754
+      "nearestNodeId": 757
     },
     {
       "id": "way/1256941484",
@@ -257,7 +257,7 @@
       ],
       "rawTags": {},
       "subtitle": "Department of Aerospace & Mechanical Engineering",
-      "nearestNodeId": 425
+      "nearestNodeId": 427
     },
     {
       "id": "way/380925379",
@@ -397,7 +397,7 @@
         "building": "university"
       },
       "subtitle": "General Store, 24h Pharmacy, Medical Aid & Student Amenities",
-      "nearestNodeId": 704
+      "nearestNodeId": 707
     },
     {
       "id": "way/531394576",
@@ -436,7 +436,7 @@
         "religion": "hindu"
       },
       "subtitle": "Campus Temple Shrine & Prayer Courtyard",
-      "nearestNodeId": 889
+      "nearestNodeId": 891
     },
     {
       "id": "way/380829419",
@@ -497,7 +497,7 @@
         "operator": "Amrita Vishwa Vidyapeetham University",
         "tourism": "guest_house"
       },
-      "nearestNodeId": 579
+      "nearestNodeId": 582
     },
     {
       "id": "way/380829758",
@@ -531,7 +531,7 @@
         "name": "Auditorium"
       },
       "subtitle": "Open-sided convocation and event hall",
-      "nearestNodeId": 627
+      "nearestNodeId": 630
     },
     {
       "id": "way/380829759",
@@ -569,7 +569,7 @@
           "rawCategory": "college_university"
         }
       ],
-      "nearestNodeId": 630
+      "nearestNodeId": 633
     },
     {
       "id": "way/380925370",
@@ -586,20 +586,20 @@
       "floors": 4,
       "heightM": 14.4,
       "center": [
-        353.887,
-        10.085,
-        241.25
+        347.686,
+        10.45,
+        246.911
       ],
-      "boundingRadius": 26.67,
+      "boundingRadius": 30.54,
       "latLon": [
-        10.900533,
-        76.903837
+        10.900482,
+        76.903781
       ],
       "rawTags": {
         "building": "university",
         "name": "Amriteshwari Hall"
       },
-      "nearestNodeId": 429
+      "nearestNodeId": 413
     },
     {
       "id": "way/380926301",
@@ -634,7 +634,7 @@
         "building": "university"
       },
       "subtitle": "Festival Hall & Student Activity Center",
-      "nearestNodeId": 912
+      "nearestNodeId": 914
     },
     {
       "id": "way/380829426",
@@ -699,7 +699,7 @@
         "overture_id": "5d5587c9-1c13-43d5-aa0d-bb46bfcdd6ac"
       },
       "subtitle": "Ashram Store & Utility Cottage along Store Shortcut",
-      "nearestNodeId": 898
+      "nearestNodeId": 900
     },
     {
       "id": "way/546394566",
@@ -733,7 +733,7 @@
         "building": "residential"
       },
       "subtitle": "Mata Amritanandamayi Math — Amrita Ashram Office & Quarters",
-      "nearestNodeId": 883
+      "nearestNodeId": 885
     },
     {
       "id": "way/546394567",
@@ -766,7 +766,7 @@
         "building": "residential"
       },
       "subtitle": "Amrita Ashram Staff Quarters & Two-Wheeler Shed",
-      "nearestNodeId": 885
+      "nearestNodeId": 887
     },
     {
       "id": "way/380702809",
@@ -801,7 +801,7 @@
         "name": "Central Kitchen"
       },
       "subtitle": "Campus Central Dining Kitchen & Stores",
-      "nearestNodeId": 707
+      "nearestNodeId": 710
     },
     {
       "id": "way/380702810",
@@ -834,7 +834,7 @@
         "building": "university"
       },
       "subtitle": "Steam Cooking & Kitchen Service Wing",
-      "nearestNodeId": 707
+      "nearestNodeId": 710
     },
     {
       "id": "way/380702790",
@@ -918,7 +918,7 @@
           "rawCategory": "medical_supply_store"
         }
       ],
-      "nearestNodeId": 835
+      "nearestNodeId": 838
     },
     {
       "id": "way/380829757",
@@ -1148,7 +1148,7 @@
         "name": "IT Canteen"
       },
       "subtitle": "AB-2 IT Canteen: single-storey dining hall with garden seating",
-      "nearestNodeId": 764
+      "nearestNodeId": 767
     },
     {
       "id": "custom/kashyapa-bhavanam-north-wing-1",
@@ -1544,7 +1544,7 @@
         "building": "university"
       },
       "subtitle": "Yagnavalkya Bhavanam dining hall",
-      "nearestNodeId": 463
+      "nearestNodeId": 465
     },
     {
       "id": "way/380926300",
@@ -1582,7 +1582,7 @@
         "building": "university"
       },
       "subtitle": "1-Floor Machine Shop & Production Sheds",
-      "nearestNodeId": 840
+      "nearestNodeId": 843
     },
     {
       "id": "way/546394562",
@@ -1599,21 +1599,21 @@
       "floors": 2,
       "heightM": 7.2,
       "center": [
-        347.731,
-        7.095,
-        285.783
+        350.831,
+        5.797,
+        282.483
       ],
-      "boundingRadius": 38.29,
+      "boundingRadius": 36.21,
       "latLon": [
-        10.900133,
-        76.903781
+        10.900162,
+        76.903809
       ],
       "rawTags": {
         "amenity": "restaurant",
         "building": "yes",
         "name": "Main Canteen"
       },
-      "nearestNodeId": 846
+      "nearestNodeId": 413
     },
     {
       "id": "way/380702807",
@@ -1656,7 +1656,7 @@
           "rawCategory": "hostel"
         }
       ],
-      "nearestNodeId": 803
+      "nearestNodeId": 806
     },
     {
       "id": "way/380829760",
@@ -1690,7 +1690,7 @@
         "name": "MBA Canteen"
       },
       "subtitle": "ASB Canteen",
-      "nearestNodeId": 627
+      "nearestNodeId": 630
     },
     {
       "id": "way/380925380",
@@ -1761,7 +1761,7 @@
         "name": "Nachiketas Bhavanam",
         "tourism": "hostel"
       },
-      "nearestNodeId": 418
+      "nearestNodeId": 420
     },
     {
       "id": "custom/hostel-south-of-nataraja",
@@ -1888,7 +1888,7 @@
         "building": "university"
       },
       "subtitle": "Senior Faculty Residence East of Link Road",
-      "nearestNodeId": 711
+      "nearestNodeId": 714
     },
     {
       "id": "overture/92ed51bd-ee0",
@@ -1922,7 +1922,7 @@
         "overture_id": "92ed51bd-ee03-4a55-bd37-155b9a647a92"
       },
       "subtitle": "Campus Ambulance Yard & Stores Parking Shed",
-      "nearestNodeId": 900
+      "nearestNodeId": 902
     },
     {
       "id": "way/380829425",
@@ -1983,7 +1983,7 @@
         "name": "Vyasa Maharishi Bhavanam",
         "tourism": "hostel"
       },
-      "nearestNodeId": 609
+      "nearestNodeId": 612
     },
     {
       "id": "way/380925366",
@@ -2022,7 +2022,7 @@
           "rawCategory": "college_university"
         }
       ],
-      "nearestNodeId": 455
+      "nearestNodeId": 457
     },
     {
       "id": "way/380925377",
@@ -2159,7 +2159,7 @@
       "rawTags": {
         "hero": "hero/students-parking"
       },
-      "nearestNodeId": 733
+      "nearestNodeId": 736
     },
     {
       "id": "way/531088187",
@@ -2198,7 +2198,7 @@
         "hero": "way/531088187"
       },
       "subtitle": "Amrita Nagar Post Office, Dhanlaxmi Bank (AIT Branch) & Campus Offices",
-      "nearestNodeId": 736
+      "nearestNodeId": 739
     },
     {
       "id": "hero/visitor-parking",
@@ -2231,7 +2231,7 @@
         "hero": "hero/visitor-parking"
       },
       "subtitle": "Main Gate Courtyard beside Dhanlaxmi Bank & Post Office",
-      "nearestNodeId": 738
+      "nearestNodeId": 741
     }
   ],
   "inspectables": [
@@ -5623,14 +5623,14 @@
       "floors": 4,
       "heightM": 14.4,
       "center": [
-        353.887,
-        10.085,
-        241.25
+        347.686,
+        10.45,
+        246.911
       ],
-      "boundingRadius": 26.67,
+      "boundingRadius": 30.54,
       "latLon": [
-        10.900533,
-        76.903837
+        10.900482,
+        76.903781
       ],
       "rawTags": {
         "building": "university",
@@ -5638,59 +5638,79 @@
       },
       "kind": "building",
       "boundsXZ": [
-        332.0,
-        231.0,
-        375.5,
-        251.5
+        324.6,
+        234.8,
+        369.9,
+        258.6
       ],
       "footprintXZ": [
         [
-          375.5,
-          251.5
+          369.9,
+          255.2
         ],
         [
-          375.5,
-          231.0
+          368.1,
+          234.8
         ],
         [
-          335.5,
-          231.0
+          329.1,
+          238.3
         ],
         [
-          334.2,
-          231.3
+          327.4,
+          238.9
         ],
         [
-          333.0,
-          232.0
+          326.3,
+          240.3
         ],
         [
-          332.3,
-          233.2
+          326.0,
+          242.0
         ],
         [
-          332.0,
-          234.5
+          326.0,
+          242.0
         ],
         [
-          332.0,
-          248.0
+          326.2,
+          245.0
         ],
         [
-          332.3,
-          249.3
+          324.9,
+          246.8
         ],
         [
-          333.0,
-          250.5
+          324.6,
+          249.0
         ],
         [
-          334.2,
-          251.2
+          325.3,
+          251.1
         ],
         [
-          335.5,
-          251.5
+          326.9,
+          252.6
+        ],
+        [
+          327.2,
+          255.6
+        ],
+        [
+          327.8,
+          257.2
+        ],
+        [
+          329.1,
+          258.4
+        ],
+        [
+          330.9,
+          258.6
+        ],
+        [
+          330.9,
+          258.6
         ]
       ]
     },
@@ -7583,14 +7603,14 @@
       "floors": 2,
       "heightM": 7.2,
       "center": [
-        347.731,
-        7.095,
-        285.783
+        350.831,
+        5.797,
+        282.483
       ],
-      "boundingRadius": 38.29,
+      "boundingRadius": 36.21,
       "latLon": [
-        10.900133,
-        76.903781
+        10.900162,
+        76.903809
       ],
       "rawTags": {
         "amenity": "restaurant",
@@ -7599,51 +7619,51 @@
       },
       "kind": "building",
       "boundsXZ": [
-        329.0,
-        273.1,
-        361.9,
-        298.4
+        332.1,
+        269.8,
+        365.0,
+        295.1
       ],
       "footprintXZ": [
         [
-          329.0,
-          283.9
+          332.1,
+          280.6
         ],
         [
-          329.6,
-          290.3
+          332.7,
+          287.0
         ],
         [
-          335.2,
-          290.3
+          338.3,
+          287.0
         ],
         [
-          343.4,
-          298.4
+          346.5,
+          295.1
         ],
         [
-          355.1,
-          298.3
+          358.2,
+          295.0
         ],
         [
-          361.9,
-          290.7
+          365.0,
+          287.4
         ],
         [
-          361.5,
+          364.6,
+          276.7
+        ],
+        [
+          358.6,
+          269.8
+        ],
+        [
+          346.2,
+          269.8
+        ],
+        [
+          337.5,
           280.0
-        ],
-        [
-          355.5,
-          273.1
-        ],
-        [
-          343.1,
-          273.1
-        ],
-        [
-          334.4,
-          283.3
         ]
       ]
     },
@@ -7664,7 +7684,7 @@
       "heightM": 3.6,
       "center": [
         402.052,
-        3.091,
+        3.09,
         281.773
       ],
       "boundingRadius": 9.42,

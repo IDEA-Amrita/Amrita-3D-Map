@@ -410,28 +410,118 @@ class _PrecinctBuilder:
             self._add_rect_collider(px, py, 1.4, 1.4, rot=0.12)
 
     def build_amriteshwari_canteen_plaza(self) -> None:
-        """Connected stone forecourt wrapping Amriteshwari Hall <-> Hall Rd <-> Main Canteen & AB-1 SE link."""
-        # West forecourt apron between N-S Hall Rd (x~313) and Amriteshwari West facade (up to Yagnavalkya Bhavanam Rd)
-        self.draped_rect(323.5, -239.5, 8.2, 13.5, 0.0, 0.17, PAVER_HEX, nx=2, ny=4)
-        self._add_rect_collider(323.5, -239.5, 8.2, 13.5)
-        # South colonnade walkway along Amriteshwari columns (AMH_Y0=-251.5, columns at y=-252.5)
-        self.draped_rect(352.5, -256.2, 22.0, 4.6, 0.0, 0.17, PAVER_HEX, nx=4, ny=2)
-        self._add_rect_collider(352.5, -256.2, 22.0, 4.6)
-        # Connecting paved walkway South from Amriteshwari colonnade edge (-260.6) -> Main Canteen West forecourt
+        """Real Amriteshwari curved lawn island, colonnade walk, Hall Rd East sidewalk/benches & boundary wall."""
+        # 1. Amriteshwari Hall West vestibule apron + South Ganga Mess colonnade walkway (+5.1 deg axis)
+        amh_rot = math.radians(5.1)
+        ca, sa = math.cos(amh_rot), math.sin(amh_rot)
+        def _amh_w(lx: float, ly: float) -> tuple[float, float]:
+            return (347.8 + lx * ca - ly * sa, -246.9 + lx * sa + ly * ca)
+
+        # Curved/corner-linked entrance apron along West vestibule connecting cleanly into Hall Rd at NW & SW
         self.draped_strip(
-            [(326.8, -260.6), (326.8, -264.0), (326.8, -281.5)],
-            half_w=1.65,
+            [(313.8, -238.5), _amh_w(-22.2, 9.6), _amh_w(-23.0, 0.0), _amh_w(-22.2, -9.8), (316.2, -259.6)],
+            half_w=1.45,
+            lift=0.18,
+            hex_col=PAVER_HEX,
+            step_m=3.6,
+        )
+        # Tight colonnade walkway under South columns (clear north of way/528938321)
+        self.draped_strip(
+            [_amh_w(-20.0, -11.3), _amh_w(0.0, -11.3), _amh_w(21.2, -11.3)],
+            half_w=1.40,
+            lift=0.18,
+            hex_col=PAVER_HEX,
+            step_m=4.5,
+        )
+
+        # 2. Raised curved lush-green lawn island with dark charcoal stone retaining wall + light coping
+        lawn_poly = [
+            (317.8, -239.8), (321.5, -240.0), (322.2, -248.0),
+            (321.8, -257.4), (318.4, -257.6), (317.6, -248.8),
+        ]
+        self.draped_poly_fan(lawn_poly, lift=0.56, hex_col="#4F8C42")
+        c_ret = self._rgba("#42484F")
+        c_cop = self._rgba("#D4D2CC")
+        n_l = len(lawn_poly)
+        for i in range(n_l):
+            ax, ay = lawn_poly[i]
+            bx, by = lawn_poly[(i + 1) % n_l]
+            dx, dy = bx - ax, by - ay
+            seg = math.hypot(dx, dy)
+            if seg < 0.2:
+                continue
+            mx, my = 0.5 * (ax + bx), 0.5 * (ay + by)
+            gz = min(self.terrain.sample(ax, ay), self.terrain.sample(bx, by))
+            top_z = 0.5 * (self.terrain.sample(ax, ay) + self.terrain.sample(bx, by)) + 0.58
+            ang = math.atan2(dy, dx)
+            add_box_vc(self.bm, self.col, mx, my, gz - 0.3, top_z - 0.08, 0.5 * seg + 0.06, 0.16, c_ret, c_ret, rot_rad=ang)
+            add_box_vc(self.bm, self.col, mx, my, top_z - 0.08, top_z + 0.02, 0.5 * seg + 0.08, 0.21, c_cop, c_cop, rot_rad=ang)
+
+        # 3. Main Canteen Hall Rd East Concrete Sidewalk, Benches, Plinth Lamps & Direct Entry Walk
+        self.draped_strip(
+            [(319.1, -267.5), (320.2, -279.0), (321.5, -292.0), (323.0, -308.5)],
+            half_w=1.05,
+            lift=0.20,
+            hex_col="#C8C4BC",
+            step_m=2.5,
+        )
+        # Direct unblocked paver entry connecting Hall Rd + sidewalk flush into Main Canteen West forecourt
+        self.draped_strip(
+            [(318.2, -286.6), (322.0, -286.3), (325.4, -286.0)],
+            half_w=3.2,
             lift=0.19,
             hex_col=PAVER_HEX,
-            step_m=4.0,
+            step_m=3.5,
         )
-        # East AB-1 walkway (branches North from `Path A` at `(299.5, -278.0)` -> AB-1 SE wing edge `(285.0, -251.5)`)
+        # Three precast white concrete campus benches & two square lamp plinths along Hall Rd sidewalk
+        c_bench = self._rgba("#ECEAE2")
+        c_leg = self._rgba("#9C9A94")
+        c_plinth = self._rgba("#8F8D88")
+        for bx, by in ((320.7, -274.5), (322.2, -295.8), (323.0, -302.5)):
+            gz = self.terrain.sample(bx, by) + 0.20
+            add_box_vc(self.bm, self.col, bx, by, gz + 0.38, gz + 0.50, 0.26, 0.95, c_bench, c_bench, rot_rad=0.09)
+            for dy_l in (-0.65, 0.65):
+                add_box_vc(self.bm, self.col, bx, by + dy_l, gz - 0.05, gz + 0.38, 0.20, 0.10, c_leg, c_leg, rot_rad=0.09)
+        for lx, ly in ((321.1, -278.5), (321.9, -291.8)):
+            gz = self.terrain.sample(lx, ly) + 0.20
+            add_box_vc(self.bm, self.col, lx, ly, gz - 0.05, gz + 0.58, 0.22, 0.22, c_plinth, c_bench, rot_rad=0.09)
+
+        # 4. Main Canteen North two-wheeler parking bay & low decorative boundary wall along way/528938321
+        self.draped_strip(
+            [(322.5, -267.9), (345.0, -267.6), (365.5, -267.3)],
+            half_w=1.05,
+            lift=0.17,
+            hex_col=PAVER_LANE_HEX,
+            step_m=5.5,
+        )
+        c_bwall = self._rgba(WALL_CREAM_HEX)
+        c_bcap = self._rgba(PAVER_TRIM_HEX)
+        c_bretain = self._rgba("#C8C2B6")
+        wall_ang = math.atan2(0.5, 42.0)
+        for si in range(6):
+            x0, x1 = 323.5 + si * 7.0, 330.5 + si * 7.0
+            ym = -268.7 + (si + 0.5) * (0.5 / 6.0)
+            gz = min(self.terrain.sample(x0, ym), self.terrain.sample(x1, ym))
+            add_box_vc(self.bm, self.col, 0.5 * (x0 + x1), ym, gz - 2.1, gz, 3.52, 0.16, c_bretain, c_bretain, rot_rad=wall_ang)
+            add_box_vc(self.bm, self.col, 0.5 * (x0 + x1), ym, gz, gz + 0.72, 3.52, 0.14, c_bwall, c_bcap, rot_rad=wall_ang)
+            add_box_vc(self.bm, self.col, x0, ym, gz - 2.1, gz + 1.05, 0.24, 0.24, c_bwall, c_bcap, rot_rad=wall_ang)
+        gz_end = self.terrain.sample(365.5, -268.2)
+        add_box_vc(self.bm, self.col, 365.5, -268.2, gz_end - 2.1, gz_end + 1.05, 0.24, 0.24, c_bwall, c_bcap, rot_rad=wall_ang)
+
+        # 5. East AB-1 walkway -> AB-1 SE wing & cleanly crossing into Hall Rd West curb opening `(314.2, -278.0)`
         self.draped_strip(
             [(299.5, -278.0), (297.5, -263.5), (285.0, -251.5)],
             half_w=1.20,
             lift=0.19,
             hex_col=PAVER_HEX,
-            step_m=4.0,
+            step_m=3.8,
+        )
+        self.draped_strip(
+            [(299.5, -278.0), (307.0, -278.0), (314.2, -278.0)],
+            half_w=1.25,
+            lift=0.19,
+            hex_col=PAVER_HEX,
+            step_m=3.8,
         )
 
     def build_shankaracharya_park(self) -> None:
@@ -531,7 +621,8 @@ class _PrecinctBuilder:
         road_lines: list[tuple[float, float, float, float, float]] = [
             # Amrita Univ main Rd (way/128964700)
             (171.5, -320.5, 155.0, -119.9, 4.6),
-            # Hall Rd N-S (way/528938320)
+            # Hall Rd N-S (way/528938320, south & north segments)
+            (323.6, -356.6, 316.0, -277.9, 5.4),
             (316.0, -277.9, 314.6, -264.3, 4.6),
             (314.6, -264.3, 311.1, -227.9, 4.6),
             (311.1, -227.9, 298.4, -96.1, 4.6),
@@ -563,7 +654,7 @@ class _PrecinctBuilder:
             for ax, ay, bx, by, pad in road_lines:
                 if _dist_seg(tx, ty, ax, ay, bx, by) < pad:
                     return False
-            # Keep off SBI ATM pocket, AB-1 North V-hub plaza, Staff Parking sheds/apron, West Car Park, Sports courts & Main Canteen
+            # Keep off SBI ATM pocket, AB-1 North V-hub plaza, Staff Parking sheds/apron, West Car Park, Sports courts & exact Amriteshwari/Canteen structures
             if 228.0 <= tx <= 243.5 and -185.0 <= ty <= -171.0:
                 return False
             if 221.0 <= tx <= 262.0 and -212.5 <= ty <= -189.0:
@@ -574,9 +665,19 @@ class _PrecinctBuilder:
                 return False
             if 360.0 <= tx <= 395.0 and -236.0 <= ty <= -195.0:
                 return False
-            if 315.0 <= tx <= 376.5 and -262.0 <= ty <= -225.0:
-                return False
-            if 323.5 <= tx <= 382.0 and -305.0 <= ty <= -270.0:
+            # Tight clearings only around Main Canteen octagonal hall, forecourt/entry, kiosks & kitchen
+            if 323.0 <= tx <= 372.5 and -298.5 <= ty <= -273.5:
+                # Allow natural shade canopy around NW/SW lawn kiosks unless directly overlapping kiosk or walk
+                if math.hypot(tx - 346.5, ty + 285.2) < 14.5:
+                    return False
+                if 323.0 <= tx <= 337.0 and -290.5 <= ty <= -281.5:
+                    return False
+                if 353.0 <= tx <= 372.5 and -294.5 <= ty <= -276.0:
+                    return False
+            for kx, ky in ((331.5, -277.0), (333.3, -296.3), (340.7, -300.6), (346.1, -300.5), (356.8, -275.0)):
+                if math.hypot(tx - kx, ty - ky) < 3.6:
+                    return False
+            if 325.0 <= tx <= 370.5 and -259.5 <= ty <= -234.5:
                 return False
             # Spacing check vs previously placed precinct + AB1 garden trees
             s2 = min_sep * min_sep
@@ -621,8 +722,20 @@ class _PrecinctBuilder:
         # 3. Hall Rd south verge, SBI ATM shade grove, Staff Parking Lot & AB-1 North/NW/NE Courts
         add_grid(166.0, -236.0, 308.0, -174.0, step_x=6.8, step_y=6.6, palm_mod=5, scale=(0.80, 1.15))
 
-        # 4. Amriteshwari Hall north/east/south garden & walkway toward Main Canteen (stays south of Yagnavalkya courts!)
-        add_grid(320.0, -292.0, 376.0, -230.0, step_x=7.2, step_y=7.2, palm_mod=4, scale=(0.84, 1.16))
+        # 4. Amriteshwari Hall curved front lawn, South lane verge, Main Canteen shaded lawn & Hall Rd East trees
+        add_grid(324.5, -308.0, 384.0, -228.0, step_x=6.8, step_y=6.8, palm_mod=6, scale=(0.88, 1.24))
+        for tx, ty, ttype, sc, sh in (
+            (320.2, -245.5, 1, (1.15, 1.35), 1),  # Mature shade tree inside Amriteshwari raised curved lawn island
+            (320.0, -252.8, 1, (1.05, 1.25), 2),  # Second tree inside Amriteshwari curved lawn island
+            (325.4, -279.6, 1, (1.05, 1.25), 0),  # Flanking North tree beside Main Canteen West portal
+            (326.8, -292.2, 1, (1.10, 1.30), 3),  # Flanking South tree beside Main Canteen West portal
+            (328.6, -297.2, 1, (1.00, 1.22), 1),  # Tree beside Main Canteen SW kiosk & sidewalk bench
+            (336.5, -293.0, 1, (0.98, 1.18), 2),  # SW lawn shade tree between kiosks & Hall Rd
+            (336.5, -273.8, 1, (0.98, 1.18), 0),  # NW lawn shade tree inside north boundary wall
+        ):
+            if _tree_ok(tx, ty, min_sep=4.2):
+                self.hand_trees.append((tx, ty, ttype, sc, sh))
+                existing_xy.append((tx, ty))
 
         # 5. West Car Park & Cycle Repair Shop shade edge (west across Amrita Univ main Rd)
         add_grid(131.0, -230.0, 155.0, -170.0, step_x=6.6, step_y=7.0, palm_mod=5, scale=(0.86, 1.18))

@@ -34,6 +34,9 @@ ROAD_HALF_WIDTH_M: dict[str, float] = {
 }
 
 MAIN_ROAD_MIN_HALF_W = 2.0
+ROAD_SUBTYPE_OVERRIDES: dict[str, str] = {
+    "way/528938321": "service",  # Paved service driveway between Amriteshwari Hall & Main Canteen
+}
 LAMP_STEP_M = 28.0
 LAMP_MIN_SEPARATION_M = 25.0
 AVENUE_LAMP_MIN_SEPARATION_M = 10.0  # avenue lamps (heroes/avenue_roads.py) sit closer, on both kerbs
@@ -233,7 +236,7 @@ def build_merged_roads_and_lamps() -> tuple[Path, Path]:
             coords = config.path_coords(feat)
             if len(coords) < 2:
                 continue
-            subtype = str(props.get("subtype", "path"))
+            subtype = ROAD_SUBTYPE_OVERRIDES.get(fid, str(props.get("subtype", "path")))
             half_w = ROAD_HALF_WIDTH_M.get(subtype, 1.1)
             pts = [_latlon_to_blender_xy(pt[1], pt[0]) for pt in coords]
             clipped = LineString(pts).intersection(road_clip_geom)

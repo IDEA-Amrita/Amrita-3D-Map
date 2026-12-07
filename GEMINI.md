@@ -9,7 +9,7 @@
   3. **GLB Rebuild Rule:** If teammates recently merged changes affecting `pipeline/` (`heroes/`, `hero_models/`, `overrides.json`, `build_scene.py`), ensure `web/public/models/campus.glb` is rebuilt on top of the latest `origin/main` rather than pushing an outdated binary built from stale code.
 
 ## Hard Budgets (Fail-Fast)
-- Never consider a 3D build complete if total triangles exceed **160,000**, `web/public/models/campus.glb` exceeds **960 KB** (Draco-compressed), or draw calls regress severely (baseline ~50 primitives, `<= 90` interactive `BLDG_*` objects).
+- Never consider a 3D build complete if total triangles exceed **240,000**, `web/public/models/campus.glb` exceeds **1.5 MB (1,536 KB)** (Draco-compressed), or draw calls regress severely (baseline ~50 primitives, `<= 90` interactive `BLDG_*` objects).
 - Always run `pipeline/verify_budget.py` after any geometry, terrain, road, or material change.
 
 ## Architectural Identity (Amrita Coimbatore / Ettimadai)

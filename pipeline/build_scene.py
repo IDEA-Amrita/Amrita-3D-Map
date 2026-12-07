@@ -412,7 +412,8 @@ class TerrainSurface:
         cx = min(max(x, self.min_x), self.max_x)
         cy = min(max(y, self.min_y), self.max_y)
         z = terrain_utils.apply_ab1_grade(cx, cy, z, self._sample_graded_grid, self)
-        return terrain_utils.apply_main_ground_bowl_grade(cx, cy, z, self._sample_graded_grid, self)
+        z = terrain_utils.apply_main_ground_bowl_grade(cx, cy, z, self._sample_graded_grid, self)
+        return terrain_utils.apply_amriteshwari_canteen_grade(cx, cy, z)
 
     def _sample_graded_grid(self, x: float, y: float) -> float:
         """Grid height (triangle-interpolated) plus the campus_frame rise offsets."""
@@ -1100,15 +1101,17 @@ MAIN_GROUND_FINE_STEP_M = 6.0
 
 
 def _fine_terrain_cells(terrain: TerrainSurface) -> dict[tuple[int, int], float]:
-    """Coarse terrain cells (row, col) -> step_m overlapping AB-1 or Main Ground rim grading too fine for the ~30 m grid."""
+    """Coarse terrain cells (row, col) -> step_m overlapping AB-1, Amriteshwari/Canteen, or Main Ground rim grading."""
     gx0, gy0, gx1, gy1 = terrain_utils.AB1_GRADE_BBOX
     mg_x0, mg_y0, mg_x1, mg_y1 = terrain_utils.MAIN_GROUND_GRADE_BBOX
+    ac_x0, ac_y0, ac_x1, ac_y1 = terrain_utils.AMH_CANTEEN_GRADE_BBOX
     cells: dict[tuple[int, int], float] = {}
     for r in range(len(terrain.ys) - 1):
         y0, y1 = float(terrain.ys[r]), float(terrain.ys[r + 1])
         in_ab1_y = not (y1 < gy0 or y0 > gy1)
         in_mg_y = not (y1 < mg_y0 or y0 > mg_y1)
-        if not (in_ab1_y or in_mg_y):
+        in_ac_y = not (y1 < ac_y0 or y0 > ac_y1)
+        if not (in_ab1_y or in_mg_y or in_ac_y):
             continue
         for c in range(len(terrain.xs) - 1):
             x0, x1 = float(terrain.xs[c]), float(terrain.xs[c + 1])
@@ -1124,6 +1127,18 @@ def _fine_terrain_cells(terrain: TerrainSurface) -> dict[tuple[int, int], float]
                     for ix in range(5)
                 )
                 if has_grade:
+                    cells[(r, c)] = FINE_TERRAIN_STEP_M
+                    continue
+            if in_ac_y and not (x1 < ac_x0 or x0 > ac_x1):
+                has_ac = any(
+                    terrain_utils.amriteshwari_canteen_grade(
+                        x0 + (x1 - x0) * (ix / 4.0),
+                        y0 + (y1 - y0) * (iy / 4.0),
+                    )[0] > 0.0
+                    for iy in range(5)
+                    for ix in range(5)
+                )
+                if has_ac:
                     cells[(r, c)] = FINE_TERRAIN_STEP_M
                     continue
             if in_mg_y and not (x1 < mg_x0 or x0 > mg_x1):
@@ -1293,6 +1308,24 @@ def _tessellate_polygon_to_bm(
     for sv in sub_bm.verts:
         sv.co.z = terrain.sample(sv.co.x, sv.co.y) + z_offset
 
+    for _ in range(2):
+        ridge_edges = []
+        for e in sub_bm.edges:
+            if e.calc_length() <= 2.0:
+                continue
+            v0, v1 = e.verts[0].co, e.verts[1].co
+            mx, my = 0.5 * (v0.x + v1.x), 0.5 * (v0.y + v1.y)
+            if 0.5 * (v0.z + v1.z) < terrain.sample(mx, my) + clearance_margin + 0.02:
+                ridge_edges.append(e)
+        if not ridge_edges:
+            break
+        bmesh.ops.subdivide_edges(sub_bm, edges=ridge_edges, cuts=1, use_grid_fill=True)
+        bmesh.ops.triangulate(sub_bm, faces=sub_bm.faces[:])
+        for sv in sub_bm.verts:
+            sv.co.z = terrain.sample(sv.co.x, sv.co.y) + z_offset
+
+    boundary_verts = {v for e in sub_bm.edges if e.is_boundary for v in e.verts}
+
     # Two-pass triangle centroid & edge-midpoint clearance lift so ridges never poke through
     for _ in range(2):
         lifts: dict[bmesh.types.BMVert, float] = {}
@@ -1316,6 +1349,8 @@ def _tessellate_polygon_to_bm(
                     worst_deficit = max(worst_deficit, z_req - z_tri)
             if worst_deficit > 0.0:
                 for v in (v0, v1, v2):
+                    if v in boundary_verts:
+                        continue
                     if worst_deficit > lifts.get(v, 0.0):
                         lifts[v] = worst_deficit
         if not lifts:
@@ -1331,7 +1366,10 @@ def _tessellate_polygon_to_bm(
             continue
         mv = [vert_map[v] for v in sf.verts]
         p0, p1, p2 = mv[0].co, mv[1].co, mv[2].co
-        if (p1.x - p0.x) * (p2.y - p0.y) - (p1.y - p0.y) * (p2.x - p0.x) < 0:
+        cross_z = (p1.x - p0.x) * (p2.y - p0.y) - (p1.y - p0.y) * (p2.x - p0.x)
+        if abs(cross_z) < 1e-4:
+            continue
+        if cross_z < 0:
             mv = [mv[0], mv[2], mv[1]]
         try:
             f = bm.faces.new(mv)
@@ -1779,7 +1817,7 @@ def build_roads_object(
             )
 
     # 2. Alternating Indian black/yellow curb dashes + grounded outer curb skirts
-    dash_len = 4.0
+    dash_len = 4.6
     curb_in_off = 0.0
     curb_out_off = 0.42
     curb_z_off = 0.265
@@ -1877,7 +1915,7 @@ def build_roads_object(
                     or (-215.0 <= mx <= -140.0 and 312.0 <= my <= 366.0)
                 )
                 if not in_ab2_courtyard_curb:
-                    # Clip road curb dashes across Staff Parking Lot, West Car Park, Ambulance Yard / Ashram Rd & East Lab mouths
+                    # Clip road curb dashes across Staff Parking Lot, West Car Park, Ambulance Yard / Ashram Rd, East Labs, Main Canteen & AB-1 East mouths
                     in_parking_mouth = (
                         (163.5 <= mx <= 166.8 and -211.5 <= my <= -202.0)
                         or (156.5 <= mx <= 162.5 and ((-197.5 <= my <= -189.5) or (-223.0 <= my <= -214.5)))
@@ -1885,6 +1923,8 @@ def build_roads_object(
                         or (34.5 <= mx <= 43.0 and -125.8 <= my <= -122.0)
                         or (376.0 <= mx <= 389.0 and ((14.0 <= my <= 26.0) or (-22.0 <= my <= -10.0) or (-62.0 <= my <= -50.0)))
                         or (314.0 <= mx <= 328.0 and -95.5 <= my <= -89.5)
+                        or (317.0 <= mx <= 321.5 and -289.8 <= my <= -281.5)
+                        or (311.8 <= mx <= 316.0 and -280.5 <= my <= -275.5)
                     )
                     if in_parking_mouth:
                         pass
@@ -1941,7 +1981,7 @@ def _resample_polyline_2d(pts: list[tuple[float, float]], step_m: float) -> list
     return out
 
 
-RAIL_SLEEPER_STEP_M = 3.8
+RAIL_SLEEPER_STEP_M = 7.8
 RAIL_CHORD_EVERY = 3  # ballast and rails use every third sleeper point (11.4 m chords)
 
 
@@ -2543,15 +2583,11 @@ def _append_amrita_building(
     outer_ring = rings[0]
 
     c_wall = srgb_hex_to_linear_rgba(wall_hex)
-    c_plinth = (
-        srgb_hex_to_linear_rgba(PALETTE["amh_band_orange"]) if fid == HERO_AMRITESHWARI_ID  # orange plinth (photo)
-        else srgb_hex_to_linear_rgba(wall_hex, scale=0.83)
-    )
+    c_plinth = srgb_hex_to_linear_rgba(wall_hex, scale=0.83)
     c_coping = srgb_hex_to_linear_rgba(PALETTE["parapet_coping"])
     c_roof = srgb_hex_to_linear_rgba(
         PALETTE["roof_ab1_concrete"] if fid == HERO_AB1_ID
         else PALETTE["roof_ab3_slab"] if fid == HERO_AB3_ID
-        else PALETTE["roof_amh_slab"] if fid == HERO_AMRITESHWARI_ID
         else roof_hex
     )
     c_eave_tile = srgb_hex_to_linear_rgba(PALETTE["roof_terracotta"])
@@ -2561,14 +2597,12 @@ def _append_amrita_building(
         trim_key = "ab3_orange_trim"
     elif fid == HERO_AB1_ID:
         trim_key = "ab1_band_trim"
-    elif fid == HERO_AMRITESHWARI_ID:
-        trim_key = "amh_band_orange"
     c_trim = srgb_hex_to_linear_rgba(PALETTE[trim_key])
     c_recess = srgb_hex_to_linear_rgba(PALETTE["balcony_recess"])
     c_ab3_brick = srgb_hex_to_linear_rgba(PALETTE["ab3_accent_brick"])
 
     has_terracotta_eave = not flat_roof and category in {"academic", "landmark", "food"} and fid not in (
-        HERO_AB1_ID, HERO_AB3_ID, HERO_AMRITESHWARI_ID
+        HERO_AB1_ID, HERO_AB3_ID
     )
     z_base_vis = z_bottom if is_elevated else z_base_ref
     height_vis = max(2.0, z_top - z_base_vis)
@@ -2610,6 +2644,19 @@ def _append_amrita_building(
             win_dark_bm=win_dark_bm,
             terrain=terrain,
             offset_xyz=offset_xyz,
+        )
+
+    if fid == HERO_AMRITESHWARI_ID:
+        return amriteshwari_hero.build_amriteshwari(
+            bm=bm,
+            col_layer=col_layer,
+            win_lit_bm=win_lit_bm,
+            win_dark_bm=win_dark_bm,
+            terrain=terrain,
+            offset_xyz=offset_xyz,
+            z_bottom=z_bottom,
+            z_plinth=z_plinth,
+            z_top=z_top,
         )
 
     if fid == HERO_MAIN_CANTEEN_ID:
@@ -2749,8 +2796,8 @@ def _append_amrita_building(
                 pitch, bay_w, bay_ratio = 4.4, 2.35, 0.50
             elif is_elevated:
                 pitch, bay_w, bay_ratio = 3.8, 2.1, 0.48
-            elif fid in (HERO_AB1_ID, HERO_AMRITESHWARI_ID):
-                # AB-1 front photo / Amriteshwari aerial: narrow ~1.35 m punched windows at ~3.3 m centres, no hoods
+            elif fid == HERO_AB1_ID:
+                # AB-1 front photo: narrow ~1.35 m punched windows at ~3.3 m centres, no hoods
                 pitch, bay_w, bay_ratio = 3.3, 1.35, 0.42
             else:
                 pitch, bay_w, bay_ratio = 4.4, 2.2, 0.48
@@ -2763,8 +2810,6 @@ def _append_amrita_building(
                 edge_len = math.hypot(bx - ax, by - ay)
                 if edge_len < 4.0:
                     continue
-                if fid == HERO_AMRITESHWARI_ID and max(ax, bx) < amriteshwari_hero.AMH_X0 + 0.5:
-                    continue  # West front: custom open hall / glass ribbon in amriteshwari_hero
                 tx, ty = (bx - ax) / edge_len, (by - ay) / edge_len
                 nx, ny = ty, -tx  # Outward normal
                 usable = edge_len - 1.4
@@ -2850,7 +2895,6 @@ def _append_amrita_building(
     # Rooftop stairwells / HVAC penthouses on large grounded blocks
     if (
         not is_elevated and area_m2 >= 600.0 and height_vis >= 9.0 and len(rings) == 1 and roof_in_ring is not None
-        and fid != HERO_AMRITESHWARI_ID
     ):
         rcx, rcy = ring_centroid_2d(roof_in_ring)
         if all(
@@ -2869,12 +2913,6 @@ def _append_amrita_building(
     elif fid == HERO_AB3_ID:
         ab3_hero.append_ab3_hero_details(
             bm=bm, col_layer=col_layer, win_lit_bm=win_lit_bm, win_dark_bm=win_dark_bm,
-            terrain=terrain, offset_xyz=offset_xyz, z_plinth=z_plinth, z_eave=z_eave, z_top=z_top,
-        )
-
-    elif fid == HERO_AMRITESHWARI_ID:
-        amriteshwari_hero.append_amriteshwari_hero_details(
-            bm=bm, col_layer=col_layer, win_lit_bm=win_lit_bm,
             terrain=terrain, offset_xyz=offset_xyz, z_plinth=z_plinth, z_eave=z_eave, z_top=z_top,
         )
 

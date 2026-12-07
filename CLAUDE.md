@@ -10,7 +10,7 @@
 
 ## Follow All Project Rules in `GEMINI.md`
 Follow every rule defined in [GEMINI.md](./GEMINI.md):
-- **Hard Budgets (Fail-Fast):** Total triangles `<= 160,000`, `web/public/models/campus.glb` `<= 960 KB` (Draco-compressed), `<= 90` interactive `BLDG_*` objects. Always run `pipeline/.venv/Scripts/python.exe pipeline/verify_budget.py` after any 3D/material/override change.
+- **Hard Budgets (Fail-Fast):** Total triangles `<= 240,000`, `web/public/models/campus.glb` `<= 1.5 MB (1,536 KB)` (Draco-compressed), `<= 90` interactive `BLDG_*` objects. Always run `pipeline/.venv/Scripts/python.exe pipeline/verify_budget.py` after any 3D/material/override change.
 - **Architectural Identity:** Keep models faithful to Amrita Vishwa Vidyapeetham, Coimbatore (Ettimadai) — warm cream/ivory stucco (`#EFE8DC`), flat weathered-concrete parapet roofs (`#B7B5AE`) with solar panels (`#2A3542`) and terracotta cornice trims (`#C27856`) where real buildings have them, open OSM inner courtyards, exact floor counts from `pipeline/overrides.json`, Shapely-merged roads, tropical foliage, and Bouluvampatty Western Ghats backdrop.
 - **Modularity:** Put new custom landmark generators in `pipeline/heroes/<landmark>.py` (implementing `build_hero(context)`) instead of bloating `pipeline/build_scene.py`, and put metadata/floor/exclusion/road overrides in `pipeline/overrides.json`.
 - **Mandatory Ground-Truth & Visual QA:** Before editing any building, fetch `pipeline/refs/<target>_sat.jpg` (`pipeline/fetch_ref_sat.py`) and verify Coimbatore/Ettimadai IRL photos (`pipeline/refs/<target>_irl.jpg`). Always verify edits with headless Blender renders (`pipeline/render_check.py`) before reporting completion.

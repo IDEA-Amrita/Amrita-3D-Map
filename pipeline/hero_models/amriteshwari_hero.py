@@ -1,16 +1,15 @@
-"""Amriteshwari Hall (way/380925370): auditorium block over Ganga Mess / Staff Mess (ground floor), Amrita Coimbatore.
+"""Amriteshwari Hall (way/380925370): auditorium block over Ganga Mess (ground floor), Amrita Coimbatore.
 
-References (Esri crop: pipeline/refs/amriteshwari_sat.png; aerial: pipeline/refs/ab1_irl_aerial_far.png):
-  - Google Maps satellite, imagery (c) 2026 Airbus/Maxar: flat roof, solar field over the East two-thirds, stair/lift
-    tower at the NW corner, tiled rooftop room at the SW corner, rounded West corners, NE water tank.
-  - Esri World Imagery (georeferenced): roof outline x 328.8..370.5, y -248.8..-227.4; roofs lean ~(-4.0, +3.5) m at
-    this height, so the ground footprint is x 332..375.5, y -251.5..-231 (43.5 x 20.5 m, axis-aligned). The Google Maps
-    pin for the hall (343.9, -241.3) sits exactly mid-depth. Stair tower against the North face.
-  - Aerial photo from the South-West (refs/ab1_irl_aerial_far.png): long white G+3 block, deep white spandrel bands with
-    ~13 punched windows per floor, rooftop rooms at the West end, solar on the East part, tank at the NE corner.
-  - Google Maps contributor photos of Ganga Mess (2022, not stored in the repo): white walls with orange-peach string bands and plinth, upper floors
-    cantilevered over a ground-floor walkway on round white columns, open twin staircase with dark railings and a green
-    painted mural wall at the entrance.
+References (all in `pipeline/refs/`):
+  - `amriteshwari_aerial_user.webp` & `amriteshwari_sat.png` (2026 satellite): +5.1 deg CCW-rotated G+3 axis,
+    full-width tilted solar array over East ~2/3 of flat roof, integrated L-shaped NW/North stair-lift core,
+    terracotta hipped rooftop room at SW parapet, NE blue water tank, rounded NW/SW West corners.
+  - `ab1_irl_aerial_far.png`: G+3 crisp white facade, subtle warm-peach cornice trims, Ganga Mess colonnade
+    along the South face, clean rhythmic punched windows.
+  - `amriteshwari_yt_corner_wide.png`, `amriteshwari_yt_stair_hall.png`, `amriteshwari_yt_side.png`
+    (YouTube ptMO2l2Tn2o @ 8:16-8:24): recessed open West vestibule behind square piers with twin stair
+    flights + green/gold mural underneath, curved West bay + rounded SW glass curtain ribbon with crisp
+    silver mullions & transom on Floor 2, Floor 3 recessed SW veranda balcony under cantilevered roof slab.
 """
 
 from __future__ import annotations
@@ -21,226 +20,361 @@ from typing import Any
 import bmesh
 
 from .geom_helpers import (
-    HERO_PALETTE,
     add_box_vc,
     add_cylinder_vc,
+    add_glass_panel,
     add_hipped_roof_vc,
     add_quad_vc,
     add_tri_vc,
+    local_to_world_2d,
     srgb_hex_to_linear_rgba,
 )
 
-AMH_X0, AMH_X1 = 332.0, 375.5
-AMH_Y0, AMH_Y1 = -251.5, -231.0  # South / North faces
-AMH_CORNER_R = 3.5  # rounded West corners (satellite + entrance photo)
-AMH_ORANGE = "#E08A5E"
-AMH_ROOF = "#B9B4AA"
+# Ground footprint centered at (347.8, -246.9), rotated +5.1 deg CCW matching Hall Rd & OSM way/380925370
+AMH_CX = 347.8
+AMH_CY = -246.9
+AMH_ROT = math.radians(5.1)
+AMH_HX = 21.3
+AMH_HY = 10.2
+AMH_CORNER_R = 3.4
+AMH_X0 = AMH_CX - AMH_HX  # compat export
+
+AMH_WHITE = "#F3F0E8"
+AMH_CREAM = "#EAE4D8"
+AMH_PEACH = "#DF8B5E"
+AMH_ROOF = "#B7B2A8"
+AMH_TILE = "#C26B4A"
+AMH_RECESS = "#2B323B"
+AMH_GLASS = "#1F2933"
+AMH_FRAME = "#CDD2D6"
+AMH_RAIL = "#26282C"
+AMH_MURAL = "#4D9A45"
+AMH_MURAL_FIG = "#E0B43A"
+AMH_SOLAR = "#243854"
+AMH_SOLAR_RACK = "#8A929A"
+AMH_TANK = "#2D64A6"
+
+
+def _local_pt(lx: float, ly: float) -> tuple[float, float]:
+    return local_to_world_2d(AMH_CX, AMH_CY, lx, ly, AMH_ROT)
+
+
+def _outer_perimeter_local(include_bay: bool = True) -> list[tuple[float, float]]:
+    """CCW outer wall polyline in building-local XY with rounded NW/SW corners and subtle curved West bay."""
+    hx, hy, r = AMH_HX, AMH_HY, AMH_CORNER_R
+    pts: list[tuple[float, float]] = [(hx, -hy), (hx, hy)]
+    # NW rounded corner (90 -> 180 deg)
+    nw_cx, nw_cy = -hx + r, hy - r
+    for i in range(4):
+        a = math.radians(90.0 + i * 30.0)
+        pts.append((nw_cx + r * math.cos(a), nw_cy + r * math.sin(a)))
+    pts.append((-hx, hy - r))
+    if include_bay:
+        # Gentle 2.0 m central curved bay on West front (ly in [+3.8 .. -3.8])
+        bay_hw, bay_d = 3.8, 2.0
+        bay_r = (bay_hw ** 2 + bay_d ** 2) / (2.0 * bay_d)
+        bay_cx = -hx - bay_d + bay_r
+        half_a = math.asin(bay_hw / bay_r)
+        for k in range(5):
+            a = math.pi - half_a + k * (2.0 * half_a / 4.0)
+            pts.append((bay_cx + bay_r * math.cos(a), bay_r * math.sin(a)))
+    # SW rounded corner (180 -> 270 deg)
+    sw_cx, sw_cy = -hx + r, -hy + r
+    pts.append((-hx, -hy + r))
+    for i in range(1, 4):
+        a = math.radians(180.0 + i * 30.0)
+        pts.append((sw_cx + r * math.cos(a), sw_cy + r * math.sin(a)))
+    pts.append((-hx + r, -hy))
+    return pts
 
 
 def normalize_amriteshwari_rings() -> list[list[tuple[float, float]]]:
-    """CCW outer ring: rectangle with the two West corners rounded."""
-    x0, x1, y0, y1, r = AMH_X0, AMH_X1, AMH_Y0, AMH_Y1, AMH_CORNER_R
-    ring: list[tuple[float, float]] = [(x1, y0), (x1, y1)]
-    for cx, cy, a0 in ((x0 + r, y1 - r, 90.0), (x0 + r, y0 + r, 180.0)):
-        for i in range(5):
-            a = math.radians(a0 + i * 22.5)
-            ring.append((round(cx + r * math.cos(a), 2), round(cy + r * math.sin(a), 2)))
-    return [ring]
+    """CCW outer world footprint ring aligned to the true +5.1 deg Amriteshwari Hall axis."""
+    return [[(round(wx, 2), round(wy, 2)) for wx, wy in (_local_pt(lx, ly) for lx, ly in _outer_perimeter_local(include_bay=True))]]
 
 
-def append_amriteshwari_hero_details(
+def _offset_ring_world(
+    ring_local: list[tuple[float, float]],
+    out_offset: float = 0.0,
+) -> list[tuple[float, float]]:
+    pts_w = [_local_pt(lx, ly) for lx, ly in ring_local]
+    n = len(pts_w)
+    if abs(out_offset) > 1e-4:
+        norm_pts: list[tuple[float, float]] = []
+        edge_n: list[tuple[float, float]] = []
+        for i in range(n):
+            ax, ay = pts_w[i]
+            bx, by = pts_w[(i + 1) % n]
+            d = math.hypot(bx - ax, by - ay) or 1.0
+            edge_n.append(((by - ay) / d, -(bx - ax) / d))
+        for i in range(n):
+            n0, n1 = edge_n[(i - 1) % n], edge_n[i]
+            mx, my = n0[0] + n1[0], n0[1] + n1[1]
+            ln = math.hypot(mx, my) or 1.0
+            scale = min(1.3, 1.0 / max(0.55, (mx * n1[0] + my * n1[1]) / ln))
+            norm_pts.append((pts_w[i][0] + mx / ln * out_offset * scale, pts_w[i][1] + my / ln * out_offset * scale))
+        pts_w = norm_pts
+    return pts_w
+
+
+def _extrude_ring_band(
+    bm: bmesh.types.BMesh,
+    col_layer: Any,
+    ring_local: list[tuple[float, float]],
+    za: float,
+    zb: float,
+    rgba: tuple[float, float, float, float],
+    offset_xyz: tuple[float, float, float],
+    out_offset: float = 0.0,
+) -> None:
+    ox, oy, oz = offset_xyz
+    pts_w = _offset_ring_world(ring_local, out_offset=out_offset)
+    n = len(pts_w)
+
+    bot_v = [bm.verts.new((wx - ox, wy - oy, za - oz)) for wx, wy in pts_w]
+    top_v = [bm.verts.new((wx - ox, wy - oy, zb - oz)) for wx, wy in pts_w]
+    for i in range(n):
+        j = (i + 1) % n
+        add_quad_vc(bm, col_layer, bot_v[i], bot_v[j], top_v[j], top_v[i], rgba)
+
+
+def build_amriteshwari(
     bm: bmesh.types.BMesh,
     col_layer: Any,
     win_lit_bm: bmesh.types.BMesh | None,
+    win_dark_bm: bmesh.types.BMesh | None,
     terrain: Any,
     offset_xyz: tuple[float, float, float],
+    z_bottom: float,
     z_plinth: float,
-    z_eave: float,
     z_top: float,
-) -> None:
-    """Cantilevered South walkway on round columns, entrance stair + mural, North stair tower and the rooftop."""
-    del win_lit_bm
-    x0, x1, y0, y1, r = AMH_X0, AMH_X1, AMH_Y0, AMH_Y1, AMH_CORNER_R
-    step = max(2.6, (z_eave - z_plinth) / 4.0)
+) -> list[tuple[float, float, float]]:
+    """Self-contained rotated G+3 hero model for Amriteshwari Hall & Ganga Mess."""
+    ox, oy, oz = offset_xyz
+    c_white = srgb_hex_to_linear_rgba(AMH_WHITE)
+    c_cream = srgb_hex_to_linear_rgba(AMH_CREAM)
+    c_peach = srgb_hex_to_linear_rgba(AMH_PEACH)
+    c_roof = srgb_hex_to_linear_rgba(AMH_ROOF)
+    c_tile = srgb_hex_to_linear_rgba(AMH_TILE)
+    c_recess = srgb_hex_to_linear_rgba(AMH_RECESS)
+    c_glass = srgb_hex_to_linear_rgba(AMH_GLASS)
+    c_frame = srgb_hex_to_linear_rgba(AMH_FRAME)
+    c_rail = srgb_hex_to_linear_rgba(AMH_RAIL)
+    c_mural = srgb_hex_to_linear_rgba(AMH_MURAL)
+    c_mural_fig = srgb_hex_to_linear_rgba(AMH_MURAL_FIG)
+    c_solar = srgb_hex_to_linear_rgba(AMH_SOLAR)
+    c_rack = srgb_hex_to_linear_rgba(AMH_SOLAR_RACK)
+    c_tank = srgb_hex_to_linear_rgba(AMH_TANK)
+
+    z_ground_min = min(
+        terrain.sample(*_local_pt(lx, ly))
+        for lx in (-AMH_HX, 0.0, AMH_HX)
+        for ly in (-AMH_HY, AMH_HY)
+    )
+    z_bot = min(z_bottom, z_ground_min - 1.2)
+    z_eave = z_top - 0.35
+    step = (z_eave - z_plinth) / 4.0
 
     def fl(k: int) -> float:
         return z_plinth + k * step
 
-    c_white = srgb_hex_to_linear_rgba(HERO_PALETTE["stucco_white"])
-    c_cream = srgb_hex_to_linear_rgba(HERO_PALETTE["stucco_cream"])
-    c_orange = srgb_hex_to_linear_rgba(AMH_ORANGE)
-    c_recess = srgb_hex_to_linear_rgba("#3A3F46")
-    c_rail = srgb_hex_to_linear_rgba("#2B2D31")
-    c_mural = srgb_hex_to_linear_rgba("#58A84B")
-    c_mural_fig = srgb_hex_to_linear_rgba("#E2B83C")
-    c_roof = srgb_hex_to_linear_rgba(AMH_ROOF)
-    c_tile = srgb_hex_to_linear_rgba("#C8694B")
-    c_solar = srgb_hex_to_linear_rgba("#273A55")
-    c_solar_frame = srgb_hex_to_linear_rgba("#8C949C")
-    c_tank = srgb_hex_to_linear_rgba("#3F6FA6")
+    def lv(lx: float, ly: float, wz: float) -> bmesh.types.BMVert:
+        wx, wy = _local_pt(lx, ly)
+        return bm.verts.new((wx - ox, wy - oy, wz - oz))
 
-    def box(cx: float, cy: float, za: float, zb: float, hx: float, hy: float, wall: Any, cap: Any = None,
-            bottom: bool = False) -> None:
-        add_box_vc(bm, col_layer, cx, cy, za, zb, hx, hy, wall, cap, emit_bottom=bottom, offset_xyz=offset_xyz)
+    def lbox(lx: float, ly: float, za: float, zb: float, hx: float, hy: float, wall: Any, cap: Any = None, bottom: bool = False) -> None:
+        wx, wy = _local_pt(lx, ly)
+        add_box_vc(bm, col_layer, wx, wy, za, zb, hx, hy, wall, cap, rot_rad=AMH_ROT, emit_bottom=bottom, offset_xyz=offset_xyz)
 
-    # 1) First-floor slab cantilevered 1.3 m over the South walkway (orange edge + soffit), on round white columns
-    sx0, sx1 = x0 + r, x1 - 0.2
-    scx, shx = 0.5 * (sx0 + sx1), 0.5 * (sx1 - sx0)
-    box(scx, y0 - 0.65, fl(1) - 0.38, fl(1) + 0.08, shx, 0.65, c_orange, c_white, bottom=True)
+    # 1. Ground floor recessed core (creates shaded open West stair hall & South colonnade overhang)
+    gf_hx, gf_hy = AMH_HX - 1.45, AMH_HY - 0.55
+    lbox(1.45, 0.55, z_bot, fl(0) + 0.38, gf_hx, gf_hy, c_peach, c_white)
+    lbox(1.45, 0.55, fl(0) + 0.38, fl(1) - 0.28, gf_hx, gf_hy, c_white)
+    # Recessed dark shade along the West vestibule back & open South-West doorway
+    lbox(-AMH_HX + 2.86, 0.0, fl(0) + 0.1, fl(1) - 0.30, 0.05, AMH_HY - AMH_CORNER_R - 0.4, c_recess)
+
+    # West ground open vestibule piers, twin open stairs with railings, & green/gold painted mural
+    west_pier_ys = (-6.2, -2.1, 2.1, 6.2)
+    for py in west_pier_ys:
+        lbox(-AMH_HX + 0.45, py, z_bot, fl(1) - 0.25, 0.26, 0.26, c_white)
+    # Twin central piers slightly projecting under the curved bay
+    for py in (-2.4, 2.4):
+        lbox(-AMH_HX - 1.25, py, z_bot, fl(1) - 0.25, 0.24, 0.24, c_white)
+    # Stair flights rising toward North & South from central entry + green mural wall on north half
+    for sgn in (-1.0, 1.0):
+        st_v0 = lv(-AMH_HX + 2.70, sgn * 0.4, fl(0) + 0.15)
+        st_v1 = lv(-AMH_HX + 2.70, sgn * 5.6, fl(1) - 0.45)
+        st_v2 = lv(-AMH_HX + 2.70, sgn * 5.6, fl(1) - 0.18)
+        st_v3 = lv(-AMH_HX + 2.70, sgn * 0.4, fl(0) + 0.52)
+        verts_s = (st_v0, st_v1, st_v2, st_v3) if sgn > 0 else (st_v1, st_v0, st_v3, st_v2)
+        add_quad_vc(bm, col_layer, *verts_s, c_cream)
+        # Dark stair balustrade handrail parallel to stringer
+        rl_v0 = lv(-AMH_HX + 2.58, sgn * 0.4, fl(0) + 1.05)
+        rl_v1 = lv(-AMH_HX + 2.58, sgn * 5.6, fl(1) + 0.25)
+        rl_v2 = lv(-AMH_HX + 2.58, sgn * 5.6, fl(1) + 0.40)
+        rl_v3 = lv(-AMH_HX + 2.58, sgn * 0.4, fl(0) + 1.20)
+        verts_r = (rl_v0, rl_v1, rl_v2, rl_v3) if sgn > 0 else (rl_v1, rl_v0, rl_v3, rl_v2)
+        add_quad_vc(bm, col_layer, *verts_r, c_rail)
+        # Green painted mural triangle/panel under stair flight
+        m_v0 = lv(-AMH_HX + 2.66, sgn * 1.4, fl(0) + 0.12)
+        m_v1 = lv(-AMH_HX + 2.66, sgn * 5.8, fl(0) + 0.12)
+        m_v2 = lv(-AMH_HX + 2.66, sgn * 5.8, fl(1) - 0.72)
+        m_v3 = lv(-AMH_HX + 2.66, sgn * 1.4, fl(0) + 0.85)
+        verts_m = (m_v0, m_v1, m_v2, m_v3) if sgn < 0 else (m_v1, m_v0, m_v3, m_v2)
+        add_quad_vc(bm, col_layer, *verts_m, c_mural)
+        lbox(-AMH_HX + 2.60, sgn * 4.4, fl(0) + 0.55, fl(0) + 1.45, 0.04, 0.48, c_mural_fig)
+
+    # South colonnade round white columns (Ganga Mess shaded walkway)
     n_cols = 9
     for i in range(n_cols):
-        cx = sx0 + 2.6 + i * (sx1 - sx0 - 5.2) / (n_cols - 1)
-        g = terrain.sample(cx, y0 - 1.0)
-        add_cylinder_vc(bm, col_layer, cx, y0 - 1.0, g - 1.2, fl(1) - 0.36, 0.26, 0.24, 8, c_white, None,
-                        offset_xyz=offset_xyz)
-    box(scx, y0 - 0.06, z_plinth - 0.4, z_plinth + 0.55, shx, 0.08, c_orange)  # orange plinth band under the walkway
+        lx = -AMH_HX + AMH_CORNER_R + 1.8 + i * (2.0 * AMH_HX - AMH_CORNER_R - 4.0) / (n_cols - 1)
+        wx, wy = _local_pt(lx, -AMH_HY + 0.45)
+        gz = terrain.sample(wx, wy)
+        add_cylinder_vc(bm, col_layer, wx, wy, gz - 1.0, fl(1) - 0.25, 0.27, 0.25, 8, c_white, None, offset_xyz=offset_xyz)
 
-    # 1b) Deep white spandrel bands projecting from the South face at Floors 2-3 and the roof parapet (aerial photo)
-    for zb in (fl(2), fl(3), z_eave - 0.05):
-        box(scx, y0 - 0.32, zb - 0.12, zb + 0.78, shx, 0.32, c_white, c_white, bottom=True)
-        box(scx, y0 - 0.65, zb - 0.12, zb + 0.02, shx, 0.02, c_orange)
+    # 2. Floors 1..3 unified outer perimeter shell + Floor-1 cantilevered soffit
+    outer_pts = _outer_perimeter_local(include_bay=True)
+    # Cap underside of Floor-1 cantilever cleanly
+    soffit_v = [lv(lx, ly, fl(1) - 0.28) for lx, ly in outer_pts]
+    c_bot_v = lv(0.0, 0.0, fl(1) - 0.28)
+    for i in range(len(soffit_v)):
+        j = (i + 1) % len(soffit_v)
+        add_tri_vc(bm, col_layer, (soffit_v[j], soffit_v[i], c_bot_v), c_white)
 
-    # 2) Entrance at the South-West: open double-height stair hall (dark), twin stair flights, green mural wall
-    ex = x0 + r + 3.4
-    g_e = terrain.sample(ex, y0 - 0.5)
-    box(ex, y0 - 0.05, g_e - 0.3, fl(1) - 0.4, 3.0, 0.06, c_recess)
-    for i in range(4):  # stepped stair flight rising to the West, with dark railing
-        box(ex + 1.6 - i * 0.75, y0 - 0.25, g_e, g_e + 0.45 + i * 0.45, 0.38, 0.22, c_white)
-    box(ex - 0.6, y0 - 0.38, g_e + 1.0, g_e + 2.9, 2.0, 0.03, c_rail)
-    box(ex + 4.2, y0 - 0.08, g_e - 0.3, g_e + 2.0, 1.2, 0.07, c_mural)
-    for fx_ in (-0.5, 0.3):
-        box(ex + 4.2 + fx_, y0 - 0.16, g_e + 0.5, g_e + 1.3, 0.18, 0.03, c_mural_fig)
+    # Floor 1 solid crisp white spandrel + peach soffit edge & top stringcourse
+    _extrude_ring_band(bm, col_layer, outer_pts, fl(1) - 0.28, fl(1) - 0.06, c_peach, offset_xyz)
+    _extrude_ring_band(bm, col_layer, outer_pts, fl(1) - 0.06, fl(2) - 0.18, c_white, offset_xyz)
+    _extrude_ring_band(bm, col_layer, outer_pts, fl(2) - 0.18, fl(2) - 0.02, c_peach, offset_xyz, out_offset=0.10)
 
-    # 2b) West FRONT (faces AB-1). Campus-tour video frames (refs/amriteshwari_yt_*.png, YouTube ptMO2l2Tn2o @ 8:16-8:24):
-    #     open ground floor (dark stair hall behind square white piers, stair flight with dark railing, green mural),
-    #     solid white Floor 1, continuous dark glass ribbon with black mullions on Floor 2 wrapping the rounded
-    #     corner onto the South face, thin curved slabs cantilevered round the West end at Floor 3 and the roof.
-    #     Single-sided quads keep it inside the triangle budget; the orange stringcourses come from the base mass.
-    ox, oy, oz = offset_xyz
-    west_run: list[tuple[float, float, float, float]] = []  # (x, y, nx, ny) North -> South round the West end
-    for cx, cy, a0 in ((x0 + r, y1 - r, 90.0), (x0 + r, y0 + r, 180.0)):
-        for i in range(5):
-            a = math.radians(a0 + i * 22.5)
-            west_run.append((cx + r * math.cos(a), cy + r * math.sin(a), math.cos(a), math.sin(a)))
+    # Floor 2: dark glass curtain ribbon on West curve + SW/NW wraps (~9 m along South), white stucco elsewhere
+    gz0, gz1 = fl(2) + 0.22, fl(3) - 0.20
+    _extrude_ring_band(bm, col_layer, outer_pts, fl(2) - 0.02, gz0, c_white, offset_xyz)
+    _extrude_ring_band(bm, col_layer, outer_pts, gz0, gz1, c_white, offset_xyz)
+    # Build continuous wrap-around glass curtain quad strip from NW curve round West bay onto South colonnade
+    glass_arc: list[tuple[float, float]] = [p for p in outer_pts if p[0] <= -AMH_HX + AMH_CORNER_R + 0.05]
+    glass_arc.append((-AMH_HX + AMH_CORNER_R + 9.2, -AMH_HY))
+    for k in range(len(glass_arc) - 1):
+        ax, ay = glass_arc[k]
+        bx, by = glass_arc[k + 1]
+        dx, dy = bx - ax, by - ay
+        ln = math.hypot(dx, dy) or 1.0
+        # Local CCW -> outward normal is (-dy/ln, dx/ln)? Wait: NW(-18,10)->West->SW(-18,-10)->South(-9,-10):
+        # along West (-21, 5) -> (-21, 0), dx=0, dy=-5, outward (-1,0) is (dy/ln, -dx/ln)!
+        onx, ony = dy / ln, -dx / ln
+        px0, py0 = ax + onx * 0.07, ay + ony * 0.07
+        px1, py1 = bx + onx * 0.07, by + ony * 0.07
+        add_quad_vc(bm, col_layer, lv(px0, py0, gz0), lv(px1, py1, gz0), lv(px1, py1, gz1), lv(px0, py0, gz1), c_glass)
+        # Silver transom bar & vertical mullions
+        mx0, my0 = ax + onx * 0.10, ay + ony * 0.10
+        mx1, my1 = bx + onx * 0.10, by + ony * 0.10
+        add_quad_vc(bm, col_layer, lv(mx0, my0, gz1 - 0.58), lv(mx1, my1, gz1 - 0.58), lv(mx1, my1, gz1 - 0.50), lv(mx0, my0, gz1 - 0.50), c_frame)
+        # Vertical mullion post at segment start (skip very ends)
+        if k > 0:
+            tx, ty = dx / ln * 0.05, dy / ln * 0.05
+            add_quad_vc(
+                bm, col_layer,
+                lv(mx0 - tx, my0 - ty, gz0), lv(mx0 + tx, my0 + ty, gz0),
+                lv(mx0 + tx, my0 + ty, gz1), lv(mx0 - tx, my0 - ty, gz1),
+                c_frame,
+            )
+    _extrude_ring_band(bm, col_layer, outer_pts, gz1, fl(3) - 0.02, c_peach, offset_xyz, out_offset=0.10)
 
-    def vtx(x: float, y: float, z: float) -> Any:
-        return bm.verts.new((x - ox, y - oy, z - oz))
+    # Floor 3: white spandrel + recessed West/SW open balcony zone under cantilevered roof slab
+    fl3_recess_pts = [(p[0] + 0.9 if p[0] < -AMH_HX + 4.5 else p[0], p[1]) for p in outer_pts]
+    _extrude_ring_band(bm, col_layer, fl3_recess_pts, fl(3) - 0.02, z_eave - 0.12, c_white, offset_xyz)
+    # Underside white soffit closing cantilevered Floor-3 roof slab to recessed SW/perimeter wall
+    soff3_in = [bm.verts.new((wx - ox, wy - oy, z_eave - 0.12 - oz)) for wx, wy in _offset_ring_world(fl3_recess_pts, 0.0)]
+    soff3_out = [bm.verts.new((wx - ox, wy - oy, z_eave - 0.12 - oz)) for wx, wy in _offset_ring_world(outer_pts, 0.45)]
+    for i in range(len(outer_pts)):
+        j = (i + 1) % len(outer_pts)
+        add_quad_vc(bm, col_layer, soff3_in[i], soff3_in[j], soff3_out[j], soff3_out[i], c_white)
+    # Recessed shaded veranda shadow band at SW/West Floor 3
+    for lx_b in (-AMH_HX + 4.0, -AMH_HX + 7.4):
+        lbox(lx_b, -AMH_HY + 0.95, fl(3) + 0.15, z_eave - 0.35, 1.35, 0.06, c_recess)
 
-    def face(pts: list[Any], rgba: Any) -> None:
-        add_quad_vc(bm, col_layer, pts[0], pts[1], pts[2], pts[3], rgba)
+    # Continuous cantilevered white parapet + peach underside rim + concrete roof deck
+    _extrude_ring_band(bm, col_layer, outer_pts, z_eave - 0.12, z_eave + 0.02, c_peach, offset_xyz, out_offset=0.45)
+    _extrude_ring_band(bm, col_layer, outer_pts, z_eave + 0.02, z_top, c_white, offset_xyz, out_offset=0.45)
+    roof_v = [lv(lx, ly, z_top - 0.08) for lx, ly in outer_pts]
+    r_ctr = lv(0.0, 0.0, z_top - 0.08)
+    for i in range(len(roof_v)):
+        j = (i + 1) % len(roof_v)
+        add_tri_vc(bm, col_layer, (roof_v[i], roof_v[j], r_ctr), c_roof)
 
-    def skin(run: list[tuple[float, float, float, float]], za: float, zb: float, off: float, rgba: Any) -> None:
-        """Outward-facing strip hugging the wall polyline (one quad per segment)."""
-        for (ax, ay, anx, any_), (bx, by, bnx, bny) in zip(run, run[1:]):
-            a = (ax + anx * off, ay + any_ * off)
-            b = (bx + bnx * off, by + bny * off)
-            face([vtx(a[0], a[1], za), vtx(b[0], b[1], za), vtx(b[0], b[1], zb), vtx(a[0], a[1], zb)], rgba)
+    # 3. Clean punched windows on South, North & Ground facades (no overlapping with Floor-2 West/SW glass wrap)
+    n_bays = 11
+    start_lx = -AMH_HX + 5.6
+    end_lx = AMH_HX - 1.8
+    for fl_idx in range(4):
+        wz0 = fl(fl_idx) + step * 0.24
+        wz1 = wz0 + min(1.22, step * 0.42)
+        for side_s, face_y in ((-1.0, -AMH_HY - 0.04), (1.0, AMH_HY + 0.04)):
+            for bi in range(n_bays):
+                lx = start_lx + bi * (end_lx - start_lx) / (n_bays - 1)
+                if fl_idx == 0 and side_s < 0.0:
+                    face_win_y = -AMH_HY + 0.51  # grounded inside South Ganga Mess colonnade
+                else:
+                    face_win_y = face_y
+                if fl_idx == 2 and side_s < 0.0 and lx < -AMH_HX + AMH_CORNER_R + 9.4:
+                    continue  # covered by Floor-2 continuous wrap glass curtain
+                wx, wy = _local_pt(lx, face_win_y)
+                add_box_vc(bm, col_layer, wx, wy, wz0, wz1, 0.65, 0.04, c_recess, c_recess, rot_rad=AMH_ROT, offset_xyz=offset_xyz)
+                win_bm = win_lit_bm if (bi + fl_idx) % 5 < 3 else win_dark_bm
+                add_glass_panel(
+                    win_bm, wx, wy, wz0 + 0.05, wz1 - 0.05, 0.62,
+                    0.05 if side_s > 0 else -0.05,
+                    rot_rad=AMH_ROT, facing_south=(side_s < 0),
+                )
+    # Paired punched dark windows on East facade (replacing full-height black strip)
+    east_rot = AMH_ROT + math.pi / 2.0
+    for fl_idx in range(1, 4):
+        wz0 = fl(fl_idx) + step * 0.24
+        wz1 = wz0 + min(1.22, step * 0.42)
+        for bi, ly_e in enumerate((-3.6, 3.6)):
+            wx, wy = _local_pt(AMH_HX + 0.04, ly_e)
+            add_box_vc(bm, col_layer, wx, wy, wz0, wz1, 0.68, 0.04, c_recess, c_recess, rot_rad=east_rot, offset_xyz=offset_xyz)
+            win_bm = win_lit_bm if (bi + fl_idx) % 4 < 2 else win_dark_bm
+            add_glass_panel(
+                win_bm, wx, wy, wz0 + 0.05, wz1 - 0.05, 0.64,
+                -0.05, rot_rad=east_rot, facing_south=True,
+            )
 
-    def curved_slab(zb: float, depth: float, thick: float, edge: Any) -> None:
-        """Thin slab cantilevered `depth` m round the West end: white top + soffit, orange edge, end caps."""
-        za = zb - thick
-        for (ax, ay, anx, any_), (bx, by, bnx, bny) in zip(west_run, west_run[1:]):
-            qa = (ax + anx * depth, ay + any_ * depth)
-            qb = (bx + bnx * depth, by + bny * depth)
-            face([vtx(ax, ay, zb), vtx(qa[0], qa[1], zb), vtx(qb[0], qb[1], zb), vtx(bx, by, zb)], c_white)
-            face([vtx(bx, by, za), vtx(qb[0], qb[1], za), vtx(qa[0], qa[1], za), vtx(ax, ay, za)], c_white)
-            face([vtx(qa[0], qa[1], za), vtx(qb[0], qb[1], za), vtx(qb[0], qb[1], zb), vtx(qa[0], qa[1], zb)], edge)
-        for (px, py, nx_, ny_), sgn in ((west_run[0], 1.0), (west_run[-1], -1.0)):
-            q = (px + nx_ * depth, py + ny_ * depth)
-            p_, q_ = ((px, py), q) if sgn > 0 else (q, (px, py))
-            face([vtx(p_[0], p_[1], za), vtx(q_[0], q_[1], za), vtx(q_[0], q_[1], zb), vtx(p_[0], p_[1], zb)], c_white)
+    # 4. Rooftop features matching aerial/satellite (integrated L-core NW/North, SW tiled room, full-width East solar, NE tank)
+    # North stair tower + integrated NW penthouse L-volume
+    g_n = terrain.sample(*_local_pt(-2.5, AMH_HY + 1.4))
+    lbox(-2.4, AMH_HY + 1.3, g_n - 1.2, z_top + 3.0, 3.2, 1.4, c_white, c_roof)
+    lbox(-2.4, AMH_HY + 2.74, fl(0) + 0.8, z_top + 1.8, 0.65, 0.05, c_recess)
+    lbox(-11.2, 7.6, z_top - 0.1, z_top + 2.9, 7.2, 2.1, c_white, c_roof)
+    lbox(-11.2, 5.48, z_top + 2.55, z_top + 2.85, 7.25, 0.05, c_peach)
 
-    g_w = min(terrain.sample(x0, y0 + r), terrain.sample(x0, y1 - r)) - 0.3
-    # Ground floor: dark open stair hall round the whole West end, square piers on the flat front
-    skin(west_run, g_w, fl(1) - 0.32, 0.04, c_recess)
-    for k in range(4):
-        py = y0 + r + 1.3 + k * (y1 - y0 - 2 * r - 2.6) / 3.0
-        box(x0 - 0.3, py, g_w, fl(1) - 0.3, 0.26, 0.26, c_white)
-    # Stair flight rising North inside the hall (white stringer + dark railing) and the green mural beside it
-    sy0, sy1 = y0 + r + 2.2, y0 + r + 6.4
-    face([vtx(x0 - 0.07, sy0, g_w + 0.3), vtx(x0 - 0.07, sy1, fl(1) - 0.9),
-          vtx(x0 - 0.07, sy1, fl(1) - 0.55), vtx(x0 - 0.07, sy0, g_w + 0.75)][::-1], c_cream)
-    face([vtx(x0 - 0.08, sy0, g_w + 1.35), vtx(x0 - 0.08, sy1, fl(1) + 0.05 - 0.55),
-          vtx(x0 - 0.08, sy1, fl(1) - 0.35), vtx(x0 - 0.08, sy0, g_w + 1.55)][::-1], c_rail)
-    my0, my1 = y1 - r - 5.2, y1 - r - 1.6
-    face([vtx(x0 - 0.07, my1, g_w + 0.3), vtx(x0 - 0.07, my0, g_w + 0.3),
-          vtx(x0 - 0.07, my0, fl(1) - 0.6), vtx(x0 - 0.07, my1, fl(1) - 0.6)], c_mural)
-    face([vtx(x0 - 0.09, my1 - 1.0, g_w + 1.0), vtx(x0 - 0.09, my0 + 1.0, g_w + 1.0),
-          vtx(x0 - 0.09, my0 + 1.0, fl(1) - 1.1), vtx(x0 - 0.09, my1 - 1.0, fl(1) - 1.1)], c_mural_fig)
-    # Floor 2: flush dark glass ribbon (light grey frames) round the West end and ~9 m along the South face
-    c_glass = srgb_hex_to_linear_rgba("#26303A")
-    c_frame = srgb_hex_to_linear_rgba("#C9CED2")
-    gz0, gz1 = fl(2) + 0.5, fl(3) - 0.36
+    # SW terracotta-tiled rooftop room hugging the SW rounded parapet
+    lbox(-16.5, -5.6, z_top - 0.1, z_top + 2.1, 2.0, 2.9, c_white)
+    swx, swy = _local_pt(-16.5, -5.6)
+    add_hipped_roof_vc(
+        bm, col_layer, swx, swy, z_top + 2.05, z_top + 3.2, 2.35, 3.25, c_tile,
+        rot_rad=AMH_ROT, offset_xyz=offset_xyz,
+    )
 
-    def frames(pts: list[tuple[float, float, float, float]], off: float, za: float, zb: float) -> None:
-        for mx, my, mnx, mny in pts:
-            tx, ty = -mny, mnx  # wall tangent (North -> South along the run)
-            a = (mx + mnx * off - tx * 0.06, my + mny * off - ty * 0.06)
-            b = (mx + mnx * off + tx * 0.06, my + mny * off + ty * 0.06)
-            face([vtx(a[0], a[1], za), vtx(b[0], b[1], za), vtx(b[0], b[1], zb), vtx(a[0], a[1], zb)], c_frame)
+    # Full-width East two-thirds solar array (8 tilted rows)
+    lbox(8.4, -0.4, z_top - 0.05, z_top + 0.18, 10.6, 7.8, c_rack, c_rack)
+    for i in range(8):
+        ly_s = 6.6 - i * 1.98
+        add_quad_vc(
+            bm, col_layer,
+            lv(-2.0, ly_s - 0.68, z_top + 0.21), lv(18.8, ly_s - 0.68, z_top + 0.21),
+            lv(18.8, ly_s + 0.68, z_top + 0.36), lv(-2.0, ly_s + 0.68, z_top + 0.36),
+            c_solar,
+        )
 
-    yc = 0.5 * (y0 + y1)
-    bay_hw, bay_d = 4.0, 2.4  # curved bay: 8 m chord on the West face, bulging 2.4 m (user-marked screenshots)
-    glass_run = west_run + [(x0 + r + 9.0, y0, 0.0, -1.0)]
-    skin(glass_run, gz0, gz1, 0.09, c_glass)
-    ribbon_frames = [p for p in west_run[1:-1]]
-    ribbon_frames += [(x0, yy, -1.0, 0.0) for yy in (y1 - r - 0.9, y1 - r - 2.2, y0 + r + 2.2, y0 + r + 0.9)
-                      if abs(yy - yc) > bay_hw]
-    ribbon_frames += [(x0 + r + k * 2.25, y0, 0.0, -1.0) for k in range(1, 4)]
-    frames(ribbon_frames, 0.12, gz0, gz1)
+    # Blue water tank at NE corner
+    tx, ty = _local_pt(19.2, 8.2)
+    add_cylinder_vc(bm, col_layer, tx, ty, z_top - 0.05, z_top + 1.55, 0.8, 0.8, 8, c_tank, c_tank, offset_xyz=offset_xyz)
 
-    # Central curved bay on the West front (the "bump" in refs/amriteshwari_front_bump_marked.webp and the
-    # video frame): a circular-segment volume from the Floor-1 soffit to the parapet, standing on two piers over
-    # the open ground-floor hall; white walls, orange stringcourses, dark glass band in light frames on Floor 2.
-    bay_r = (bay_hw ** 2 + bay_d ** 2) / (2.0 * bay_d)
-    bay_cx = x0 - bay_d + bay_r
-    half_a = math.asin(bay_hw / bay_r)
-    bay: list[tuple[float, float, float, float]] = []  # North -> South, radial outward normals
-    for k in range(7):
-        a = math.pi - half_a + k * (2.0 * half_a / 6.0)
-        bay.append((bay_cx + bay_r * math.cos(a), yc + bay_r * math.sin(a), math.cos(a), math.sin(a)))
-    zs = fl(1) - 0.32
-    for za, zb, col in (
-        (zs, fl(2) - 0.28, c_white), (fl(2) - 0.28, fl(2), c_orange), (fl(2), gz0, c_white),
-        (gz0, gz1, c_glass), (gz1, fl(3) - 0.04, c_orange), (fl(3) - 0.04, z_top - 0.24, c_white),
-        (z_top - 0.24, z_top, c_orange),
-    ):
-        skin(bay, za, zb, 0.0, col)
-    skin(bay, gz1 - 0.62, gz1 - 0.55, 0.02, c_frame)  # transom
-    frames(bay[1:-1], 0.03, gz0, gz1)
-    for k in range(1, 6):  # flat roof cap (up) and soffit (down) as fans over the circular segment
-        p0, pa, pb = bay[0], bay[k], bay[k + 1]
-        add_tri_vc(bm, col_layer, (vtx(p0[0], p0[1], z_top), vtx(pa[0], pa[1], z_top), vtx(pb[0], pb[1], z_top)),
-                   c_roof)
-        add_tri_vc(bm, col_layer, (vtx(p0[0], p0[1], zs), vtx(pb[0], pb[1], zs), vtx(pa[0], pa[1], zs)), c_white)
-    for k in (2, 4):  # piers under the bay front
-        px, py, pnx, pny = bay[k]
-        box(px - pnx * 0.3, py - pny * 0.3, g_w, zs, 0.24, 0.24, c_white)
-
-    # Roof: thin curved slab cantilevered round the West end (orange edge)
-    curved_slab(z_eave + 0.05, 0.9, 0.26, c_orange)
-
-    # 3) Vertical recessed stair slot on the East end face (aerial photo)
-    box(x1 + 0.05, 0.5 * (y0 + y1) + 3.0, z_plinth + 0.6, z_eave - 0.4, 0.07, 1.1, c_recess)
-
-    # 4) Stair tower against the North face (bright block north of the roof in the satellite), rising above the roof
-    tx0, tx1, ty0, ty1 = 345.5, 351.5, -231.2, -228.2
-    g_t = terrain.sample(0.5 * (tx0 + tx1), 0.5 * (ty0 + ty1))
-    box(0.5 * (tx0 + tx1), 0.5 * (ty0 + ty1), g_t - 1.5, z_top + 1.2, 0.5 * (tx1 - tx0), 0.5 * (ty1 - ty0), c_white, c_roof)
-    box(0.5 * (tx0 + tx1), ty1 + 0.06, z_plinth + 0.8, z_top - 0.6, 0.6, 0.06, c_recess)  # tall stair window slot
-
-    # 5) Rooftop: solar field over the East two-thirds (7 rows), NW stair/lift tower, long rooftop room,
-    #    SW tiled rooftop room and the blue water tank at the NE corner
-    box(359.5, -239.0, z_top - 0.05, z_top + 0.22, 11.6, 6.75, c_solar_frame)  # one racking block ...
-    for i in range(7):  # ... with the 7 panel rows as top quads (saves triangles for the West front)
-        yc = -233.0 - i * 2.0
-        face([vtx(347.9, yc - 0.66, z_top + 0.24), vtx(371.1, yc - 0.66, z_top + 0.24),
-              vtx(371.1, yc + 0.66, z_top + 0.24), vtx(347.9, yc + 0.66, z_top + 0.24)], c_solar)
-    box(336.6, -233.4, z_top - 0.05, z_top + 3.2, 2.85, 2.2, c_white, c_roof)
-    box(336.6, -235.65, z_top + 2.9, z_top + 3.2, 2.9, 0.05, c_orange)
-    box(346.5, -233.8, z_top - 0.05, z_top + 2.8, 5.5, 2.3, c_cream, c_roof)
-    box(336.5, -246.0, z_top - 0.05, z_top + 2.5, 2.0, 3.4, c_white)
-    add_hipped_roof_vc(bm, col_layer, 336.5, -246.0, z_top + 2.45, z_top + 3.6, 2.3, 3.7, c_tile,
-                       offset_xyz=offset_xyz)
-    add_cylinder_vc(bm, col_layer, 373.2, -233.2, z_top - 0.05, z_top + 1.5, 0.8, 0.8, 8, c_tank, c_tank,
-                    offset_xyz=offset_xyz)
+    xs_w = [p[0] for p in (_local_pt(lx, ly) for lx in (-AMH_HX - 2.3, AMH_HX + 0.6) for ly in (-AMH_HY - 1.2, AMH_HY + 2.8))]
+    ys_w = [p[1] for p in (_local_pt(lx, ly) for lx in (-AMH_HX - 2.3, AMH_HX + 0.6) for ly in (-AMH_HY - 1.2, AMH_HY + 2.8))]
+    return [
+        (min(xs_w), min(ys_w), z_bot),
+        (max(xs_w), min(ys_w), z_bot),
+        (max(xs_w), max(ys_w), z_top + 3.2),
+        (min(xs_w), max(ys_w), z_top + 3.2),
+    ]

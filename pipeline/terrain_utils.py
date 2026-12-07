@@ -584,3 +584,43 @@ def apply_main_ground_bowl_grade(
     else:
         bowl_z = float(grid_sample_fn(*MAIN_GROUND_BOWL_SAMPLE_XY))
     return base_z + w * (bowl_z - base_z)
+
+
+AMH_CANTEEN_GRADE_BBOX: tuple[float, float, float, float] = (303.0, -327.0, 398.0, -225.0)
+AMH_UPPER_Z: float = 3.25
+CANTEEN_LOWER_Z: float = 1.55
+
+
+def amriteshwari_canteen_grade(x: float, y: float) -> tuple[float, float]:
+    """(weight, target_z) for Amriteshwari uphill terrace -> downhill bank -> flat Main Canteen & huts plateau."""
+    gx0, gy0, gx1, gy1 = AMH_CANTEEN_GRADE_BBOX
+    if x <= gx0 or x >= gx1 or y <= gy0 or y >= gy1:
+        return 0.0, 0.0
+
+    w_w = smoothstep(303.5, 311.5, x)
+    w_e = 1.0 - smoothstep(374.0, 397.0, x)
+    w_s = smoothstep(-326.5, -305.5, y)
+    t_court = smoothstep(352.0, 360.0, x)
+    y_n1 = -225.5 + (-232.0 - (-225.5)) * t_court
+    w_n = 1.0 - smoothstep(-235.0, y_n1, y)
+    w = w_w * w_e * w_s * w_n
+    if w <= 0.0:
+        return 0.0, 0.0
+
+    t_x = smoothstep(321.5, 325.5, x)
+    y_top = -266.6 + (-267.4 - (-266.6)) * t_x
+    y_bot = -276.0 + (-273.6 - (-276.0)) * t_x
+    s = smoothstep(y_bot, y_top, y)
+    target_z = CANTEEN_LOWER_Z + s * (AMH_UPPER_Z - CANTEEN_LOWER_Z)
+    return w, target_z
+
+
+def apply_amriteshwari_canteen_grade(x: float, y: float, base_z: float) -> float:
+    """Apply the Amriteshwari uphill -> downhill slope -> Main Canteen flat ground grade."""
+    gx0, gy0, gx1, gy1 = AMH_CANTEEN_GRADE_BBOX
+    if not (gx0 < x < gx1 and gy0 < y < gy1):
+        return base_z
+    w, target_z = amriteshwari_canteen_grade(x, y)
+    if w > 0.0:
+        return base_z + w * (target_z - base_z)
+    return base_z
