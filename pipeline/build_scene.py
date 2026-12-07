@@ -47,6 +47,8 @@ from hero_models import (  # noqa: E402
     HERO_MAITHEYI_ID,
     HERO_NEW_HOSTEL_ID,
     HERO_VASISHTA_ID,
+    HERO_AGASTHYA_ID,
+    HERO_GAUTHAMA_ID,
     HERO_PLAYGROUND_ID,
     HERO_POOL_DECK_ID,
     HERO_POOL_WATER_ID,
@@ -70,6 +72,8 @@ from hero_models import (  # noqa: E402
     library_hero,
     new_hostel_hero,
     vasishta_hero,
+    agasthya_hero,
+    gauthama_hero,
     workshops_hero,
     yagnavalkya_area_hero,
     gargi_area_hero,
@@ -88,7 +92,7 @@ EXTEND_MOUNTAIN_M = (60.0, 140.0, 240.0, 380.0, 540.0, 740.0, 980.0, 1250.0)
 GARDEN_PALM_SHADE, GARDEN_TREE_SHADE = 5, 4  # light greens in the web viewer's tree palettes
 TARGET_TREE_COUNT = 2800
 MIN_TREE_COUNT = 2520
-MAX_TREE_COUNT = 3150  # headroom above the scatter target for hand-placed site trees (tennis courts, avenue)
+MAX_TREE_COUNT = 3400  # headroom above the scatter target for hand-placed site trees and hero tree zones
 
 # Amrita South Indian institutional maquette palette (sRGB hex, sampled from reference photos)
 PALETTE: dict[str, str] = {
@@ -1260,6 +1264,13 @@ def _densify_ring_2d(ring: list[tuple[float, float]], max_step_m: float) -> list
     return out
 
 
+# Barycentric probe lattice for the terrain-clearance lift (every point of a 4-step grid inside the triangle):
+# centroid + edge midpoints alone missed terrain folds between them, letting the ground poke through roads.
+_CLEARANCE_BARY = tuple(
+    (i / 4.0, j / 4.0, (4 - i - j) / 4.0) for i in range(5) for j in range(5 - i)
+)
+
+
 def _tessellate_polygon_to_bm(
     bm: bmesh.types.BMesh,
     rings: list[list[tuple[float, float]]],
@@ -1335,12 +1346,7 @@ def _tessellate_polygon_to_bm(
             v0, v1, v2 = sf.verts[0], sf.verts[1], sf.verts[2]
             c0, c1, c2 = v0.co, v1.co, v2.co
             worst_deficit = 0.0
-            for w0, w1, w2 in (
-                (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0),
-                (0.5, 0.5, 0.0),
-                (0.0, 0.5, 0.5),
-                (0.5, 0.0, 0.5),
-            ):
+            for w0, w1, w2 in _CLEARANCE_BARY:
                 px = w0 * c0.x + w1 * c1.x + w2 * c2.x
                 py = w0 * c0.y + w1 * c1.y + w2 * c2.y
                 z_tri = w0 * c0.z + w1 * c1.z + w2 * c2.z
@@ -2468,6 +2474,10 @@ def _prepare_building_records(
             rec["rings"] = new_hostel_hero.normalize_hostel_footprint_rings()
         elif fid == HERO_VASISHTA_ID:
             rec["rings"] = vasishta_hero.normalize_vasishta_footprint_rings()
+        elif fid == HERO_AGASTHYA_ID:
+            rec["rings"] = agasthya_hero.normalize_agasthya_footprint_rings()
+        elif fid == HERO_GAUTHAMA_ID:
+            rec["rings"] = gauthama_hero.normalize_gauthama_footprint_rings()
         elif fid == HERO_MAITHEYI_ID:
             rec["rings"] = maitheyi_hero.normalize_maitheyi_footprint_rings()
         elif fid == HERO_ADITHI_ID:
@@ -2679,6 +2689,10 @@ def _append_amrita_building(
         return new_hostel_hero.build_new_hostel(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if fid == HERO_VASISHTA_ID:
         return vasishta_hero.build_vasishta(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
+    if fid == HERO_AGASTHYA_ID:
+        return agasthya_hero.build_agasthya(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
+    if fid == HERO_GAUTHAMA_ID:
+        return gauthama_hero.build_gauthama(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if fid == HERO_MAITHEYI_ID:
         return maitheyi_hero.build_maitheyi(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if fid == HERO_ADITHI_ID:
@@ -3171,6 +3185,10 @@ def build_buildings(
 
     for rec in records:
         fid = rec["id"]
+        # The authored v4 Kashyapa hero replaces the previous approximate
+        # hand-entered blocks. Its GLB is imported after the hero builders.
+        if fid.startswith("custom/kashyapa-"):
+            continue
         rings: list[list[tuple[float, float]]] = rec["rings"]
         outer_ring = rings[0]
         cx_b, cy_b = ring_centroid_2d(outer_ring)
@@ -3268,6 +3286,12 @@ def build_buildings(
                 solid_colliders.append(((bx0 - 2.6, by0 - 2.6, bx1 + 2.6, by1 + 2.6), rings))
                 if legacy_collider is not None:
                     scatter_legacy.note_collider(len(solid_colliders) - 1, legacy_collider)
+                if fid == HERO_AGASTHYA_ID:  # keep scattered trees off the paved forecourt
+                    fc = agasthya_hero.forecourt_ring()
+                    solid_colliders.append((bbox_of_ring(fc), [fc]))
+                if fid == HERO_GAUTHAMA_ID:  # ...and off Gauthama's two parking lots
+                    for lot in gauthama_hero.parking_rings():
+                        solid_colliders.append((bbox_of_ring(lot), [lot]))
                 if category in {"academic", "landmark"} and fid != HERO_AB1_ID:
                     courtyard_polys.append(((bx0 - 24.0, by0 - 24.0, bx1 + 24.0, by1 + 24.0), [outer_ring]))
 
@@ -3480,8 +3504,15 @@ def generate_trees_data(
     rail_lines: list[list[tuple[float, float]]] | None = None,
     bridge_tree_spots: list[tuple[float, float, int, tuple[float, float]]] | None = None,
     hand_tree_spots: list[tuple[float, float, int, tuple[float, float]]] | None = None,
+    tree_zones: list[dict[str, Any]] | None = None,
 ) -> list[list[Any]]:
-    """Generate 2,500+ Ettimadai palm (type=0) & canopy (type=1) instances in trees.json."""
+    """Generate 2,500+ Ettimadai palm (type=0) & canopy (type=1) instances in trees.json.
+
+    `tree_zones` (from heroes, `context["tree_zones"]`): each `{"ring": [(x, y), ...], "trees": [(x, y, type,
+    scale, shade), ...], "clear_lines": [(pts, radius), ...] (optional)}` owns every tree inside its ring:
+    scattered and hand-placed trees there (and within `radius` of a clear line) are dropped and the zone's own
+    trees (e.g. traced from satellite canopy) are added instead.
+    """
     rng = random.Random(42)
 
     excl_polys: list[tuple[tuple[float, float, float, float], list[list[tuple[float, float]]]]] = []
@@ -3868,6 +3899,29 @@ def generate_trees_data(
         placed.append([round(gx, 1), round(gy, 1), round(gz, 1), fscale, round((ti * 2.11) % 6.28, 2), ftype, ti % 4])
         spatial_hash.setdefault((int(math.floor(fx / cell_size)), int(math.floor(fy / cell_size))), []).append((fx, fy))
 
+    # 6. Hero tree zones replace every tree inside their ring (no `rng` draws, so nothing else reshuffles)
+    for zone in tree_zones or []:
+        ring = [(float(x), float(y)) for x, y in zone["ring"]]
+        zx0, zx1 = min(p[0] for p in ring), max(p[0] for p in ring)
+        zy0, zy1 = min(p[1] for p in ring), max(p[1] for p in ring)
+        placed = [
+            t for t in placed
+            if not (zx0 <= t[0] <= zx1 and zy0 <= -t[2] <= zy1 and terrain_utils.point_in_ring_2d(t[0], -t[2], ring))
+        ]
+        for line_pts, clear_r in zone.get("clear_lines") or []:
+            placed = [
+                t for t in placed
+                if all(
+                    dist_point_to_segment_sq(t[0], -t[2], ax, ay, bx, by) >= clear_r * clear_r
+                    for (ax, ay), (bx, by) in zip(line_pts, line_pts[1:])
+                )
+            ]
+        for ti, (fx, fy, ftype, fscale, fshade) in enumerate(zone["trees"]):
+            gx, gy, gz = blender_to_gltf_xyz(fx, fy, terrain.sample(fx, fy))
+            placed.append([round(gx, 1), round(gy, 1), round(gz, 1), fscale, round((ti * 2.39) % 6.28, 2), ftype, fshade])
+
+    if len(placed) > MAX_TREE_COUNT:
+        print(f"WARNING: {len(placed)} trees exceed MAX_TREE_COUNT={MAX_TREE_COUNT}; truncating")
     return placed[:MAX_TREE_COUNT]
 
 
@@ -4045,6 +4099,7 @@ def main() -> None:
         "flat_pad_heights": flat_pad_heights,
         "config": config,
         "hand_tree_spots": [],
+        "tree_zones": [],
     }
     ran_heroes = heroes.discover_and_run_heroes(hero_ctx)
     if ran_heroes:
@@ -4073,6 +4128,7 @@ def main() -> None:
         rail_lines=rail_excl_lines,
         bridge_tree_spots=footbridges.gully_tree_spots(overrides),
         hand_tree_spots=hero_ctx["hand_tree_spots"],
+        tree_zones=hero_ctx["tree_zones"],
     )
 
     config.CAMPUS_GLB_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -4098,7 +4154,7 @@ def main() -> None:
         export_animations=False,
         export_draco_mesh_compression_enable=True,
         export_draco_mesh_compression_level=6,
-        export_draco_position_quantization=14,
+        export_draco_position_quantization=13,
         export_draco_normal_quantization=10,
         export_draco_color_quantization=10,
     )

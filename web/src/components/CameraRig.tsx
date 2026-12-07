@@ -39,6 +39,9 @@ interface CameraRigProps {
 
 const PHONE_MAX_WIDTH = 767;
 const MAX_DISTANCE = 1150;
+const MIN_NEAR = 2;
+const MAX_NEAR = 45;
+const NEAR_PER_DIST = 0.02;
 /** Portrait phones see ~45% of the desktop width at the same distance, so allow pulling back further. */
 const MAX_DISTANCE_PHONE = 2000;
 
@@ -593,6 +596,19 @@ export default function CameraRig({
     }
 
     controls.update();
+
+    // Depth precision: a fixed 2 m near plane leaves ~4 cm of depth resolution at the 1,150 m zoom limit, so
+    // window glass, painted lines and draped ground pieces a few cm off their surface flickered when zoomed
+    // out. Push the near plane out with distance (2% of it, and at most a third of the camera's height above
+    // 40 m so nothing on the ground is clipped), keeping the original 2 m when close.
+    if (cam instanceof THREE.PerspectiveCamera) {
+      const dist = cam.position.distanceTo(controls.target);
+      const near = THREE.MathUtils.clamp(Math.min(dist * NEAR_PER_DIST, (cam.position.y - 40) * 0.35), MIN_NEAR, MAX_NEAR);
+      if (Math.abs(near - cam.near) > cam.near * 0.08) {
+        cam.near = near;
+        cam.updateProjectionMatrix();
+      }
+    }
 
     // Update live compass needle orientation (0 deg = facing due North toward -Z)
     if (compassNeedleRef?.current) {

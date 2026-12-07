@@ -288,8 +288,8 @@ function SunShadowLight({
       lastProjHalfRef.current = halfExtent;
     }
 
-    light.shadow.normalBias = Math.max(0.12, texelSize * 0.65);
-    light.shadow.bias = -0.00005;
+    light.shadow.normalBias = Math.max(0.12, texelSize * 0.95);
+    light.shadow.bias = -0.0001;
     light.shadow.radius = 2.0;
   });
 
@@ -304,8 +304,8 @@ function SunShadowLight({
         castShadow={shadowsEnabled}
         key={`${shadowMapSize}-${shadowsEnabled}`}
         shadow-mapSize={[shadowMapSize, shadowMapSize]}
-        shadow-bias={-0.00005}
-        shadow-normalBias={0.3}
+        shadow-bias={-0.0001}
+        shadow-normalBias={0.35}
         shadow-radius={2.0}
         shadow-camera-left={-760}
         shadow-camera-right={760}
