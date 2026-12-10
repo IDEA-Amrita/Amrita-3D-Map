@@ -34,6 +34,35 @@ const SPORTS_SHEET = {
 };
 
 export const BUILDING_DETAILS: Record<string, BuildingDetails> = {
+  "way/380702789": {
+    highlights: [
+      "Three parallel E–W academic wings around landscaped courtyards with reflecting water channel",
+      "Connected via covered skybridge directly to Central Library and Mass Communication wing",
+      "Hosts Sandeepani Hall, IT Labs I & II, ECE, EEE, and School of Physical Sciences",
+    ],
+    floorDirectory: [
+      { level: "Ground", items: ["Main Porte-Cochere & Nataraja Forecourt", "IT Lab-I & II", "Sandeepani Hall"] },
+      { level: "1st floor", items: ["ECE & EEE Classrooms and Labs", "Skybridge link to Central Library"] },
+      { level: "2nd floor", items: ["School of Physical Sciences", "Mass Communication Wing link"] },
+    ],
+    source: { label: "Amrita Vishwa Vidyapeetham, Coimbatore (amrita.edu)" },
+  },
+  "way/380702790": {
+    highlights: [
+      "Central atrium capped by a glass pyramid skylight overlooking the Library Mandapam",
+      "Full lower-ground Basement floor with research labs, study/seminar rooms, archive stacks, and a separate accessible ramp entrance",
+      "Includes Amritanjali Hall, Digital Library, and Group Discussion Rooms",
+    ],
+    floorDirectory: [
+      { level: "Basement", items: ["Research & Bio-sensor Labs", "Archive Stacks, Seminar & Study Rooms", "Accessible West Ramp & Sunken Moat Entrances"] },
+      { level: "Ground", items: ["Reading Hall 1 & 2", "Circulation & Acquisition Sections", "Periodical & Back Volumes (Stack G/GM)"] },
+      { level: "1st floor", items: ["Digital Library & Reference Section", "Stacks A–D, Computer Science & Competitive Exams"] },
+    ],
+    source: {
+      label: "Amrita Central Library Handbook (amrita.edu)",
+      url: "https://www.amrita.edu/campus/coimbatore/library/",
+    },
+  },
   "way/380925379": AEROSPACE,
   "way/380925380": AEROSPACE,
   "custom/aerospace-labs-south": AEROSPACE,

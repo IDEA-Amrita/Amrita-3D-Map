@@ -1047,10 +1047,17 @@ def build_terrain_object(
         top_verts.append(row_verts)
         vert_colors.append(row_cols)
 
+    moat_hole_xy = campus_frame.ring_to_xy(campus_frame.LIBRARY_MOAT_HOLE_UV)
+    hx0, hx1 = min(p[0] for p in moat_hole_xy), max(p[0] for p in moat_hole_xy)
+    hy0, hy1 = min(p[1] for p in moat_hole_xy), max(p[1] for p in moat_hole_xy)
+    moat_cs = [c for c in range(nx - 1) if float(terrain.xs[c + 1]) >= hx0 and float(terrain.xs[c]) <= hx1]
+    moat_rs = [r for r in range(ny - 1) if float(terrain.ys[r + 1]) >= hy0 and float(terrain.ys[r]) <= hy1]
+    moat_cells = {(r, c) for r in moat_rs for c in moat_cs} if (moat_rs and moat_cs) else set()
+
     fine_cells = _fine_terrain_cells(terrain)
     for r in range(ny - 1):
         for c in range(nx - 1):
-            if (r, c) in fine_cells:
+            if (r, c) in fine_cells or (r, c) in moat_cells:
                 continue
             v00, v10 = top_verts[r][c], top_verts[r][c + 1]
             v01, v11 = top_verts[r + 1][c], top_verts[r + 1][c + 1]
@@ -1071,6 +1078,8 @@ def build_terrain_object(
             f2.loops[1][col_layer] = c11
             f2.loops[2][col_layer] = c01
 
+    if moat_cells:
+        _append_moat_collar(bm, col_layer, terrain, top_verts, vert_colors, moat_rs, moat_cs, moat_hole_xy)
     _append_rise_patch(bm, col_layer, terrain, vert_colors)
     _append_fine_cells(bm, col_layer, terrain, vert_colors, fine_cells)
 
@@ -1202,6 +1211,73 @@ def _append_fine_cells(
                         loop[col_layer] = q[k][1]
 
 
+def _sample_terrain_grid_color(
+    terrain: TerrainSurface,
+    vert_colors: list[list[tuple[float, float, float, float]]],
+    x: float,
+    y: float,
+) -> tuple[float, float, float, float]:
+    """Bilinearly interpolate vertex color from the coarse terrain grid."""
+    c = min(max(int(np.searchsorted(terrain.xs, x, side="right")) - 1, 0), len(terrain.xs) - 2)
+    r = min(max(int(np.searchsorted(terrain.ys, y, side="right")) - 1, 0), len(terrain.ys) - 2)
+    fx = (x - terrain.xs[c]) / (terrain.xs[c + 1] - terrain.xs[c])
+    fy = (y - terrain.ys[r]) / (terrain.ys[r + 1] - terrain.ys[r])
+    mix = [
+        (vert_colors[r][c][k] * (1 - fx) + vert_colors[r][c + 1][k] * fx) * (1 - fy)
+        + (vert_colors[r + 1][c][k] * (1 - fx) + vert_colors[r + 1][c + 1][k] * fx) * fy
+        for k in range(3)
+    ]
+    return (float(mix[0]), float(mix[1]), float(mix[2]), 1.0)
+
+
+def _append_moat_collar(
+    bm: bmesh.types.BMesh,
+    col_layer: Any,
+    terrain: TerrainSurface,
+    top_verts: list[list[bmesh.types.BMVert]],
+    vert_colors: list[list[tuple[float, float, float, float]]],
+    moat_rs: list[int],
+    moat_cs: list[int],
+    moat_hole_xy: list[tuple[float, float]],
+) -> None:
+    """Re-tessellate the coarse terrain cells around Library with a crisp cutout for the basement moat."""
+    r0, r1 = moat_rs[0], moat_rs[-1] + 1
+    c0, c1 = moat_cs[0], moat_cs[-1] + 1
+    outer_entries: list[tuple[bmesh.types.BMVert, tuple[float, float, float, float]]] = []
+    for c in range(c0, c1):
+        outer_entries.append((top_verts[r0][c], vert_colors[r0][c]))
+    for r in range(r0, r1):
+        outer_entries.append((top_verts[r][c1], vert_colors[r][c1]))
+    for c in range(c1, c0, -1):
+        outer_entries.append((top_verts[r1][c], vert_colors[r1][c]))
+    for r in range(r1, r0, -1):
+        outer_entries.append((top_verts[r][c0], vert_colors[r][c0]))
+
+    hole_cw = list(reversed(moat_hole_xy))
+    inner_entries: list[tuple[bmesh.types.BMVert, tuple[float, float, float, float]]] = [
+        (bm.verts.new((hx, hy, terrain.sample(hx, hy))), _sample_terrain_grid_color(terrain, vert_colors, hx, hy))
+        for hx, hy in hole_cw
+    ]
+
+    all_entries = outer_entries + inner_entries
+    loops = [
+        [mathutils.Vector((v.co.x, v.co.y, 0.0)) for v, _ in outer_entries],
+        [mathutils.Vector((v.co.x, v.co.y, 0.0)) for v, _ in inner_entries],
+    ]
+    for i, j, k in mathutils.geometry.tessellate_polygon(loops):
+        va, ca = all_entries[i]
+        vb, cb = all_entries[j]
+        vc, cc = all_entries[k]
+        if (vb.co.x - va.co.x) * (vc.co.y - va.co.y) - (vb.co.y - va.co.y) * (vc.co.x - va.co.x) < 0.0:
+            vb, vc = vc, vb
+            cb, cc = cc, cb
+        face = bm.faces.new((va, vb, vc))
+        face.smooth = True
+        face.material_index = 0
+        for loop, col in zip(face.loops, (ca, cb, cc)):
+            loop[col_layer] = col
+
+
 def _append_rise_patch(
     bm: bmesh.types.BMesh,
     col_layer: Any,
@@ -1210,29 +1286,22 @@ def _append_rise_patch(
 ) -> None:
     """Fine terrain sheet over the raised library ground (the base grid is too coarse for the slope)."""
 
-    def _color_at(x: float, y: float) -> tuple[float, float, float, float]:
-        c = min(max(int(np.searchsorted(terrain.xs, x, side="right")) - 1, 0), len(terrain.xs) - 2)
-        r = min(max(int(np.searchsorted(terrain.ys, y, side="right")) - 1, 0), len(terrain.ys) - 2)
-        fx = (x - terrain.xs[c]) / (terrain.xs[c + 1] - terrain.xs[c])
-        fy = (y - terrain.ys[r]) / (terrain.ys[r + 1] - terrain.ys[r])
-        mix = [
-            (vert_colors[r][c][k] * (1 - fx) + vert_colors[r][c + 1][k] * fx) * (1 - fy)
-            + (vert_colors[r + 1][c][k] * (1 - fx) + vert_colors[r + 1][c + 1][k] * fx) * fy
-            for k in range(3)
-        ]
-        return (float(mix[0]), float(mix[1]), float(mix[2]), 1.0)
-
     us, vs = campus_frame.RISE_U_LINES, campus_frame.RISE_V_LINES
     verts: dict[tuple[int, int], tuple[bmesh.types.BMVert, tuple[float, float, float, float]]] = {}
 
     def _vert(i: int, j: int) -> tuple[bmesh.types.BMVert, tuple[float, float, float, float]]:
         if (i, j) not in verts:
             x, y = campus_frame.uv_to_xy(us[i], vs[j])
-            verts[(i, j)] = (bm.verts.new((x, y, terrain.sample(x, y) + 0.02)), _color_at(x, y))
+            verts[(i, j)] = (
+                bm.verts.new((x, y, terrain.sample(x, y) + 0.02)),
+                _sample_terrain_grid_color(terrain, vert_colors, x, y),
+            )
         return verts[(i, j)]
 
     for i in range(len(us) - 1):
         for j in range(len(vs) - 1):
+            if campus_frame.in_library_moat_uv(0.5 * (us[i] + us[i + 1]), 0.5 * (vs[j] + vs[j + 1])):
+                continue
             corners = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))
             if max(campus_frame.rise_offset_uv(us[a], vs[b]) for a, b in corners) <= 0.001:
                 continue
