@@ -240,11 +240,12 @@ class Kit:
         floors: int,
         step: float,
         pitch: float = 4.4,
+        post_rgba: RGBA | None = None,
     ) -> None:
-        """Open corridor floors: white railing, shaded recess, slab edge, tile sunshades and dark posts."""
+        """Open corridor floors: white railing, shaded recess, slab edge, tile sunshades and posts."""
         length = side_length(rect, side)
         rail, recess, slab = color("stucco_white"), color("verandah_shadow"), color("stucco_cream")
-        tile, post = color("ab2_tile"), color("timber_post")
+        tile, post = color("ab2_tile"), post_rgba or color("timber_post")
         if z_floor > z_bottom + 0.05:
             self.panel(rect, side, 0.0, length, z_bottom, z_floor, color("sandstone_plinth"))
         for i in range(floors):

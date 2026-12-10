@@ -49,11 +49,15 @@ EAST_CORRIDOR: Rect = (2.5, 9.2, 33.0, 73.0)
 GROUP_FLOORS: dict[str, int] = {"south": 4, "link": 3, "north": 3}
 
 VOLUMES: tuple[Volume, ...] = (
-    # South (front) wing with solar roof and the central entrance step
-    Volume((-89.8, -50.5, -50.0, -34.0), "south", {"s": "o", "w": "o", "n": "v"}, "skirt",
-           {"s": 3.6, "n": 2.2, "w": 2.8}, ((-85.0, -52.0, -45.6, -37.0),)),
-    Volume((-27.0, 6.5, -49.5, -34.0), "south", {"s": "o", "e": "o", "n": "v"}, "skirt",
-           {"s": 3.6, "n": 2.2, "e": 2.8}, ((-25.5, 2.5, -45.2, -37.0),)),
+    # South (front) wing: cream colonnade verandahs flanked by 2026 coral-terracotta end pavilions
+    Volume((-89.8, -79.5, -50.0, -34.0), "south", {"s": "o", "w": "o", "n": "v"}, "skirt",
+           {"s": 3.6, "n": 2.2, "w": 2.8}, ((-86.0, -80.5, -45.6, -37.0),)),
+    Volume((-79.5, -50.5, -50.0, -34.0), "south", {"s": "v", "n": "v"}, "skirt",
+           {"s": 3.6, "n": 2.2}, ((-78.5, -52.0, -45.6, -37.0),)),
+    Volume((-27.0, -3.5, -49.5, -34.0), "south", {"s": "v", "n": "v"}, "skirt",
+           {"s": 3.6, "n": 2.2}, ((-25.5, -4.5, -45.2, -37.0),)),
+    Volume((-3.5, 6.5, -49.5, -34.0), "south", {"s": "o", "e": "o", "n": "v"}, "skirt",
+           {"s": 3.6, "n": 2.2, "e": 2.8}, ((-2.5, 4.0, -45.2, -37.0),)),
     Volume((-50.5, -27.0, -56.0, -34.0), "south", {"s": "p", "e": "o", "w": "o"}, "skirt",
            {"s": 3.6, "w": 2.2, "e": 2.2}, ((-46.5, -31.0, -50.5, -41.5),), eave_extra=0.8),
     Volume((-43.0, -36.0, -56.0, -34.0), "south", {"n": "v"}, eave_extra=0.8),
@@ -175,19 +179,56 @@ def _build_volume(kit: Kit, vol: Volume, z_bottom: float, z_floor: float) -> Non
     floors = GROUP_FLOORS[vol.group]
     step = FLOOR_STEP_M + vol.eave_extra / floors
     z_eave = z_floor + floors * step
-    wall, band = color("stucco_cream"), color("ab2_salmon")
+    is_repainted_south_end = vol.group == "south" and vol.rect[2] <= -49.5 and (vol.rect[0] <= -79.5 or vol.rect[1] >= 6.0)
+    wall = color("ab2_coral") if is_repainted_south_end else color("stucco_cream")
+    band = color("stucco_white") if is_repainted_south_end else color("ab2_coral")
+    is_south_front = vol.group == "south" and vol.rect[2] <= -49.5
     for side in SIDES:
         style = vol.faces.get(side)
         if style == "v":
-            kit.verandah_facade(vol.rect, side, z_bottom, z_floor, floors, step)
+            if is_south_front and side == "s":
+                kit.verandah_facade(vol.rect, side, z_bottom, z_floor, floors, step, pitch=6.2, post_rgba=color("stucco_white"))
+            else:
+                kit.verandah_facade(vol.rect, side, z_bottom, z_floor, floors, step, pitch=5.8)
         elif style in ("o", "p"):
-            kit.stucco_facade(vol.rect, side, z_bottom, z_floor, floors, step, wall, band)
+            if is_repainted_south_end and side == "e" and vol.rect[1] >= 6.0:
+                length = side_length(vol.rect, "e")
+                kit.panel(vol.rect, "e", 0.0, length, z_bottom, z_floor, color("sandstone_plinth"))
+                for lvl in range(floors):
+                    za = z_floor + lvl * step
+                    zb = za + step
+                    kit.panel(vol.rect, "e", 0.0, length, za, zb - 0.25, wall)
+                    kit.panel(vol.rect, "e", 0.0, length, zb - 0.25, zb, band)
+                _paint_coral_grid(kit, vol.rect, "e", z_floor, z_eave)
+                _build_se_mural(kit, vol.rect, z_floor, z_eave)
+            else:
+                kit.stucco_facade(vol.rect, side, z_bottom, z_floor, floors, step, wall, band)
+                if is_repainted_south_end and style == "o":
+                    _paint_coral_grid(kit, vol.rect, side, z_floor, z_eave)
     if vol.roof == "skirt":
         z_cap = kit.skirt_roof(vol.rect, z_eave, vol.skirt, SKIRT_RISE_M, color("roof_concrete"))
         for rows in vol.solar:
             kit.solar_rows(rows, z_cap)
     elif vol.roof == "hip":
         kit.hip_roof(vol.rect, z_eave, vol.rise, color("ab2_tile"))
+
+
+def _paint_coral_grid(kit: Kit, rect: Rect, side: str, z_floor: float, z_eave: float) -> None:
+    """Crisp white plaster vertical grid scoring on 2026 repainted coral-terracotta bays."""
+    length = side_length(rect, side)
+    white = color("stucco_white")
+    for frac in (0.34, 0.67):
+        d = length * frac
+        kit.panel(rect, side, d - 0.08, d + 0.08, z_floor, z_eave, white, proud=0.04)
+
+
+def _build_se_mural(kit: Kit, rect: Rect, z_floor: float, z_eave: float) -> None:
+    """2026 3-story vertical blue Tree-and-Earth mural centered on the SE end wall (`Jul 2026` Photo 18)."""
+    length = side_length(rect, "e")
+    mid = length * 0.5
+    kit.panel(rect, "e", mid - 2.3, mid + 2.3, z_floor + 0.5, z_eave - 1.1, color("ab2_mural_blue"), proud=0.06)
+    kit.panel(rect, "e", mid - 1.8, mid + 1.8, z_floor + 0.9, z_floor + 5.0, color("ab2_mural_earth"), proud=0.09)
+    kit.panel(rect, "e", mid - 1.9, mid + 1.9, z_floor + 6.5, z_eave - 2.2, color("ab2_mural_green"), proud=0.09)
 
 
 def _build_tower(kit: Kit, rect: Rect, z_floor: float) -> None:
@@ -213,15 +254,16 @@ def _build_tower(kit: Kit, rect: Rect, z_floor: float) -> None:
 
 
 def _build_front_portal(kit: Kit, z_floor: float) -> None:
-    """South front: salmon side bays, white pilasters and a tall shaded entrance."""
+    """South front: 2026 coral-terracotta side bays, white pilasters and a tall shaded entrance."""
     rect: Rect = (-50.5, -27.0, -56.0, -34.0)
     length = side_length(rect, "s")
     top = z_floor + 4 * FLOOR_STEP_M + 0.45
-    salmon, white = color("ab2_salmon"), color("stucco_white")
+    coral, white = color("ab2_coral"), color("stucco_white")
     for d0, d1 in ((0.0, 5.6), (length - 5.6, length)):
-        kit.panel(rect, "s", d0, d1, z_floor, top, salmon, proud=0.12)
+        kit.panel(rect, "s", d0, d1, z_floor, top, coral, proud=0.12)
         for level in range(4):
             za = z_floor + level * 3.8
+            kit.panel(rect, "s", d0, d1, za + 3.55, za + 3.72, white, proud=0.16)
             kit.window_row(rect_slice(rect, d0, d1), "s", za + 1.0, za + 2.7, 2.6, 1.4, margin=0.5, proud=0.2)
     for d in (5.6, 9.2, length - 9.2, length - 5.6):
         kit.panel(rect, "s", d - 0.28, d + 0.28, z_floor, top, white, proud=0.35)
@@ -234,18 +276,29 @@ def rect_slice(rect: Rect, d0: float, d1: float) -> Rect:
 
 
 def _build_south_porch(kit: Kit, z_floor: float, terrain: Any) -> None:
-    """Entrance canopy reaching over the road, carried on a column row at each kerb."""
-    u0, u1, _, _ = SOUTH_PORCH
-    z_beam = z_floor + 4.4
-    white = color("stucco_white")
+    """2026 porte-cochere: coral piers/beam, 'ACADEMIC BLOCK - II' plaque, enclosed upper gallery & hip roof."""
+    u0, u1, v0, v1 = SOUTH_PORCH
+    z_beam = z_floor + 4.25
+    z_gal0 = z_beam + 0.95
+    z_gal1 = z_gal0 + 2.55
+    coral, cream, white = color("ab2_coral"), color("stucco_cream"), color("stucco_white")
     for v in PORCH_COLUMN_ROWS:
         z_ground = terrain.sample(*uv_to_xy((u0 + u1) / 2.0, v)) - 0.6
-        for u in (u0 + 0.7, u0 + 4.6, u1 - 4.6, u1 - 0.7):
-            kit.box((u - 0.35, u + 0.35, v - 0.35, v + 0.35), z_ground, z_beam, white)
-    kit.box(SOUTH_PORCH, z_beam, z_beam + 0.7, white)
-    kit.quad([(u, v, z_beam) for u, v in ((u0, SOUTH_PORCH[3]), (u1, SOUTH_PORCH[3]),
-                                          (u1, SOUTH_PORCH[2]), (u0, SOUTH_PORCH[2]))], color("stucco_cream"))
-    kit.hip_roof(SOUTH_PORCH, z_beam + 0.7, 2.9, color("ab2_tile"), overhang=0.6)
+        for u in (u0 + 0.85, u0 + 4.5, u1 - 4.5, u1 - 0.85):
+            kit.box((u - 0.42, u + 0.42, v - 0.42, v + 0.42), z_ground, z_beam, coral)
+    kit.box(SOUTH_PORCH, z_beam, z_gal0, coral)
+    kit.quad([(u, v, z_beam) for u, v in ((u0, v1), (u1, v1), (u1, v0), (u0, v0))], color("ab2_coral"))
+    # White plaque centered on the porte-cochere lintel with crisp thin terracotta lettering band
+    mid_len = side_length(SOUTH_PORCH, "s") * 0.5
+    for face_side in ("s", "n"):
+        kit.panel(SOUTH_PORCH, face_side, mid_len - 2.35, mid_len + 2.35, z_beam + 0.18, z_gal0 - 0.14, white, proud=0.07)
+        kit.panel(SOUTH_PORCH, face_side, mid_len - 1.95, mid_len + 1.95, z_beam + 0.42, z_gal0 - 0.36, color("sign_red"), proud=0.10)
+    # Enclosed cream upper gallery room with paired windows
+    upper: Rect = (u0 + 0.15, u1 - 0.15, v0 + 0.15, v1 - 0.15)
+    kit.box(upper, z_gal0, z_gal1, cream)
+    for w_side in ("s", "n", "e", "w"):
+        kit.window_row(upper, w_side, z_gal0 + 0.55, z_gal1 - 0.45, 5.2, 2.2, margin=2.2, proud=0.08)
+    kit.hip_roof(upper, z_gal1, 2.6, color("ab2_tile"), overhang=0.7)
 
 
 def _build_courtyards(kit: Kit, z_floor: float) -> None:
@@ -270,8 +323,25 @@ def _build_footbridge_passage(kit: Kit, terrain: Any) -> None:
 
 
 def _build_skylight_vault(kit: Kit, z_floor: float) -> None:
-    z_cap = z_floor + 3 * FLOOR_STEP_M + SKIRT_RISE_M
-    kit.hip_roof((-8.5, -1.5, 40.0, 49.5), z_cap + 0.25, 2.1, color("skylight_vault"), overhang=0.0)
+    """Silver curved N-S barrel-vault skylight on the East edge of the Mass Communication block."""
+    z_cap = z_floor + 3 * FLOOR_STEP_M + SKIRT_RISE_M + 0.15
+    u0, u1, v0, v1 = (-8.5, -1.5, 39.5, 50.5)
+    um = 0.5 * (u0 + u1)
+    half_u = 0.5 * (u1 - u0)
+    rise = 2.4
+    vault_col, end_col = color("skylight_vault"), color("stucco_white")
+    segs = 6
+    pts = [
+        (um - half_u * math.cos(math.pi * i / segs), z_cap + rise * math.sin(math.pi * i / segs))
+        for i in range(segs + 1)
+    ]
+    for (ua, za), (ub, zb) in zip(pts[:-1], pts[1:]):
+        kit.quad([(ua, v0, za), (ub, v0, zb), (ub, v1, zb), (ua, v1, za)], vault_col)
+    for i in range(segs):
+        ua, za = pts[i]
+        ub, zb = pts[i + 1]
+        kit.tri([(um, v0, z_cap), (ua, v0, za), (ub, v0, zb)], end_col)
+        kit.tri([(um, v1, z_cap), (ub, v1, zb), (ua, v1, za)], end_col)
 
 
 def ab2_statue_xy() -> tuple[float, float]:
@@ -405,7 +475,7 @@ def build_ab2_skybridge_hero(
 
     c_cream = srgb_hex_to_linear_rgba(HERO_PALETTE["stucco_cream"])
     c_white = srgb_hex_to_linear_rgba(HERO_PALETTE["stucco_white"])
-    c_portal = srgb_hex_to_linear_rgba(HERO_PALETTE["terracotta_portal"])
+    c_portal = srgb_hex_to_linear_rgba(HERO_PALETTE["ab2_coral"])
     c_roof = srgb_hex_to_linear_rgba(HERO_PALETTE["ab2_tile"])
     c_charcoal = srgb_hex_to_linear_rgba(HERO_PALETTE["portico_dark"])
 

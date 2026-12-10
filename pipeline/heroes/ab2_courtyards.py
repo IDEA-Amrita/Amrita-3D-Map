@@ -271,11 +271,12 @@ class _CourtyardBuilder:
             ]
             add_quad_vc(self.bm, self.col, verts[0], verts[1], verts[2], verts[3], self._rgba(AVENUE_ASPHALT_HEX))
 
-        # Library north interlocking grey paver sidewalk apron + recessed north pavilion alcoves
+        # Library north interlocking grey paver sidewalk apron + deep north lightwell slots (N-center recessed to v=48.5)
         lib_u = (15.5, 22.0, 30.0, 36.4, 40.9, 48.0, 56.4, 61.0, 68.0, 76.0, 85.2)
         self.draped_grid(lib_u, (54.5, 56.4, 58.1), 0.350, PAVER_LIGHT_HEX)
-        self.draped_grid((36.3, 41.0), (53.2, 54.6), 0.350, PAVER_LIGHT_HEX)
-        self.draped_grid((56.3, 61.1), (53.2, 54.6), 0.350, PAVER_LIGHT_HEX)
+        self.draped_grid((40.9, 48.0, 56.4), (48.5, 51.5, 54.6), 0.350, PAVER_LIGHT_HEX)
+        self.draped_grid((36.3, 41.0), (40.0, 48.0, 54.6), 0.340, PAVER_BORDER_HEX)
+        self.draped_grid((56.3, 61.1), (40.0, 48.0, 54.6), 0.340, PAVER_BORDER_HEX)
         self.strip_u(lib_u, 57.95, 58.22, 0.356, PAVER_BORDER_HEX)
         for u_band in range(18, 85, 6):
             self.strip_v(u_band - 0.18, u_band + 0.18, (54.6, 56.4, 57.95), 0.360, BRICK_STRIPE_HEX)
