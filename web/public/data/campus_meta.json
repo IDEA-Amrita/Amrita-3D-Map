@@ -29,8 +29,8 @@
     "namedBuildings": 55,
     "bridges": 2,
     "inspectables": 143,
-    "trees": 3260,
-    "palms": 336,
+    "trees": 3320,
+    "palms": 396,
     "canopy": 2924,
     "overtureBuildings": 43,
     "overturePlaces": 17,
@@ -73,7 +73,7 @@
           "rawCategory": "campus_building"
         }
       ],
-      "nearestNodeId": 827
+      "nearestNodeId": 837
     },
     {
       "id": "way/380702789",
@@ -189,7 +189,7 @@
       ],
       "rawTags": {},
       "subtitle": "Amrita School of Artificial Intelligence",
-      "nearestNodeId": 767
+      "nearestNodeId": 777
     },
     {
       "id": "way/1256941484",
@@ -257,7 +257,7 @@
       ],
       "rawTags": {},
       "subtitle": "Department of Aerospace & Mechanical Engineering",
-      "nearestNodeId": 429
+      "nearestNodeId": 430
     },
     {
       "id": "way/380925379",
@@ -294,7 +294,7 @@
         "building": "university"
       },
       "subtitle": "Department of Aerospace Engineering — Aircraft Training Hangar (MiG-23 & Kamov-25)",
-      "nearestNodeId": 235
+      "nearestNodeId": 760
     },
     {
       "id": "way/380829421",
@@ -357,7 +357,7 @@
         "fast_food": "cafeteria",
         "name": "Agastya/Gautama Bhavanam Mess"
       },
-      "nearestNodeId": 300
+      "nearestNodeId": 301
     },
     {
       "id": "way/380702842",
@@ -397,7 +397,7 @@
         "building": "university"
       },
       "subtitle": "General Store, 24h Pharmacy, Medical Aid & Student Amenities",
-      "nearestNodeId": 709
+      "nearestNodeId": 711
     },
     {
       "id": "way/531394576",
@@ -436,7 +436,7 @@
         "religion": "hindu"
       },
       "subtitle": "Campus Temple Shrine & Prayer Courtyard",
-      "nearestNodeId": 902
+      "nearestNodeId": 912
     },
     {
       "id": "way/380829419",
@@ -466,7 +466,7 @@
         "building": "university",
         "name": "Amrita Automative Research & Testing Centre"
       },
-      "nearestNodeId": 317
+      "nearestNodeId": 318
     },
     {
       "id": "way/380829427",
@@ -497,7 +497,7 @@
         "operator": "Amrita Vishwa Vidyapeetham University",
         "tourism": "guest_house"
       },
-      "nearestNodeId": 584
+      "nearestNodeId": 586
     },
     {
       "id": "way/380829758",
@@ -531,7 +531,7 @@
         "name": "Auditorium"
       },
       "subtitle": "Open-sided convocation and event hall",
-      "nearestNodeId": 632
+      "nearestNodeId": 634
     },
     {
       "id": "way/380829759",
@@ -569,7 +569,7 @@
           "rawCategory": "college_university"
         }
       ],
-      "nearestNodeId": 635
+      "nearestNodeId": 637
     },
     {
       "id": "way/380925370",
@@ -599,7 +599,7 @@
         "building": "university",
         "name": "Amriteshwari Hall"
       },
-      "nearestNodeId": 415
+      "nearestNodeId": 416
     },
     {
       "id": "way/380926301",
@@ -634,7 +634,7 @@
         "building": "university"
       },
       "subtitle": "Festival Hall & Student Activity Center",
-      "nearestNodeId": 925
+      "nearestNodeId": 935
     },
     {
       "id": "way/380829426",
@@ -699,7 +699,7 @@
         "overture_id": "5d5587c9-1c13-43d5-aa0d-bb46bfcdd6ac"
       },
       "subtitle": "Ashram Store & Utility Cottage along Store Shortcut",
-      "nearestNodeId": 911
+      "nearestNodeId": 921
     },
     {
       "id": "way/546394566",
@@ -733,7 +733,7 @@
         "building": "residential"
       },
       "subtitle": "Mata Amritanandamayi Math — Amrita Ashram Office & Quarters",
-      "nearestNodeId": 896
+      "nearestNodeId": 906
     },
     {
       "id": "way/546394567",
@@ -766,7 +766,7 @@
         "building": "residential"
       },
       "subtitle": "Amrita Ashram Staff Quarters & Two-Wheeler Shed",
-      "nearestNodeId": 898
+      "nearestNodeId": 908
     },
     {
       "id": "custom/bhrigu-bhavanam-east",
@@ -794,7 +794,7 @@
         76.9063
       ],
       "rawTags": {},
-      "nearestNodeId": 752
+      "nearestNodeId": 243
     },
     {
       "id": "custom/bhrigu-bhavanam-north",
@@ -823,7 +823,7 @@
       ],
       "rawTags": {},
       "subtitle": "Boys hostel north of Kashyapa Bhavanam",
-      "nearestNodeId": 758
+      "nearestNodeId": 768
     },
     {
       "id": "custom/bhrigu-bhavanam-south",
@@ -851,7 +851,7 @@
         76.90595
       ],
       "rawTags": {},
-      "nearestNodeId": 752
+      "nearestNodeId": 243
     },
     {
       "id": "custom/bhrigu-bhavanam-west",
@@ -879,7 +879,7 @@
         76.905615
       ],
       "rawTags": {},
-      "nearestNodeId": 758
+      "nearestNodeId": 768
     },
     {
       "id": "way/380702809",
@@ -914,7 +914,7 @@
         "name": "Central Kitchen"
       },
       "subtitle": "Campus Central Dining Kitchen & Stores",
-      "nearestNodeId": 712
+      "nearestNodeId": 714
     },
     {
       "id": "way/380702810",
@@ -947,7 +947,7 @@
         "building": "university"
       },
       "subtitle": "Steam Cooking & Kitchen Service Wing",
-      "nearestNodeId": 712
+      "nearestNodeId": 714
     },
     {
       "id": "way/380702790",
@@ -1031,7 +1031,7 @@
           "rawCategory": "medical_supply_store"
         }
       ],
-      "nearestNodeId": 849
+      "nearestNodeId": 859
     },
     {
       "id": "way/380829757",
@@ -1126,7 +1126,7 @@
         "building": "university",
         "name": "Fabrication workshop"
       },
-      "nearestNodeId": 329
+      "nearestNodeId": 330
     },
     {
       "id": "way/380702791",
@@ -1157,7 +1157,7 @@
         "name": "Gargi Bhavanam",
         "tourism": "hostel"
       },
-      "nearestNodeId": 278
+      "nearestNodeId": 279
     },
     {
       "id": "way/380829420",
@@ -1226,7 +1226,7 @@
         "building": "university",
         "name": "Hostel"
       },
-      "nearestNodeId": 344
+      "nearestNodeId": 345
     },
     {
       "id": "way/1080744354",
@@ -1261,7 +1261,7 @@
         "name": "IT Canteen"
       },
       "subtitle": "AB-2 IT Canteen: single-storey dining hall with garden seating",
-      "nearestNodeId": 777
+      "nearestNodeId": 787
     },
     {
       "id": "way/380925373",
@@ -1294,7 +1294,7 @@
         "building": "university"
       },
       "subtitle": "Yagnavalkya Bhavanam dining hall",
-      "nearestNodeId": 467
+      "nearestNodeId": 469
     },
     {
       "id": "way/380926300",
@@ -1332,7 +1332,7 @@
         "building": "university"
       },
       "subtitle": "1-Floor Machine Shop & Production Sheds",
-      "nearestNodeId": 854
+      "nearestNodeId": 864
     },
     {
       "id": "way/546394562",
@@ -1363,7 +1363,7 @@
         "building": "yes",
         "name": "Main Canteen"
       },
-      "nearestNodeId": 415
+      "nearestNodeId": 416
     },
     {
       "id": "way/380702807",
@@ -1406,7 +1406,7 @@
           "rawCategory": "hostel"
         }
       ],
-      "nearestNodeId": 816
+      "nearestNodeId": 826
     },
     {
       "id": "way/380829760",
@@ -1440,7 +1440,7 @@
         "name": "MBA Canteen"
       },
       "subtitle": "ASB Canteen",
-      "nearestNodeId": 632
+      "nearestNodeId": 634
     },
     {
       "id": "way/380925380",
@@ -1511,7 +1511,7 @@
         "name": "Nachiketas Bhavanam",
         "tourism": "hostel"
       },
-      "nearestNodeId": 422
+      "nearestNodeId": 423
     },
     {
       "id": "custom/hostel-south-of-nataraja",
@@ -1604,7 +1604,7 @@
         "building": "university"
       },
       "subtitle": "Senior Faculty Residence East of Link Road",
-      "nearestNodeId": 281
+      "nearestNodeId": 282
     },
     {
       "id": "way/380702799",
@@ -1638,7 +1638,7 @@
         "building": "university"
       },
       "subtitle": "Senior Faculty Residence East of Link Road",
-      "nearestNodeId": 716
+      "nearestNodeId": 718
     },
     {
       "id": "overture/92ed51bd-ee0",
@@ -1672,7 +1672,7 @@
         "overture_id": "92ed51bd-ee03-4a55-bd37-155b9a647a92"
       },
       "subtitle": "Campus Ambulance Yard & Stores Parking Shed",
-      "nearestNodeId": 913
+      "nearestNodeId": 923
     },
     {
       "id": "way/380829425",
@@ -1733,7 +1733,7 @@
         "name": "Vyasa Maharishi Bhavanam",
         "tourism": "hostel"
       },
-      "nearestNodeId": 614
+      "nearestNodeId": 616
     },
     {
       "id": "way/380925366",
@@ -1772,7 +1772,7 @@
           "rawCategory": "college_university"
         }
       ],
-      "nearestNodeId": 459
+      "nearestNodeId": 461
     },
     {
       "id": "hero/main-gate",
@@ -1871,7 +1871,7 @@
       "rawTags": {
         "hero": "hero/students-parking"
       },
-      "nearestNodeId": 738
+      "nearestNodeId": 740
     },
     {
       "id": "way/531088187",
@@ -1910,7 +1910,7 @@
         "hero": "way/531088187"
       },
       "subtitle": "Amrita Nagar Post Office, Dhanlaxmi Bank (AIT Branch) & Campus Offices",
-      "nearestNodeId": 741
+      "nearestNodeId": 743
     },
     {
       "id": "hero/visitor-parking",
@@ -1943,7 +1943,7 @@
         "hero": "hero/visitor-parking"
       },
       "subtitle": "Main Gate Courtyard beside Dhanlaxmi Bank & Post Office",
-      "nearestNodeId": 743
+      "nearestNodeId": 745
     }
   ],
   "inspectables": [
