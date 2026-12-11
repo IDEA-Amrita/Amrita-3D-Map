@@ -53,7 +53,6 @@ _HEX = {
     "paving": "#9A958A",
     "aisle": "#CFC3AE",
     "net": "#46677B",        # blue-grey shade net, as in both top views
-    "net_under": "#36505F",
     "post": "#5C656D",
     "poly": "#7E9FAE",
     "poly_end": "#5D7C8A",
@@ -97,32 +96,63 @@ def _pad_z(terrain: Any, pad: tuple[float, float, float, float]) -> tuple[float,
 
 
 def build_hero(context: dict[str, Any]) -> None:
-    import bpy
-
+    """Terraces and beds go into the tennis courts' ground object, nets/posts/tunnels into their caster
+    object (see tennis_courts.GROUND_OBJ): small objects keep Draco's position grid at ~1 cm, where the
+    campus-wide STATIC_HeroAccents (13 cm) made the paving, soil, beds and net roofs z-fight."""
     terrain = context["terrain"]
-    host = bpy.data.objects.get("STATIC_HeroAccents")
-    if host is None:
-        raise RuntimeError("maitheyi_garden needs STATIC_HeroAccents")
-    bm = bmesh.new()
-    bm.from_mesh(host.data)
-    col = bm.loops.layers.color.get("Color") or bm.loops.layers.color.new("Color")
+    ground_obj, caster_obj = tennis.get_precinct_objects(context)
     c = {k: srgb_hex_to_linear_rgba(h) for k, h in _HEX.items()}
 
-    def flat(r, z, rgba):
+    def flat(bm, col, r, z, rgba):
         u0, u1, v0, v1 = r
         v = [bm.verts.new((*FR.w(u, vv), z)) for u, vv in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]
         add_quad_vc(bm, col, v[0], v[1], v[2], v[3], rgba)
 
-    def flat_down(r, z, rgba):
+    def sides(bm, col, r, z0, z1, rgba, skip=()):
         u0, u1, v0, v1 = r
-        v = [bm.verts.new((*FR.w(u, vv), z)) for u, vv in ((u0, v1), (u1, v1), (u1, v0), (u0, v0))]
-        add_quad_vc(bm, col, v[0], v[1], v[2], v[3], rgba)
+        corners = [FR.w(u0, v0), FR.w(u1, v0), FR.w(u1, v1), FR.w(u0, v1)]
+        for i in range(4):  # outward faces; edge i runs from corner i to corner i + 1 (0 = south, 2 = north)
+            if i in skip:
+                continue
+            a, b = corners[i], corners[(i + 1) % 4]
+            q = [bm.verts.new((*a, z0)), bm.verts.new((*b, z0)), bm.verts.new((*b, z1)), bm.verts.new((*a, z1))]
+            add_quad_vc(bm, col, q[0], q[1], q[2], q[3], rgba)
 
-    def disc(cu, cv, r, z, rgba, n=10):
+    def disc(bm, col, cu, cv, r, z, rgba, n=10):
         ctr = bm.verts.new((*FR.w(cu, cv), z))
         ring = [bm.verts.new((*FR.w(cu + r * math.cos(2 * math.pi * i / n), cv + r * math.sin(2 * math.pi * i / n)), z)) for i in range(n)]
         for i in range(n):
             add_tri_vc(bm, col, (ctr, ring[i], ring[(i + 1) % n]), rgba)
+
+    pad_z = {pad: _pad_z(terrain, pad) for pad in PADS}
+    z_s, z_n = pad_z[PAD_STRUCTURE][0], pad_z[PAD_NURSERY][0]
+
+    # -- Ground: terraces, paving, plots, beds. Layers step 5 cm apart; nothing overlaps within a layer.
+    bm, col = tennis.open_bmesh(ground_obj)
+    for pad in PADS:
+        z_top, z_bot = pad_z[pad]
+        # The terraces share the v = 52.5 edge: only the higher one skirts it (no back-to-back faces there)
+        lower_shared = (2,) if pad is PAD_STRUCTURE and z_s <= z_n else (0,) if pad is PAD_NURSERY and z_n < z_s else ()
+        sides(bm, col, pad, z_bot, z_top, c["edge"], skip=lower_shared)
+        flat(bm, col, pad, z_top, c["pad"] if pad is PAD_STRUCTURE else c["nursery_soil"])
+    for r in (BAR, *LEGS):
+        flat(bm, col, r, z_s + 0.05, c["paving"])
+    for r in PLOTS:
+        flat(bm, col, r, z_s + 0.05, c["soil"])
+    disc(bm, col, *ROUND_BED, z_s + 0.10, c["round_bed"])
+    disc(bm, col, *ROUND_LAWN, z_s + 0.10, c["lawn"])
+    flat(bm, col, (-1.2, 1.2, PAD_NURSERY[2], PAD_NURSERY[3]), z_n + 0.05, c["aisle"])
+    vv = PAD_NURSERY[2] + 1.6
+    while vv + 1.3 <= PAD_NURSERY[3] - 1.0:
+        for u0, u1 in ((-14.0, -2.2), (2.2, 14.0)):
+            bed = (u0, u1, vv, vv + 1.3)
+            sides(bm, col, bed, z_n - 0.02, z_n + 0.15, c["nursery_soil"])  # raised bed, not a floating sheet
+            flat(bm, col, bed, z_n + 0.15, c["bed"])
+        vv += 2.6
+    tennis.close_bmesh(bm, ground_obj)
+
+    # -- Caster: shade-net roofs on posts, polythene tunnels ------------------------------------------
+    bm, col = tennis.open_bmesh(caster_obj)
 
     def post(u, v, z0, z1):
         h = 0.07
@@ -132,61 +162,31 @@ def build_hero(context: dict[str, Any]) -> None:
             q = [bm.verts.new((*a, z0)), bm.verts.new((*b, z0)), bm.verts.new((*b, z1)), bm.verts.new((*a, z1))]
             add_quad_vc(bm, col, q[0], q[1], q[2], q[3], c["post"])
 
-    zs = {}
-    for pad in PADS:
-        z_top, z_bot = _pad_z(terrain, pad)
-        zs[pad] = z_top
-        u0, u1, v0, v1 = pad
-        corners = [FR.w(u0, v0), FR.w(u1, v0), FR.w(u1, v1), FR.w(u0, v1)]
-        for i in range(4):  # laterite skirt (outward faces)
-            a, b = corners[i], corners[(i + 1) % 4]
-            q = [bm.verts.new((*a, z_bot)), bm.verts.new((*b, z_bot)), bm.verts.new((*b, z_top)), bm.verts.new((*a, z_top))]
-            add_quad_vc(bm, col, q[0], q[1], q[2], q[3], c["edge"])
-        flat(pad, z_top, c["pad"] if pad is PAD_STRUCTURE else c["nursery_soil"])
-
-    # -- structure terrace --------------------------------------------------------------
-    z = zs[PAD_STRUCTURE]
+    z = z_s
     for r in (BAR, *LEGS):
-        flat(r, z + 0.04, c["paving"])
-        flat(r, z + NET_H, c["net"])
-        flat_down(r, z + NET_H - 0.02, c["net_under"])
+        # One roof layer only: the material is double-sided, so it also reads from below. (A separate
+        # underside 2 cm lower used to z-fight with it from above.)
+        flat(bm, col, r, z + NET_H, c["net"])
         u0, u1, v0, v1 = r
         nu = max(1, round((u1 - u0) / 5.0))
         nv = max(1, round((v1 - v0) / 5.0))
         for i in range(nu + 1):
             for j in (0, nv) if nu > 1 else range(nv + 1):
-                post(u0 + (u1 - u0) * i / nu, v0 + (v1 - v0) * j / nv, z, z + NET_H)
-    for r in PLOTS:
-        flat(r, z + 0.05, c["soil"])
-    disc(*ROUND_BED, z + 0.09, c["round_bed"])
-    disc(*ROUND_LAWN, z + 0.09, c["lawn"])
+                post(u0 + (u1 - u0) * i / nu, v0 + (v1 - v0) * j / nv, z - 0.02, z + NET_H)
     # Polythene tunnel sheds: half-round, axis north-south, ends closed
     segs, rise = 6, 2.5
     v0, v1 = TUNNEL_V
     for u0, u1 in TUNNELS:
         half, uc = (u1 - u0) / 2.0 - 0.1, (u0 + u1) / 2.0
-        arc = [(uc - half * math.cos(math.pi * i / segs), z + rise * math.sin(math.pi * i / segs)) for i in range(segs + 1)]
+        arc = [(uc - half * math.cos(math.pi * i / segs), z - 0.02 + (rise + 0.02) * math.sin(math.pi * i / segs)) for i in range(segs + 1)]
         for i in range(segs):
             (ua, za), (ub, zb) = arc[i], arc[i + 1]
             q = [bm.verts.new((*FR.w(ua, v0), za)), bm.verts.new((*FR.w(ub, v0), zb)),
                  bm.verts.new((*FR.w(ub, v1), zb)), bm.verts.new((*FR.w(ua, v1), za))]
             add_quad_vc(bm, col, q[0], q[1], q[2], q[3], c["poly"])
-        ctr = bm.verts.new((*FR.w(uc, v0), z))
+        ctr = bm.verts.new((*FR.w(uc, v0), z - 0.02))
         for i in range(segs):  # south end (the north end is under the net bar)
             (ua, za), (ub, zb) = arc[i], arc[i + 1]
             add_tri_vc(bm, col, (ctr, bm.verts.new((*FR.w(ub, v0), zb)), bm.verts.new((*FR.w(ua, v0), za))), c["poly_end"])
-
-    # -- nursery terrace --------------------------------------------------------------
-    z = zs[PAD_NURSERY]
-    flat((-1.2, 1.2, PAD_NURSERY[2], PAD_NURSERY[3]), z + 0.04, c["aisle"])
-    vv = PAD_NURSERY[2] + 1.6
-    while vv + 1.3 <= PAD_NURSERY[3] - 1.0:
-        for u0, u1 in ((-14.0, -2.2), (2.2, 14.0)):
-            flat((u0, u1, vv, vv + 1.3), z + 0.14, c["bed"])
-        vv += 2.6
-
-    bm.normal_update()
-    bm.to_mesh(host.data)
-    host.data.update()
-    bm.free()
+    tennis.close_bmesh(bm, caster_obj)
     print("  Maitheyi garden: shade-net sheds, tunnels, plots and nursery beds")
