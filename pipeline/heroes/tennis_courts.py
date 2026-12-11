@@ -15,10 +15,17 @@ What the photos show:
   - Tall slender light-grey floodlight poles with single LED heads along the side fences and in the gap
     between the courts.
 
-The OSM polygon replaced here is excluded in `overrides.json`. Everything opaque is merged into
-`STATIC_HeroAccents`. The see-through chain-link mesh is its own `GROUND_TennisFence` object with an
-alpha-blended material: the web app only lets `STATIC_HeroAccents` cast shadows, and three.js shadows
-ignore opacity, so keeping the panels separate stops them throwing a solid shadow over the courts.
+The OSM polygon replaced here is excluded in `overrides.json`. Opaque parts go into two small objects
+(`GROUND_TennisCourts`, `STATIC_HeroAccents_TennisGarden`, see GROUND_OBJ below) so Draco keeps them precise.
+The see-through chain-link mesh is its own `GROUND_TennisFence` object with an alpha-blended material:
+the web app only lets `STATIC_HeroAccents*` cast shadows, and three.js shadows ignore opacity, so keeping
+the panels separate stops them throwing a solid shadow over the courts.
+
+Flicker rules (each was a cause of the courts "blinking" while the camera moved):
+  - No stacked coplanar layers: the floor is one layer, with lines and courts cut into it.
+  - No coincident back-to-back faces (the material is double-sided): the wall has real thickness, the
+    rail is a solid bar and the net is a single layer.
+  - Parts that meet are overlapped (they start below the floor or end inside the next part), so no seam can open.
 """
 
 from __future__ import annotations
@@ -28,7 +35,7 @@ from typing import Any
 
 import bmesh
 
-from hero_models.geom_helpers import add_box_vc, add_quad_vc, srgb_hex_to_linear_rgba
+from hero_models.geom_helpers import add_box_vc, add_cylinder_vc, add_quad_vc, srgb_hex_to_linear_rgba
 
 REPLACED_OSM_SPORTS_IDS: tuple[str, ...] = ("way/380925362",)
 
@@ -47,31 +54,53 @@ SERVICE_V = 6.40
 NET_POST_U = COURT_HW + 0.914
 COURT_CENTERS_U = (-8.0, 8.0)
 
-C_SURROUND = "#5FA35A"   # light green acrylic run-off (photos)
-C_COURT = "#2F64A8"      # blue playing area
+C_SURROUND = "#82BA67"   # light green acrylic run-off (photos; vertex colours render darker, so lighter here)
+C_COURT = "#4C84C6"      # mid acrylic blue playing area (photos)
 C_LINE = "#F4F3EE"
 C_WALL = "#2E6B3A"       # low green wall under the fence
+C_WALL_CAP = "#3B7A47"
 C_POST = "#2A5A36"       # dark-green fence posts and rail
 C_CHAINLINK = "#1E4A2C"  # chain-link mesh tint
 CHAINLINK_ALPHA = 0.35
-C_NET = "#8E979C"         # mostly see-through mesh reads as light grey from above
+C_NET = "#3E4549"        # dark net mesh (photos), white headband above it
 C_LIGHT_POLE = "#C9CCCF"
+C_LAMP_HOUSING = "#5E6368"
 C_LAMP = "#FFF6DA"
 
-LINE_W = 0.1
+LINE_W = 0.1          # ITF allows 5-10 cm; 10 cm keeps the lines legible (no sub-pixel shimmer) at map distances
+CENTRE_MARK_L = 0.10  # centre marks on the baselines
 WALL_H = 0.9
+WALL_T = 0.2          # the low wall is a real 20 cm wall (outer face, inner face, cap), never two coincident faces
 FENCE_H = 4.2
-RAIL_H = 0.14
-FENCE_POST_STEP = 4.4  # post spacing along each side (8 bays)
+RAIL_H = 0.12
+RAIL_T = 0.08
+FENCE_POST_STEP = 3.2  # post spacing along each side (photos: ~3 m bays)
+NET_H_POST = 1.07
+NET_H_CENTRE = 0.914
+HEADBAND = 0.06
 
 # Floodlight poles (u, v) in the enclosure frame: three along each side fence and two in the gap between
 # the courts, matching the photos (poles stand just outside the doubles sidelines).
+# web/src/components/TennisFloodlights.tsx hard-codes the lamp-head centres (pole u -/+ 0.35 towards the middle,
+# z_top + POLE_H): keep both in step.
 POLE_H = 10.0
 POLES_UV: tuple[tuple[float, float], ...] = (
     (-ENC_HW + 0.4, -9.0), (-ENC_HW + 0.4, 0.0), (-ENC_HW + 0.4, 9.0),
     (ENC_HW - 0.4, -9.0), (ENC_HW - 0.4, 0.0), (ENC_HW - 0.4, 9.0),
     (0.0, -6.5), (0.0, 6.5),
 )
+LAMP_OFFSET_U = 0.35
+
+# The courts are built in two small objects of their own instead of the campus-wide STATIC_HeroAccents.
+# glTF Draco quantises positions per primitive to 13 bits of its bounding box: on the ~1.1 km
+# STATIC_HeroAccents that is a 13 cm grid, which collapsed the court, line and surround layers onto the
+# same heights and made them z-fight ("blink") as the camera moved. On a ~90 m object the grid is ~1 cm.
+#   GROUND_TennisCourts: flat surfaces (court surface, nets). Receives shadows, casts none.
+#   STATIC_HeroAccents_TennisGarden: walls, posts, rails, floodlights. The web app gives every
+#   `STATIC_HeroAccents*` object cast + receive shadows.
+# maitheyi_garden.py (the hostel garden just north) adds its parts to the same two objects.
+GROUND_OBJ = "GROUND_TennisCourts"
+CASTER_OBJ = "STATIC_HeroAccents_TennisGarden"
 
 
 class _Frame:
@@ -87,35 +116,106 @@ def _rect(fr: _Frame, u0: float, v0: float, u1: float, v1: float) -> list[tuple[
     return [fr.w(u0, v0), fr.w(u1, v0), fr.w(u1, v1), fr.w(u0, v1)]
 
 
-def _flat_quad(bm: bmesh.types.BMesh, col: Any, pts: list[tuple[float, float]], z: float, rgba: Any) -> None:
-    v = [bm.verts.new((x, y, z)) for x, y in pts]
-    add_quad_vc(bm, col, v[0], v[1], v[2], v[3], rgba)
+def get_precinct_objects(context: dict[str, Any]) -> tuple[Any, Any]:
+    """(ground, caster) objects shared by the tennis courts and the hostel garden, created on first use."""
+    import bpy
+
+    out = []
+    for name in (GROUND_OBJ, CASTER_OBJ):
+        obj = bpy.data.objects.get(name)
+        if obj is None:
+            mesh = bpy.data.meshes.new(name)
+            mesh.materials.append(context["mat_hero_accents"])
+            obj = bpy.data.objects.new(name, mesh)
+            bpy.context.scene.collection.objects.link(obj)
+        out.append(obj)
+    return out[0], out[1]
 
 
-def _line(bm: bmesh.types.BMesh, col: Any, fr: _Frame, u0: float, v0: float, u1: float, v1: float, z: float, rgba: Any) -> None:
-    hw = LINE_W * 0.5
-    if abs(u1 - u0) > abs(v1 - v0):
-        pts = _rect(fr, min(u0, u1) - hw, v0 - hw, max(u0, u1) + hw, v0 + hw)
-    else:
-        pts = _rect(fr, u0 - hw, min(v0, v1) - hw, u0 + hw, max(v0, v1) + hw)
-    _flat_quad(bm, col, pts, z, rgba)
+def open_bmesh(obj: Any) -> tuple[bmesh.types.BMesh, Any]:
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    col = bm.loops.layers.color.get("Color") or bm.loops.layers.color.new("Color")
+    return bm, col
 
 
-def _vquad2(bm: bmesh.types.BMesh, col: Any, a: tuple[float, float], b: tuple[float, float], z0: float, z1: float, rgba: Any) -> None:
-    """Double-sided vertical quad from a to b."""
-    v = [bm.verts.new((a[0], a[1], z0)), bm.verts.new((b[0], b[1], z0)), bm.verts.new((b[0], b[1], z1)), bm.verts.new((a[0], a[1], z1))]
-    add_quad_vc(bm, col, v[0], v[1], v[2], v[3], rgba)
-    add_quad_vc(bm, col, v[3], v[2], v[1], v[0], rgba)
+def close_bmesh(bm: bmesh.types.BMesh, obj: Any) -> None:
+    bm.normal_update()
+    bm.to_mesh(obj.data)
+    obj.data.update()
+    bm.free()
 
 
-def _prism3(bm: bmesh.types.BMesh, col: Any, cx: float, cy: float, z0: float, z1: float, r: float, rgba: Any) -> None:
-    """Open three-sided pole (6 tris); its cap is hidden under the lamp head."""
-    pts = [(cx + r * math.cos(a), cy + r * math.sin(a)) for a in (0.0, 2.094, 4.189)]
-    b = [bm.verts.new((x, y, z0)) for x, y in pts]
-    t = [bm.verts.new((x, y, z1)) for x, y in pts]
-    for i in range(3):
-        j = (i + 1) % 3
-        add_quad_vc(bm, col, b[i], b[j], t[j], t[i], rgba)
+def _surface_layout() -> tuple[list[tuple[float, float, float, float]], list[tuple[float, float, float, float]]]:
+    """Blue court rectangles and white line rectangles (u0, u1, v0, v1), ITF geometry.
+
+    Lines lie inside the court dimensions: the outer edge of every sideline and baseline is on the court
+    boundary, and the service lines' baseline-side edge is 6.40 m from the net.
+    """
+    L = LINE_W
+    courts: list[tuple[float, float, float, float]] = []
+    lines: list[tuple[float, float, float, float]] = []
+
+    def span(a: float, b: float) -> tuple[float, float]:
+        return (min(a, b), max(a, b))
+
+    for cu in COURT_CENTERS_U:
+        courts.append((cu - COURT_HW, cu + COURT_HW, -COURT_HL, COURT_HL))
+        for s in (-1.0, 1.0):
+            for edge in (COURT_HW, SINGLES_HW):
+                e = cu + s * edge
+                lines.append((*span(e, e - s * L), -COURT_HL, COURT_HL))
+            b = s * COURT_HL
+            lines.append((cu - COURT_HW, cu + COURT_HW, *span(b, b - s * L)))
+            sv = s * SERVICE_V
+            lines.append((cu - SINGLES_HW, cu + SINGLES_HW, *span(sv, sv - s * L)))
+            lines.append((cu - L / 2, cu + L / 2, *span(b - s * L, b - s * (L + CENTRE_MARK_L))))
+        lines.append((cu - L / 2, cu + L / 2, -SERVICE_V, SERVICE_V))
+    return courts, lines
+
+
+def _add_surface(bm: bmesh.types.BMesh, col: Any, fr: _Frame, z: float, c: dict[str, Any]) -> None:
+    """The whole enclosure floor as ONE watertight layer: a shared-vertex grid cut at every line edge.
+
+    Each cell is exactly one of line / court / surround, so nothing is stacked and nothing can z-fight at
+    any camera distance. Shared vertices (no T-junctions) keep the surface free of sparkling cracks.
+    The floor runs under the wall to its centreline, so the wall hides its edge.
+    """
+    courts, lines = _surface_layout()
+    su, sv = ENC_HW - WALL_T / 2, ENC_HL - WALL_T / 2
+    us = sorted({round(x, 5) for r in courts + lines for x in r[:2]} | {-su, su})
+    vs = sorted({round(y, 5) for r in courts + lines for y in r[2:]} | {-sv, sv})
+    grid = [[bm.verts.new((*fr.w(u, v), z)) for v in vs] for u in us]
+
+    def inside(r: tuple[float, float, float, float], u: float, v: float) -> bool:
+        return r[0] < u < r[1] and r[2] < v < r[3]
+
+    for i in range(len(us) - 1):
+        for j in range(len(vs) - 1):
+            uc, vc = (us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2
+            if any(inside(r, uc, vc) for r in lines):
+                rgba = c["line"]
+            elif any(inside(r, uc, vc) for r in courts):
+                rgba = c["court"]
+            else:
+                rgba = c["surround"]
+            add_quad_vc(bm, col, grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1], rgba)
+
+
+def _add_net(bm: bmesh.types.BMesh, col: Any, fr: _Frame, cu: float, z: float, c: dict[str, Any]) -> None:
+    """Sagging net (1.07 m at the posts, 0.914 m at the centre) with a white headband; one double-sided layer."""
+    us = (cu - NET_POST_U, cu, cu + NET_POST_U)
+    tops = (NET_H_POST, NET_H_CENTRE, NET_H_POST)
+    for k in range(2):
+        (ua, ta), (ub, tb) = (us[k], tops[k]), (us[k + 1], tops[k + 1])
+        a, b = fr.w(ua, 0.0), fr.w(ub, 0.0)
+        for z0a, z0b, z1a, z1b, rgba in (
+            (0.03, 0.03, ta - HEADBAND, tb - HEADBAND, c["net"]),
+            (ta - HEADBAND, tb - HEADBAND, ta, tb, c["line"]),
+        ):
+            q = [bm.verts.new((*a, z + z0a)), bm.verts.new((*b, z + z0b)), bm.verts.new((*b, z + z1b)), bm.verts.new((*a, z + z1a))]
+            add_quad_vc(bm, col, q[0], q[1], q[2], q[3], rgba)
+
 
 
 def _make_chainlink_material() -> Any:
@@ -232,92 +332,86 @@ def build_hero(context: dict[str, Any]) -> None:
 
     zs = [terrain.sample(*fr.w(-ENC_HW + 2 * ENC_HW * i / 4, -ENC_HL + 2 * ENC_HL * j / 4)) for i in range(5) for j in range(5)]
     z_top, z_bot = max(zs) + 0.15, min(zs) - 1.5
-    print(f"  Tennis courts: terrain spread {max(zs) - min(zs):.2f} m")
-
-    host = bpy.data.objects.get("STATIC_HeroAccents")
-    if host is None:
-        raise RuntimeError("tennis_courts needs STATIC_HeroAccents")
-    bm = bmesh.new()
-    bm.from_mesh(host.data)
-    col = bm.loops.layers.color.get("Color") or bm.loops.layers.color.new("Color")
+    print(f"  Tennis courts: terrain spread {max(zs) - min(zs):.2f} m, surface z {z_top:.2f}")
 
     c = {k: srgb_hex_to_linear_rgba(h) for k, h in {
-        "surround": C_SURROUND, "court": C_COURT, "line": C_LINE, "wall": C_WALL,
-        "post": C_POST, "net": C_NET, "pole": C_LIGHT_POLE, "lamp": C_LAMP,
+        "surround": C_SURROUND, "court": C_COURT, "line": C_LINE, "wall": C_WALL, "wall_cap": C_WALL_CAP,
+        "post": C_POST, "net": C_NET, "pole": C_LIGHT_POLE, "housing": C_LAMP_HOUSING, "lamp": C_LAMP,
     }.items()}
+    ground_obj, caster_obj = get_precinct_objects(context)
 
-    # Green surround slab (top + retaining skirts)
-    ring = _rect(fr, -ENC_HW, -ENC_HL, ENC_HW, ENC_HL)
-    t = [bm.verts.new((x, y, z_top)) for x, y in ring]
-    add_quad_vc(bm, col, t[0], t[1], t[2], t[3], c["surround"])
-    # Outer skirt runs from below grade up to the top of the low wall, so it doubles as the wall's outer face
-    b = [bm.verts.new((x, y, z_bot)) for x, y in ring]
-    w = [bm.verts.new((x, y, z_top + WALL_H)) for x, y in ring]
-    for i in range(4):
-        j = (i + 1) % 4
-        add_quad_vc(bm, col, b[i], b[j], w[j], w[i], c["wall"])
-    xs, ys = [p[0] for p in ring], [p[1] for p in ring]
-    solid_colliders.append(((min(xs) - 2.0, min(ys) - 2.0, max(xs) + 2.0, max(ys) + 2.0), [ring]))
-
-    # Two blue courts with white lines and nets
-    z_c, z_l = z_top + 0.05, z_top + 0.09  # clear of z-fighting at map viewing distances
+    # -- Ground object: single-layer floor + nets (no shadows cast) ------------------------------------
+    bm, col = open_bmesh(ground_obj)
+    _add_surface(bm, col, fr, z_top, c)
     for cu in COURT_CENTERS_U:
-        _flat_quad(bm, col, _rect(fr, cu - COURT_HW, -COURT_HL, cu + COURT_HW, COURT_HL), z_c, c["court"])
-        for su in (-COURT_HW, COURT_HW, -SINGLES_HW, SINGLES_HW):
-            _line(bm, col, fr, cu + su, -COURT_HL, cu + su, COURT_HL, z_l, c["line"])
-        for sv in (-COURT_HL, COURT_HL):
-            _line(bm, col, fr, cu - COURT_HW, sv, cu + COURT_HW, sv, z_l, c["line"])
-        for sv in (-SERVICE_V, SERVICE_V):
-            _line(bm, col, fr, cu - SINGLES_HW, sv, cu + SINGLES_HW, sv, z_l, c["line"])
-        _line(bm, col, fr, cu, -SERVICE_V, cu, SERVICE_V, z_l, c["line"])
-        # Net: grey mesh with the white headband, between two dark net posts
-        a, b2 = fr.w(cu - NET_POST_U, 0.0), fr.w(cu + NET_POST_U, 0.0)
-        _vquad2(bm, col, a, b2, z_top + 0.05, z_top + 0.98, c["net"])
-        _vquad2(bm, col, a, b2, z_top + 0.98, z_top + 1.07, c["line"])
-        for su in (-NET_POST_U, NET_POST_U):
-            px, py = fr.w(cu + su, 0.0)
-            add_box_vc(bm, col, px, py, z_top, z_top + 1.07, 0.05, 0.05, c["post"], rot_rad=fr.rot)
+        _add_net(bm, col, fr, cu, z_top, c)
+    close_bmesh(bm, ground_obj)
 
-    # Low green wall around the enclosure: inner faces only (the outer faces are the slab skirt, carried up)
+    # -- Caster object: wall, fence frame, net posts, floodlights --------------------------------------
+    bm, col = open_bmesh(caster_obj)
+    outer = _rect(fr, -ENC_HW, -ENC_HL, ENC_HW, ENC_HL)
+    inner = _rect(fr, -ENC_HW + WALL_T, -ENC_HL + WALL_T, ENC_HW - WALL_T, ENC_HL - WALL_T)
+    z_wall = z_top + WALL_H
     for k in range(4):
-        a, b2 = ring[(k + 1) % 4], ring[k]
-        v = [bm.verts.new((a[0], a[1], z_top)), bm.verts.new((b2[0], b2[1], z_top)),
-             bm.verts.new((b2[0], b2[1], z_top + WALL_H)), bm.verts.new((a[0], a[1], z_top + WALL_H))]
-        add_quad_vc(bm, col, v[0], v[1], v[2], v[3], c["wall"])
+        j = (k + 1) % 4
+        oa, ob, ia, ib = outer[k], outer[j], inner[k], inner[j]
+        # Outer face: from below grade (retaining skirt on the falling side) up to the wall top
+        q = [bm.verts.new((*oa, z_bot)), bm.verts.new((*ob, z_bot)), bm.verts.new((*ob, z_wall)), bm.verts.new((*oa, z_wall))]
+        add_quad_vc(bm, col, q[0], q[1], q[2], q[3], c["wall"])
+        # Inner face, facing the courts; it starts 2 cm under the floor so no seam can open
+        q = [bm.verts.new((*ib, z_top - 0.02)), bm.verts.new((*ia, z_top - 0.02)), bm.verts.new((*ia, z_wall)), bm.verts.new((*ib, z_wall))]
+        add_quad_vc(bm, col, q[0], q[1], q[2], q[3], c["wall"])
+        # Cap
+        q = [bm.verts.new((*oa, z_wall)), bm.verts.new((*ob, z_wall)), bm.verts.new((*ib, z_wall)), bm.verts.new((*ia, z_wall))]
+        add_quad_vc(bm, col, q[0], q[1], q[2], q[3], c["wall_cap"])
+    xs, ys = [p[0] for p in outer], [p[1] for p in outer]
+    solid_colliders.append(((min(xs) - 2.0, min(ys) - 2.0, max(xs) + 2.0, max(ys) + 2.0), [outer]))
 
-    # Floodlights: slender light-grey pole + flat LED head
-    for u, v in POLES_UV:
-        px, py = fr.w(u, v)
-        _prism3(bm, col, px, py, z_top, z_top + POLE_H, 0.1, c["pole"])
-        hu = u - math.copysign(0.35, u) if abs(u) > 0.1 else u
-        hx, hy = fr.w(hu, v)
-        lamp = [fr.w(hu - 0.32, v - 0.22), fr.w(hu + 0.32, v - 0.22), fr.w(hu + 0.32, v + 0.22), fr.w(hu - 0.32, v + 0.22)]
-        lv = [bm.verts.new((x, y, z_top + POLE_H)) for x, y in lamp]
-        add_quad_vc(bm, col, lv[0], lv[1], lv[2], lv[3], c["lamp"])  # glowing LED panel seen from above
-        add_quad_vc(bm, col, lv[3], lv[2], lv[1], lv[0], c["lamp"])  # and from below
-
-    # Fence posts along every side, plus the top rail (both faces)
-    corners = [fr.w(-ENC_HW, -ENC_HL), fr.w(ENC_HW, -ENC_HL), fr.w(ENC_HW, ENC_HL), fr.w(-ENC_HW, ENC_HL)]
-    n_bays = max(1, round(2 * ENC_HW / FENCE_POST_STEP))
+    # Fence posts on the wall centreline; caps stand 3 cm proud of the top rail (no coplanar tops)
+    cl_u, cl_v = ENC_HW - WALL_T / 2, ENC_HL - WALL_T / 2
+    cl = _rect(fr, -cl_u, -cl_v, cl_u, cl_v)
+    n_bays = max(1, round(2 * cl_u / FENCE_POST_STEP))
     for k in range(4):
-        a, b2 = corners[k], corners[(k + 1) % 4]
+        a, b = cl[k], cl[(k + 1) % 4]
         for n in range(n_bays):  # the next side adds the closing corner post
             f = n / n_bays
-            add_box_vc(bm, col, a[0] + (b2[0] - a[0]) * f, a[1] + (b2[1] - a[1]) * f, z_top + WALL_H, z_top + FENCE_H,
+            add_box_vc(bm, col, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, z_wall - 0.02, z_top + FENCE_H + 0.03,
                        0.05, 0.05, c["post"], rot_rad=fr.rot)
-        _vquad2(bm, col, a, b2, z_top + FENCE_H - RAIL_H, z_top + FENCE_H, c["post"])
+    # Top rail: solid 8 cm bar; the north/south runs are full length, the east/west runs butt against them
+    zr0, zr1 = z_top + FENCE_H - RAIL_H, z_top + FENCE_H
+    for s in (-1.0, 1.0):
+        x, y = fr.w(0.0, s * cl_v)
+        add_box_vc(bm, col, x, y, zr0, zr1, cl_u + RAIL_T / 2, RAIL_T / 2, c["post"], rot_rad=fr.rot, emit_bottom=True)
+        x, y = fr.w(s * cl_u, 0.0)
+        add_box_vc(bm, col, x, y, zr0, zr1, RAIL_T / 2, cl_v - RAIL_T / 2, c["post"], rot_rad=fr.rot, emit_bottom=True)
 
-    bm.normal_update()
-    bm.to_mesh(host.data)
-    host.data.update()
-    bm.free()
+    # Net posts
+    for cu in COURT_CENTERS_U:
+        for su in (-NET_POST_U, NET_POST_U):
+            px, py = fr.w(cu + su, 0.0)
+            add_cylinder_vc(bm, col, px, py, z_top - 0.02, z_top + NET_H_POST + 0.03, 0.04, 0.04, 6, c["post"], c["post"])
 
-    # See-through chain-link panels between the wall and the rail: own object, no shadow (see module docstring)
+    # Floodlights: tapered light-grey pole, flat LED head (dark housing, glowing underside)
+    z_head = z_top + POLE_H
+    for u, v in POLES_UV:
+        px, py = fr.w(u, v)
+        add_cylinder_vc(bm, col, px, py, z_top - 0.02, z_head - 0.05, 0.11, 0.07, 6, c["pole"])
+        hu = u - math.copysign(LAMP_OFFSET_U, u) if abs(u) > 0.1 else u
+        hx, hy = fr.w(hu, v)
+        add_box_vc(bm, col, hx, hy, z_head - 0.05, z_head + 0.05, 0.30, 0.19, c["housing"], c["housing"], rot_rad=fr.rot)
+        led = [fr.w(hu - 0.30, v + 0.19), fr.w(hu + 0.30, v + 0.19), fr.w(hu + 0.30, v - 0.19), fr.w(hu - 0.30, v - 0.19)]
+        lv = [bm.verts.new((x, y, z_head - 0.05)) for x, y in led]
+        add_quad_vc(bm, col, lv[0], lv[1], lv[2], lv[3], c["lamp"])  # faces down
+    close_bmesh(bm, caster_obj)
+
+    # See-through chain-link panels on the wall centreline: own object, no shadow (see module docstring).
+    # They start 15 cm inside the wall and end half-way up the top rail, so no gap can open at either edge.
     fbm = bmesh.new()
+    z_f0, z_f1 = z_wall - 0.15, z_top + FENCE_H - RAIL_H / 2
     for k in range(4):
-        a, b2 = corners[k], corners[(k + 1) % 4]
-        fbm.faces.new([fbm.verts.new((a[0], a[1], z_top + WALL_H)), fbm.verts.new((b2[0], b2[1], z_top + WALL_H)),
-                       fbm.verts.new((b2[0], b2[1], z_top + FENCE_H - RAIL_H)), fbm.verts.new((a[0], a[1], z_top + FENCE_H - RAIL_H))])
+        a, b = cl[k], cl[(k + 1) % 4]
+        fbm.faces.new([fbm.verts.new((a[0], a[1], z_f0)), fbm.verts.new((b[0], b[1], z_f0)),
+                       fbm.verts.new((b[0], b[1], z_f1)), fbm.verts.new((a[0], a[1], z_f1))])
     bmesh.ops.triangulate(fbm, faces=fbm.faces[:])
     fmesh = bpy.data.meshes.new("GROUND_TennisFence")
     fbm.to_mesh(fmesh)
