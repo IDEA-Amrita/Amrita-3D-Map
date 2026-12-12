@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { PANEL_SHADOW, panelCls, useIsMobile } from "@/lib/ui";
+import { PANEL_CAP, PANEL_SHADOW, panelCls, useIsMobile } from "@/lib/ui";
 
 export type SheetSnap = "peek" | "half" | "full";
 
@@ -103,7 +103,7 @@ export default function BottomSheet({
     return (
       <aside
         aria-label={label}
-        className={`animate-panel-in fixed z-20 flex max-h-[calc(100dvh-7rem)] flex-col overflow-hidden rounded-2xl border backdrop-blur-md ${PANEL_SHADOW} ${panelCls(isNight)} ${desktopClassName}`}
+        className={`animate-panel-in fixed z-20 flex max-h-[calc(100dvh-7rem)] flex-col overflow-hidden rounded-2xl border ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP} ${desktopClassName}`}
       >
         <div className="overflow-y-auto overscroll-contain p-4">{children}</div>
       </aside>
@@ -115,7 +115,7 @@ export default function BottomSheet({
   return (
     <aside
       aria-label={label}
-      className={`animate-panel-in fixed inset-x-0 bottom-0 z-20 flex flex-col rounded-t-3xl border-x border-t backdrop-blur-md pb-[env(safe-area-inset-bottom)] ${PANEL_SHADOW} ${panelCls(isNight)} ${
+      className={`animate-panel-in fixed inset-x-0 bottom-0 z-20 flex flex-col rounded-t-3xl border-x pb-[env(safe-area-inset-bottom)] ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP} ${
         dragDy === null ? "transition-[height] duration-200 ease-out motion-reduce:transition-none" : ""
       }`}
       style={{ height }}
@@ -134,7 +134,7 @@ export default function BottomSheet({
             setSnap((s) => SNAP_ORDER[(SNAP_ORDER.indexOf(s) + 1) % SNAP_ORDER.length]);
           }
         }}
-        className="flex h-7 w-full shrink-0 touch-none cursor-grab items-center justify-center active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-[#1D5C63]"
+        className="flex h-7 w-full shrink-0 touch-none cursor-grab items-center justify-center active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-brand"
       >
         <span className={`h-1.5 w-11 rounded-full ${isNight ? "bg-slate-500" : "bg-slate-400"}`} />
       </button>

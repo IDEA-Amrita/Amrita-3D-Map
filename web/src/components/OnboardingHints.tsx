@@ -42,7 +42,7 @@ export default function OnboardingHints({ isNight, onDismiss }: OnboardingHintsP
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-slate-950/30 p-3 backdrop-blur-[1px] sm:items-center"
+      className="fixed inset-0 z-40 flex items-end justify-center bg-slate-950/30 p-3 sm:items-center"
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) {
           onDismiss();
@@ -53,7 +53,7 @@ export default function OnboardingHints({ isNight, onDismiss }: OnboardingHintsP
         role="dialog"
         aria-modal="true"
         aria-labelledby="onboarding-title"
-        className={`animate-panel-in w-full max-w-sm rounded-3xl border p-5 backdrop-blur-md ${PANEL_SHADOW} ${panelCls(isNight)}`}
+        className={`animate-panel-in w-full max-w-sm rounded-3xl border p-5 ${PANEL_SHADOW} ${panelCls(isNight)}`}
       >
         <h2 id="onboarding-title" className="text-lg font-semibold tracking-tight">
           Welcome to the 3D campus
@@ -62,8 +62,8 @@ export default function OnboardingHints({ isNight, onDismiss }: OnboardingHintsP
         <ul className="mt-4 space-y-3">
           {items.map(({ Icon, title, text }) => (
             <li key={title} className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#1D5C63]/12">
-                <Icon className={`h-5 w-5 ${isNight ? "text-teal-300" : "text-[#1D5C63]"}`} aria-hidden="true" />
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand/12">
+                <Icon className={`h-5 w-5 ${isNight ? "text-brand-soft" : "text-brand"}`} aria-hidden="true" />
               </span>
               <span className="text-sm leading-snug">
                 <strong className="font-semibold">{title}</strong> <span className={muted}>{text}</span>

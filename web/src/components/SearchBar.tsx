@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { History, Navigation, Search, Star, TrendingUp, X } from "lucide-react";
 import { POPULAR_PLACES } from "@/data/places";
 import { searchBuildings, suggestBuildings } from "@/lib/search";
-import { FOCUS_RING, PANEL_SHADOW, mutedText, panelCls } from "@/lib/ui";
+import { BRAND_BAR, FOCUS_RING, PANEL_CAP, PANEL_SHADOW, mutedText, panelCls } from "@/lib/ui";
 import {
   CATEGORY_META,
   FILTER_PILLS,
@@ -170,7 +170,7 @@ export default function SearchBar({
     }
   };
 
-  const shell = `backdrop-blur-md ${PANEL_SHADOW} ${panelCls(isNight)}`;
+  const shell = `${PANEL_SHADOW} ${panelCls(isNight)}`;
 
   return (
     <div
@@ -179,7 +179,7 @@ export default function SearchBar({
     >
       <div className="flex items-center gap-2">
         <div
-          className={`relative flex min-w-0 flex-1 items-center rounded-2xl border transition-[border-color,box-shadow] duration-150 focus-within:border-[#1D5C63]/55 focus-within:ring-2 focus-within:ring-[#1D5C63]/25 ${shell}`}
+          className={`relative flex min-w-0 flex-1 items-center rounded-2xl border-2 transition-shadow duration-150 focus-within:ring-2 focus-within:ring-brand/35 ${shell} !border-brand`}
         >
           <Search className={`pointer-events-none ml-3.5 h-5 w-5 shrink-0 ${muted}`} aria-hidden="true" />
           <input
@@ -222,11 +222,7 @@ export default function SearchBar({
               <X className="h-4 w-4" />
             </button>
           ) : (
-            <kbd
-              className={`mr-3 hidden shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-xs font-medium sm:inline-block ${
-                isNight ? "border-slate-300/15 bg-slate-800 text-slate-300" : "border-slate-900/12 bg-slate-900/5 text-slate-600"
-              }`}
-            >
+            <kbd className={`mr-3 hidden shrink-0 !border-0 !bg-transparent text-xs font-medium sm:inline-block ${muted}`}>
               Ctrl K
             </kbd>
           )}
@@ -239,15 +235,15 @@ export default function SearchBar({
             setIsOpen(false);
             onOpenDirections();
           }}
-          className={`inline-flex h-12 shrink-0 items-center gap-1.5 rounded-2xl border px-3.5 text-[0.8125rem] font-semibold transition-all duration-150 active:scale-[0.97] sm:h-11 ${FOCUS_RING} ${shell}`}
+          className={`inline-flex h-12 shrink-0 items-center gap-1.5 rounded-2xl border px-3.5 text-[0.9375rem] font-semibold transition-all duration-150 hover:bg-brand-hover active:scale-[0.97] sm:h-11 ${FOCUS_RING} ${PANEL_SHADOW} ${BRAND_BAR}`}
         >
-          <Navigation className={`h-4 w-4 ${isNight ? "text-teal-300" : "text-[#1D5C63]"}`} />
+          <Navigation className="h-4 w-4" />
           <span className="hidden sm:inline">Directions</span>
         </button>
       </div>
 
       {/* Category chips double as the colour legend for the map labels */}
-      <div role="group" aria-label="Filter by category" className="scrollbar-none flex items-center gap-1.5 overflow-x-auto pb-0.5">
+      <div role="group" aria-label="Filter by category" className="scrollbar-none flex items-center gap-1.5 overflow-x-auto pb-2.5 -mb-2">
         {FILTER_PILLS.map((pill) => {
           const active = activeCategory === pill.value;
           const dot = pill.value === "all" ? null : CATEGORY_META[pill.value].dotColor;
@@ -260,8 +256,8 @@ export default function SearchBar({
                 onCategoryChange(pill.value);
                 setHighlightedIdx(0);
               }}
-              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[0.8125rem] font-medium transition-all duration-150 active:scale-[0.97] ${FOCUS_RING} ${
-                active ? "border-[#1D5C63] bg-[#1D5C63] text-white shadow-sm" : `${panelCls(isNight)} backdrop-blur-md`
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[0.875rem] font-medium transition-all duration-150 active:scale-[0.97] ${PANEL_SHADOW} ${FOCUS_RING} ${
+                active ? "bg-brand text-white" : panelCls(isNight)
               }`}
             >
               {dot && <span className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10" style={{ backgroundColor: dot }} aria-hidden="true" />}
@@ -276,7 +272,7 @@ export default function SearchBar({
           id="campus-search-results"
           role="listbox"
           aria-label={hasQuery ? "Search results" : "Suggested places"}
-          className={`animate-panel-in max-h-[min(420px,58dvh)] overflow-y-auto overscroll-contain rounded-2xl border p-1.5 ${shell}`}
+          className={`animate-panel-in max-h-[min(420px,58dvh)] overflow-y-auto overscroll-contain rounded-2xl border p-1.5 ${shell} ${PANEL_CAP}`}
         >
           {options.length === 0 && hasQuery && (
             <div className={`px-3 py-4 text-sm ${muted}`}>
@@ -292,8 +288,8 @@ export default function SearchBar({
                         onQueryChange(b.name);
                         commitSelection(b);
                       }}
-                      className={`rounded-full border px-2.5 py-1 text-[0.8125rem] font-medium ${FOCUS_RING} ${
-                        isNight ? "border-teal-300/30 text-teal-200 hover:bg-slate-800" : "border-[#1D5C63]/30 text-[#1D5C63] hover:bg-[#1D5C63]/8"
+                      className={`rounded-lg border px-2.5 py-1 text-[0.8125rem] font-medium ${FOCUS_RING} ${
+                        isNight ? "border-brand-soft/30 text-brand-soft hover:bg-slate-800" : "border-brand/30 text-brand hover:bg-brand/8"
                       }`}
                     >
                       {b.name}
@@ -313,7 +309,7 @@ export default function SearchBar({
             return (
               <div key={opt.key} role="presentation">
                 {header && SectionIcon && (
-                  <div className={`flex items-center justify-between px-2.5 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide ${muted}`} role="presentation">
+                  <div className={`flex items-center justify-between px-2.5 pt-2 pb-1 text-sm font-semibold ${muted}`} role="presentation">
                     <span className="flex items-center gap-1.5">
                       <SectionIcon className="h-3.5 w-3.5" aria-hidden="true" />
                       {SECTION_META[header].title}
@@ -322,7 +318,7 @@ export default function SearchBar({
                       <button
                         type="button"
                         onClick={onClearRecent}
-                        className={`rounded-md px-1.5 py-0.5 text-xs font-medium normal-case tracking-normal underline-offset-2 hover:underline ${FOCUS_RING}`}
+                        className={`rounded-md px-1.5 py-0.5 text-xs font-medium underline-offset-2 hover:underline ${FOCUS_RING}`}
                       >
                         Clear
                       </button>
@@ -339,8 +335,8 @@ export default function SearchBar({
                   className={`flex min-h-12 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors sm:min-h-11 ${
                     isHighlighted
                       ? isNight
-                        ? "bg-teal-400/15 text-white"
-                        : "bg-[#1D5C63]/10 text-slate-950"
+                        ? "bg-brand-soft/15 text-white"
+                        : "bg-brand/10 text-slate-950"
                       : isNight
                         ? "text-slate-100 hover:bg-slate-800"
                         : "text-slate-900 hover:bg-slate-900/5"
