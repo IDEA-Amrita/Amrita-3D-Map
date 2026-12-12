@@ -35,6 +35,7 @@ from hero_models import (  # noqa: E402
     HERO_AB2_SKYBRIDGE_ID,
     HERO_AB3_ID,
     HERO_AB4_ID,
+    HERO_BHRIGU_ID,
     HERO_AMRITESHWARI_ID,
     HERO_ASB_ID,
     HERO_CIR_ID,
@@ -60,6 +61,7 @@ from hero_models import (  # noqa: E402
     ab2_hero,
     ab3_hero,
     ab4_hero,
+    bhrigu_hero,
     amriteshwari_hero,
     asb_hero,
     cir_hero,
@@ -418,7 +420,8 @@ class TerrainSurface:
         cy = min(max(y, self.min_y), self.max_y)
         z = terrain_utils.apply_ab1_grade(cx, cy, z, self._sample_graded_grid, self)
         z = terrain_utils.apply_main_ground_bowl_grade(cx, cy, z, self._sample_graded_grid, self)
-        return terrain_utils.apply_amriteshwari_canteen_grade(cx, cy, z)
+        z = terrain_utils.apply_amriteshwari_canteen_grade(cx, cy, z)
+        return terrain_utils.apply_bhrigu_grade(cx, cy, z)
 
     def _sample_graded_grid(self, x: float, y: float) -> float:
         """Grid height (triangle-interpolated) plus the campus_frame rise offsets."""
@@ -1121,6 +1124,17 @@ def _fine_terrain_cells(terrain: TerrainSurface) -> dict[tuple[int, int], float]
         for c in range(len(terrain.xs) - 1):
             if not (float(terrain.ys[r + 1]) < cy0 or float(terrain.ys[r]) > cy1
                     or float(terrain.xs[c + 1]) < cx0 or float(terrain.xs[c]) > cx1):
+                cells[(r, c)] = FINE_TERRAIN_STEP_M
+    # Bhrigu Bhavanam level pad: every coarse cell that any part of the pad's blend touches
+    for r in range(len(terrain.ys) - 1):
+        for c in range(len(terrain.xs) - 1):
+            x0, x1 = float(terrain.xs[c]), float(terrain.xs[c + 1])
+            y0, y1 = float(terrain.ys[r]), float(terrain.ys[r + 1])
+            if any(
+                terrain_utils.bhrigu_grade_weight(x0 + (x1 - x0) * (ix / 6.0), y0 + (y1 - y0) * (iy / 6.0)) > 0.0
+                for iy in range(7)
+                for ix in range(7)
+            ):
                 cells[(r, c)] = FINE_TERRAIN_STEP_M
     for r in range(len(terrain.ys) - 1):
         y0, y1 = float(terrain.ys[r]), float(terrain.ys[r + 1])
@@ -2532,6 +2546,8 @@ def _prepare_building_records(
             rec["rings"] = adithi_hero.normalize_adithi_footprint_rings()
         elif fid == HERO_AB4_ID:
             rec["rings"] = ab4_hero.normalize_ab4_footprint_rings()
+        elif fid == HERO_BHRIGU_ID:
+            rec["rings"] = bhrigu_hero.normalize_bhrigu_footprint_rings()
         elif fid == HERO_PANDAL_ID:
             rec["rings"] = pandal_hero.normalize_pandal_footprint_rings()
         elif fid == HERO_ASB_ID:
@@ -2747,6 +2763,8 @@ def _append_amrita_building(
         return adithi_hero.build_adithi(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if fid == HERO_AB4_ID:
         return ab4_hero.build_ab4(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
+    if fid == HERO_BHRIGU_ID:
+        return bhrigu_hero.build_bhrigu(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if gargi_area_hero.builds(fid):
         return gargi_area_hero.build(fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz)
     if amenity_area_hero.builds(fid):
