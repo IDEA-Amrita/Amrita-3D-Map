@@ -188,13 +188,13 @@ def _roof_plant(kit: Kit, z_roof: float) -> None:
 
 
 # Grey-pink garden roads: from the west road straight east, then a rounded turn along the wing front
-PATH_WIDTH_M = 3.4
+PATH_WIDTH_M = 4.6
 PATH_CORNER_R = 5.5
 FRONT_PATHS: tuple[tuple[tuple[float, float], ...], ...] = (
     # one drive: in from the west road on the north side, straight through the open porch, out on the south side
-    ((-53.5, 25.0), (-29.0, 25.0), (-29.0, -14.0), (-53.5, -14.0)),
-    # short stepping-stone walk from the pond to the porch front
-    ((-36.2, 6.95), (-40.0, 6.95)),
+    ((-52.0, 25.0), (-29.0, 25.0), (-29.0, -14.0), (-52.0, -14.0)),
+    # walk from the porch floor straight to the pond edge (attached at both ends)
+    ((-34.6, 6.95), (-40.6, 6.95)),
 )
 POND_CENTRE = (-43.5, 6.95)
 POND_RADII = (2.4, 5.0)  # u, v half-axes
@@ -219,7 +219,7 @@ def _rounded(points: tuple[tuple[float, float], ...], radius: float, steps: int 
 def _front_paths(kit: Kit, terrain: Any) -> None:
     """Two grey-pink garden roads with soft corners, draped on the terrain, plus shrubs and flowering plants."""
     for n, line in enumerate(FRONT_PATHS):
-        half = (1.0 if n == 1 else PATH_WIDTH_M / 2.0)
+        half = (1.3 if n == 1 else PATH_WIDTH_M / 2.0)
         pts = _rounded(line, PATH_CORNER_R)
         left, right = [], []
         for i, (u, v) in enumerate(pts):
@@ -231,7 +231,10 @@ def _front_paths(kit: Kit, terrain: Any) -> None:
             right.append((u + tv * half, v - tu * half))
 
         def z_at(p: tuple[float, float]) -> float:
-            return terrain.sample(*cir_to_xy(*p)) + 0.07 + 0.015 * n
+            # beside the west road the ribbon rises to the asphalt level and rides over the kerb dashes
+            # (a dropped kerb), so it joins the road without cutting through it
+            lift = 0.2 * max(0.0, 1.0 - (p[0] + 52.0) / 2.5) if n == 0 else 0.0
+            return terrain.sample(*cir_to_xy(*p)) + 0.07 + 0.015 * n + lift
 
         for i in range(len(pts) - 1):
             kit.quad([(*right[i], z_at(right[i])), (*right[i + 1], z_at(right[i + 1])),
