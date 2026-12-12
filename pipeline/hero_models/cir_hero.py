@@ -22,6 +22,7 @@ from .facade_kit import Kit, Rect, along_segment, bay_centres, color
 FLOORS = 3
 FLOOR_STEP_M = 3.6
 PARAPET_M = 0.9
+PARAPET_THICK_M = 0.25
 FOUNDATION_M = 1.2
 WINDOW_PITCH_M = 4.2
 
@@ -105,7 +106,7 @@ def build_cir(
     _south_entrance(kit, z_bottom, z_floor, terrain)
     _front_paths(kit, terrain)
     ground = terrain.sample(*cir_to_xy(4.9, 19.2))
-    kit.flat(LIGHT_WELL, ground + 0.06, color("lawn_green"))
+    kit.flat(LIGHT_WELL, ground + 0.16, color("lawn_green"))
     return kit.world_pts
 
 
@@ -130,14 +131,18 @@ def _wall(
     length = math.dist(a, b)
     z_top = z_roof + PARAPET_M
     kit.strip(a, b, 0.0, length, z_bottom, z_top - 0.2, color("cir_pink"))
-    kit.strip(a, b, 0.0, length, z_bottom, z_floor + 0.5, color("cir_step"), proud=0.04)  # plinth
+    kit.strip(a, b, 0.0, length, z_bottom, z_floor + 0.5, color("cir_step"), proud=0.06)  # plinth
     kit.strip(a, b, 0.0, length, z_top - 0.2, z_top, color("cir_line"))
     if parapet_back:
-        kit.strip(b, a, 0.0, length, z_roof, z_top, color("cir_pink", 0.85))
+        kit.strip(b, a, 0.0, length, z_roof, z_top, color("cir_pink", 0.85), proud=PARAPET_THICK_M)
+        tu, tv = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+        inner = (tv * -PARAPET_THICK_M, tu * PARAPET_THICK_M)  # towards the roof (left of a->b)
+        kit.quad([(*a, z_top), (*b, z_top), (b[0] + inner[0], b[1] + inner[1], z_top),
+                  (a[0] + inner[0], a[1] + inner[1], z_top)], color("cir_line"))
     for level in range(1, FLOORS + 1):
         z = z_floor + level * FLOOR_STEP_M
         band = 0.5 if level == 1 else 0.16
-        kit.strip(a, b, 0.0, length, z - band, z, color("cir_line"), proud=0.05)
+        kit.strip(a, b, 0.0, length, z - band, z, color("cir_line"), proud=0.07)
     for n, d in enumerate(bay_centres(length, WINDOW_PITCH_M, 1.8, 1.0)):
         for level in range(1 if front_block else 0, FLOORS):
             south = a[1] == b[1] == -17.0
@@ -145,10 +150,10 @@ def _wall(
                 continue  # the entrance recess takes the place of the ground-floor windows
             za = z_floor + level * FLOOR_STEP_M
             lo, hi = za + (0.85 if level == 0 else 0.6), za + (2.75 if level == 0 else 2.85)
-            kit.strip(a, b, d - 0.85, d + 0.85, lo, hi, color("cir_wood"), proud=0.06)
-            kit.strip_window(a, b, d - 0.72, d + 0.72, lo + 0.1, hi - 0.1, proud=0.1)
+            kit.strip(a, b, d - 0.85, d + 0.85, lo, hi, color("cir_wood"), proud=0.09)
+            kit.strip_window(a, b, d - 0.72, d + 0.72, lo + 0.1, hi - 0.1, proud=0.15)
             for m in (-0.24, 0.24):  # two mullions make the three leaves
-                kit.strip(a, b, d + m - 0.04, d + m + 0.04, lo + 0.1, hi - 0.1, color("cir_wood"), proud=0.12)
+                kit.strip(a, b, d + m - 0.04, d + m + 0.04, lo + 0.1, hi - 0.1, color("cir_wood"), proud=0.21)
             if level < FLOORS - 1:
                 _hood(kit, a, b, d - 1.05, d + 1.05, hi + 0.25)
             if level == 1 and n % 4 == 2 and not front_block and not south:  # AC pair on a small rack
@@ -171,8 +176,8 @@ def _vault(kit: Kit, z_roof: float) -> None:
     for i in range(VAULT_RIBS):
         u = u0 + (u1 - u0) * (i + 0.5) / VAULT_RIBS
         for (va, za), (vb, zb) in zip(profile, profile[1:]):
-            kit.quad([(u + 0.25, va, za + 0.06), (u + 0.25, vb, zb + 0.06), (u - 0.25, vb, zb + 0.06),
-                      (u - 0.25, va, za + 0.06)], color("cir_vault_rib"))
+            kit.quad([(u + 0.25, va, za + 0.1), (u + 0.25, vb, zb + 0.1), (u - 0.25, vb, zb + 0.1),
+                      (u - 0.25, va, za + 0.1)], color("cir_vault_rib"))
 
 
 def _roof_plant(kit: Kit, z_roof: float) -> None:
@@ -231,10 +236,8 @@ def _front_paths(kit: Kit, terrain: Any) -> None:
             right.append((u + tv * half, v - tu * half))
 
         def z_at(p: tuple[float, float]) -> float:
-            # beside the west road the ribbon rises to the asphalt level and rides over the kerb dashes
-            # (a dropped kerb), so it joins the road without cutting through it
-            lift = 0.2 * max(0.0, 1.0 - (p[0] + 52.0) / 2.5) if n == 0 else 0.0
-            return terrain.sample(*cir_to_xy(*p)) + 0.07 + 0.015 * n + lift
+            # lifted 0.32 m so it clears both the coarse terrain grid and the asphalt (0.23 m) and kerb dashes
+            return terrain.sample(*cir_to_xy(*p)) + 0.32 + 0.015 * n
 
         for i in range(len(pts) - 1):
             kit.quad([(*right[i], z_at(right[i])), (*right[i + 1], z_at(right[i + 1])),
@@ -249,8 +252,8 @@ def _pond(kit: Kit, terrain: Any) -> None:
     ru, rv = POND_RADII
     ring = [(cu + ru * math.cos(t), cv + rv * math.sin(t)) for t in (2.0 * math.pi * i / 18 for i in range(18))]
     ground = max(terrain.sample(*cir_to_xy(*p)) for p in ring)
-    zw = ground + 0.08
-    kit.flat((cu - ru - 0.6, cu + ru + 0.6, cv - rv - 0.6, cv + rv + 0.6), ground + 0.03, color("cir_pad"))
+    zw = ground + 0.28
+    kit.flat((cu - ru - 0.6, cu + ru + 0.6, cv - rv - 0.6, cv + rv + 0.6), ground + 0.2, color("cir_pad"))
     kit.polygon(ring, [], zw, color("cir_water"))
     for i in range(18):  # rock rim
         t = 2.0 * math.pi * (i + 0.3 * (i % 2)) / 18
@@ -262,9 +265,9 @@ def _pond(kit: Kit, terrain: Any) -> None:
     for i, (du, dv) in enumerate(pads):  # lily pads with pink blooms
         u, v = cu + du, cv + dv
         kit.polygon([(u + 0.42 * math.cos(a), v + 0.42 * math.sin(a)) for a in (k * math.pi / 3 for k in range(6))],
-                    [], zw + 0.02, color("cir_shrub2", 0.9))
+                    [], zw + 0.06, color("cir_shrub2", 0.9))
         if i % 2 == 0:
-            kit.pyramid((u - 0.14, u + 0.14, v - 0.14, v + 0.14), zw + 0.02, zw + 0.34, color("cir_lily"))
+            kit.pyramid((u - 0.14, u + 0.14, v - 0.14, v + 0.14), zw + 0.06, zw + 0.4, color("cir_lily"))
     # bushes round the pond: rounded shrubs and clipped hedge runs
     bushes = [(cu - ru - 1.6, cv + dv) for dv in (-4.4, -1.8, 1.4, 4.2)] + [(cu + ru + 1.5, cv + dv) for dv in (-4.0, 3.8)]
     bushes += [(cu - 0.5, cv - rv - 1.5), (cu + 0.8, cv + rv + 1.5), (-47.6, cv - 2.5), (-47.6, cv + 3.0)]
@@ -331,7 +334,7 @@ def _sign_text(kit: Kit, rect: Rect, text: str, d0: float, d1: float, z0: float,
                     x += 1
                 a = left + (ci * advance + start) * px_w
                 b = left + (ci * advance + x) * px_w
-                kit.panel(rect, "w", a, b, zbase - (ri + 1) * px_h, zbase - ri * px_h, white, proud=0.11)
+                kit.panel(rect, "w", a, b, zbase - (ri + 1) * px_h, zbase - ri * px_h, white, proud=0.17)
 
 
 def _pillar(kit: Kit, pu: float, pv: float, z_floor: float, z_top: float) -> None:
@@ -341,8 +344,8 @@ def _pillar(kit: Kit, pu: float, pv: float, z_floor: float, z_top: float) -> Non
     kit.box((pu - 0.34, pu + 0.34, pv - 0.34, pv + 0.34), z_floor + 0.22, z_floor + 0.5, color("cir_base", 1.1))
     kit.box((pu - 0.26, pu + 0.26, pv - 0.26, pv + 0.26), z_floor + 0.5, z_top - 0.45, color("cir_pilaster", 1.05))
     for off in (-0.13, 0.13):  # carved pink panels on the west and south faces
-        kit.box((pu - 0.29, pu - 0.25, pv + off - 0.07, pv + off + 0.07), z_floor + 0.8, z_top - 0.8, color("cir_wing", 0.97))
-        kit.box((pu + off - 0.07, pu + off + 0.07, pv - 0.29, pv - 0.25), z_floor + 0.8, z_top - 0.8, color("cir_wing", 0.97))
+        kit.box((pu - 0.32, pu - 0.24, pv + off - 0.07, pv + off + 0.07), z_floor + 0.8, z_top - 0.8, color("cir_wing", 0.97))
+        kit.box((pu + off - 0.07, pu + off + 0.07, pv - 0.32, pv - 0.24), z_floor + 0.8, z_top - 0.8, color("cir_wing", 0.97))
     kit.box((pu - 0.5, pu + 0.5, pv - 0.5, pv + 0.5), z_top - 0.45, z_top, color("cir_cream"))
 
 
@@ -356,31 +359,31 @@ def _front_block(kit: Kit, z_bottom: float, z_floor: float, terrain: Any) -> Non
     reach = 1.3  # the front beam stands this far in front of the old wall line
     uf = u0 - reach  # front beam line
     # stone-slab floor with dark joints, laid at ground level so the drive crosses it
-    zs = terrain.sample(*cir_to_xy(-29.0, (v0 + v1) / 2.0)) + 0.03
+    zs = terrain.sample(*cir_to_xy(-29.0, (v0 + v1) / 2.0)) + 0.22
     kit.flat((uf - 0.3, u1, v0 - 0.4, v1 + 0.4), zs, color("cir_slab"))
     for k in range(int((u1 - uf) // 1.6) + 1):
         u = uf - 0.3 + k * 1.6
-        kit.flat((u, u + 0.05, v0 - 0.4, v1 + 0.4), zs + 0.01, color("cir_joint"))
+        kit.flat((u, u + 0.05, v0 - 0.4, v1 + 0.4), zs + 0.05, color("cir_joint"))
     for k in range(int((length + 0.8) // 1.6) + 1):
         v = v0 - 0.4 + k * 1.6
-        kit.flat((uf - 0.3, u1, v, v + 0.05), zs + 0.01, color("cir_joint"))
+        kit.flat((uf - 0.3, u1, v, v + 0.05), zs + 0.05, color("cir_joint"))
     # glazed entrance in the main wall behind the porch: dark brown frame, doors with transom lights
     a, b = (u1, v1), (u1, v0)  # heading south -> outward is west
     span = math.dist(a, b)
-    kit.strip(a, b, 1.0, span - 1.0, z_floor, z_eave - 1.5, color("cir_frame"), proud=0.07)
+    kit.strip(a, b, 1.0, span - 1.0, z_floor, z_eave - 1.5, color("cir_frame"), proud=0.08)
     for i in range(4):
         d0 = 1.6 + i * (span - 3.2) / 4.0
         d1 = d0 + (span - 3.2) / 4.0 - 0.25
-        kit.strip_window(a, b, d0 + 0.15, d1 - 0.15, z_floor + 0.2, z_floor + 2.7, proud=0.09)
-        kit.strip_window(a, b, d0 + 0.15, d1 - 0.15, z_floor + 2.95, z_eave - 1.7, proud=0.09)
+        kit.strip_window(a, b, d0 + 0.15, d1 - 0.15, z_floor + 0.2, z_floor + 2.7, proud=0.15)
+        kit.strip_window(a, b, d0 + 0.15, d1 - 0.15, z_floor + 2.95, z_eave - 1.7, proud=0.15)
     # fascia beams on the front and both open ends, then cream cornice
     kit.box((uf, uf + 1.3, v0 - 0.2, v1 + 0.2), z_eave - 1.5, z_eave, color("cir_wing", 0.97), color("cir_cream"))
     for vb in (v0 - 0.3, v1):
         kit.box((uf, u1, vb, vb + 0.3), z_eave - 1.5, z_eave, color("cir_wing", 0.97), color("cir_cream"))
-    kit.panel((uf, uf + 1.3, v0, v1), "w", 0.0, length, z_eave - 1.5, z_eave - 1.15, color("cir_cream"), proud=0.06)
+    kit.panel((uf, uf + 1.3, v0, v1), "w", 0.0, length, z_eave - 1.5, z_eave - 1.15, color("cir_cream"), proud=0.04)
     sign_d0, sign_d1 = length * 0.3, length - 0.4  # sign sits right of centre, as in the photo
     sign_z0, sign_z1 = z_eave - 1.2, z_eave - 0.1
-    kit.panel((uf, uf + 1.3, v0, v1), "w", sign_d0, sign_d1, sign_z0, sign_z1, color("cir_sign"), proud=0.08)
+    kit.panel((uf, uf + 1.3, v0, v1), "w", sign_d0, sign_d1, sign_z0, sign_z1, color("cir_sign"), proud=0.10)
     _sign_text(kit, (uf, uf + 1.3, v0, v1), SIGN_TEXT, sign_d0, sign_d1, sign_z0, sign_z1)
     # pillars: front row, and a pair at each open end leaving the middle clear for the drive
     for d in bay_centres(length, 3.2, 0.5, 0.4):
@@ -403,8 +406,8 @@ def _front_block(kit: Kit, z_bottom: float, z_floor: float, terrain: Any) -> Non
         t0, t1 = k / 9.0, k / 9.0 + 0.035
         row = []
         for t in (t0, t1):
-            u = ru0 + (uc - ru0) * t - 0.03
-            z = z_tile + FRONT_RISE_M * t + 0.04
+            u = ru0 + (uc - ru0) * t - 0.07
+            z = z_tile + FRONT_RISE_M * t + 0.07
             row.append((u, rv0 + (vc - half - rv0) * t, rv1 - (rv1 - vc - half) * t, z))
         (ua, va0, va1, za), (ub, vb0, vb1, zb) = row
         kit.quad([(ua, va0, za), (ua, va1, za), (ub, vb1, zb), (ub, vb0, zb)], color("cir_tile_dark"))

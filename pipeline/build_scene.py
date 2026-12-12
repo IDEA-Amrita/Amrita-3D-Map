@@ -1111,6 +1111,17 @@ def _fine_terrain_cells(terrain: TerrainSurface) -> dict[tuple[int, int], float]
     mg_x0, mg_y0, mg_x1, mg_y1 = terrain_utils.MAIN_GROUND_GRADE_BBOX
     ac_x0, ac_y0, ac_x1, ac_y1 = terrain_utils.AMH_CANTEEN_GRADE_BBOX
     cells: dict[tuple[int, int], float] = {}
+    # CIR terrace: its 14 m blend reaches the west and south roads, so mesh it finely there (no road wrinkles)
+    from campus_frame import CIR_PAD_UV, cir_to_xy
+
+    cir_pts = [cir_to_xy(*p) for p in CIR_PAD_UV]
+    cx0, cx1 = min(p[0] for p in cir_pts) - 24.0, max(p[0] for p in cir_pts) + 24.0
+    cy0, cy1 = min(p[1] for p in cir_pts) - 24.0, max(p[1] for p in cir_pts) + 24.0
+    for r in range(len(terrain.ys) - 1):
+        for c in range(len(terrain.xs) - 1):
+            if not (float(terrain.ys[r + 1]) < cy0 or float(terrain.ys[r]) > cy1
+                    or float(terrain.xs[c + 1]) < cx0 or float(terrain.xs[c]) > cx1):
+                cells[(r, c)] = FINE_TERRAIN_STEP_M
     for r in range(len(terrain.ys) - 1):
         y0, y1 = float(terrain.ys[r]), float(terrain.ys[r + 1])
         in_ab1_y = not (y1 < gy0 or y0 > gy1)
@@ -1284,8 +1295,23 @@ def _tessellate_polygon_to_bm(
     max_subdiv_iters: int = 4,
     clearance_margin: float = 0.08,
     densify_ring_m: float | None = None,
+    fine_zone: tuple[float, float, float, float] | None = None,
+    fine_edge_m: float = 4.5,
 ) -> None:
-    """Subdivide, project, and terrain-clearance-lift a 2D polygon cleanly onto terrain inside bm."""
+    """Subdivide, project, and terrain-clearance-lift a 2D polygon cleanly onto terrain inside bm.
+
+    Inside `fine_zone` (x0, y0, x1, y1) edges are split down to `fine_edge_m` so the asphalt follows steep
+    terrain without folded triangles."""
+
+    def _edge_limit(e: bmesh.types.BMEdge) -> float:
+        if fine_zone is None:
+            return max_edge_m
+        mx = 0.5 * (e.verts[0].co.x + e.verts[1].co.x)
+        my = 0.5 * (e.verts[0].co.y + e.verts[1].co.y)
+        if fine_zone[0] <= mx <= fine_zone[2] and fine_zone[1] <= my <= fine_zone[3]:
+            return fine_edge_m
+        return max_edge_m
+
     work_rings = [_densify_ring_2d(r, densify_ring_m) for r in rings] if densify_ring_m else rings
     poly_vecs = [[mathutils.Vector((x, y, 0.0)) for x, y in r] for r in work_rings]
     tris = mathutils.geometry.tessellate_polygon(poly_vecs)
@@ -1311,7 +1337,7 @@ def _tessellate_polygon_to_bm(
         return
 
     for _ in range(max_subdiv_iters):
-        long_edges = [e for e in sub_bm.edges if e.calc_length() > max_edge_m]
+        long_edges = [e for e in sub_bm.edges if e.calc_length() > _edge_limit(e)]
         if not long_edges:
             break
         bmesh.ops.subdivide_edges(sub_bm, edges=long_edges, cuts=1, use_grid_fill=True)
@@ -1738,6 +1764,15 @@ def build_hero_accents_object(
     return create_mesh_object("STATIC_HeroAccents", bm, [mat_vertex_lit])
 
 
+def _cir_road_zone() -> tuple[float, float, float, float]:
+    """World bbox round the CIR terrace and the west / south roads that its terrain blend reaches."""
+    from campus_frame import CIR_PAD_UV, cir_to_xy
+
+    pts = [cir_to_xy(*p) for p in CIR_PAD_UV]
+    return (min(p[0] for p in pts) - 26.0, min(p[1] for p in pts) - 26.0,
+            max(p[0] for p in pts) + 8.0, max(p[1] for p in pts) + 26.0)
+
+
 def build_roads_object(
     path_features: list[dict[str, Any]],
     overrides: dict[str, Any],
@@ -1818,9 +1853,10 @@ def build_roads_object(
                 max_edge_m=11.0,
                 col_layer=col_layer,
                 rgba=c_asphalt,
-                max_subdiv_iters=4,
+                max_subdiv_iters=5,
                 clearance_margin=0.14,
                 densify_ring_m=11.0,
+                fine_zone=_cir_road_zone(),
             )
 
     # 2. Alternating Indian black/yellow curb dashes + grounded outer curb skirts
