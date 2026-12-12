@@ -24,7 +24,7 @@ THICK = 0.35
 PILLAR = 0.7
 PILLAR_EXTRA = 0.45
 PITCH = 5.0
-GATE_U0, GATE_U1 = 76.5, 84.5                # opening in the south side
+GATE_U0, GATE_U1 = 73.5, 84.5                # opening in the south side
 
 
 def _hex(h: str) -> tuple[float, float, float, float]:
