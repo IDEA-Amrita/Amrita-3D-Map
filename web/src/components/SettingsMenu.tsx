@@ -47,7 +47,7 @@ function Switch({
       <span>{label}</span>
       <span
         className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors ${
-          checked ? "bg-[#1D5C63]" : isNight ? "bg-slate-600" : "bg-slate-300"
+          checked ? "bg-brand" : isNight ? "bg-slate-600" : "bg-slate-300"
         }`}
         aria-hidden="true"
       >
@@ -86,7 +86,7 @@ export default function SettingsMenu({
         ? Sunrise
         : Sunset
       : Sun;
-  const heading = `mb-1.5 text-xs font-semibold uppercase tracking-wide ${muted}`;
+  const heading = `mb-1.5 text-sm font-semibold ${muted}`;
 
   return (
     <div className="space-y-4">
@@ -103,7 +103,7 @@ export default function SettingsMenu({
                 onClick={() => onSelectPreset(item.id)}
                 className={`min-h-10 rounded-xl border px-3 text-[0.8125rem] font-medium transition-all duration-150 active:scale-[0.97] ${FOCUS_RING} ${
                   active
-                    ? "border-[#1D5C63] bg-[#1D5C63] text-white"
+                    ? "border-brand bg-brand text-white"
                     : `${border} ${isNight ? "hover:bg-slate-800" : "hover:bg-white"}`
                 }`}
               >
@@ -113,7 +113,7 @@ export default function SettingsMenu({
           })}
         </div>
         <label className="mt-2.5 flex items-center gap-3 text-sm">
-          <span className="flex w-20 shrink-0 items-center gap-1.5 font-mono tabular-nums">
+          <span className="flex w-20 shrink-0 items-center gap-1.5 tabular-nums tabular-nums">
             <SolarIcon className={`h-4 w-4 ${lighting.isNight ? "text-amber-300" : "text-amber-500"}`} aria-hidden="true" />
             {formatIstMinutes(minutesIst)}
           </span>
@@ -125,7 +125,7 @@ export default function SettingsMenu({
             value={minutesIst}
             aria-label="Time of day (IST)"
             onChange={(e) => onChangeMinutes(Number(e.target.value))}
-            className="h-2 w-full cursor-pointer accent-[#1D5C63]"
+            className="h-2 w-full cursor-pointer accent-brand"
           />
         </label>
       </section>
@@ -150,7 +150,7 @@ export default function SettingsMenu({
               aria-checked={textScale === s}
               onClick={() => onTextScale(s)}
               className={`min-h-10 rounded-lg font-medium ${FOCUS_RING} ${s === "large" ? "text-base" : "text-sm"} ${
-                textScale === s ? "bg-[#1D5C63] text-white" : isNight ? "hover:bg-slate-800" : "hover:bg-slate-900/5"
+                textScale === s ? "bg-brand text-white" : isNight ? "hover:bg-slate-800" : "hover:bg-slate-900/5"
               }`}
             >
               {s === "normal" ? "Normal" : "Large"}

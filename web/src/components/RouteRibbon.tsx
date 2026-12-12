@@ -129,8 +129,8 @@ export default function RouteRibbon({ route }: RouteRibbonProps) {
       {/* Core glowing route tube */}
       <mesh geometry={built.coreGeom} renderOrder={2}>
         <meshStandardMaterial
-          color="#0F766E"
-          emissive="#14B8A6"
+          color="#A3133F"
+          emissive="#E23B6B"
           emissiveIntensity={0.85}
           roughness={0.3}
           metalness={0.05}
@@ -141,7 +141,7 @@ export default function RouteRibbon({ route }: RouteRibbonProps) {
       <mesh geometry={built.haloGeom} renderOrder={1}>
         <meshBasicMaterial
           ref={haloMatRef}
-          color="#2DD4BF"
+          color="#F4719A"
           transparent
           opacity={0.24}
           depthWrite={false}
@@ -160,7 +160,7 @@ export default function RouteRibbon({ route }: RouteRibbonProps) {
         >
           <meshStandardMaterial
             color="#FAFBF9"
-            emissive="#99F6E4"
+            emissive="#FFC2D1"
             emissiveIntensity={0.65}
             roughness={0.35}
           />
@@ -174,8 +174,8 @@ export default function RouteRibbon({ route }: RouteRibbonProps) {
         renderOrder={3}
       >
         <meshStandardMaterial
-          color="#0F766E"
-          emissive="#14B8A6"
+          color="#A3133F"
+          emissive="#E23B6B"
           emissiveIntensity={0.6}
           roughness={0.4}
         />

@@ -30,7 +30,7 @@ export default function Toast({ toast, isNight, onDone }: ToastProps) {
       {toast && (
         <div
           key={toast.id}
-          className={`animate-panel-in pointer-events-auto max-w-sm rounded-2xl border px-4 py-2.5 text-sm font-medium backdrop-blur-md ${PANEL_SHADOW} ${
+          className={`animate-panel-in pointer-events-auto max-w-sm rounded-2xl border px-4 py-2.5 text-sm font-medium ${PANEL_SHADOW} ${
             toast.tone === "warn"
               ? isNight
                 ? "border-amber-300/30 bg-amber-950/90 text-amber-100"
