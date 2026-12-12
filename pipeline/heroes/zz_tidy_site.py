@@ -31,6 +31,7 @@ DROP_SHARE = 0.16
 MIN_TREE_GAP_M = 3.2
 ROAD_MARGIN_M = 1.6
 BUILDING_MARGIN_M = 2.6
+AREA_MARGIN_M = 1.0  # canopy room around paths, kiosks and other registered "no trees" areas
 
 GROUND_SKIP = ("TERRAIN_", "BLDG_", "STATIC_Win", "STATIC_Build", "RAILWAY", "BRIDGE_")
 GROUND_BAND_M = 1.0  # only surfaces lying this close to the terrain
@@ -130,6 +131,21 @@ def _loosen_planting(context: dict[str, Any], asphalt: _Asphalt) -> None:
                     return False
         return True
 
+    colliders = context["solid_colliders"]
+
+    def areas(x: float, y: float) -> set[int]:
+        """Registered tree colliders (paths, kiosks, sheds...) that a canopy at (x, y) would reach into."""
+        found: set[int] = set()
+        for index, ((x0, y0, x1, y1), rings) in enumerate(colliders):
+            if not (x0 - AREA_MARGIN_M < x < x1 + AREA_MARGIN_M and y0 - AREA_MARGIN_M < y < y1 + AREA_MARGIN_M):
+                continue
+            for dx, dy in ((0.0, 0.0), (AREA_MARGIN_M, 0.0), (-AREA_MARGIN_M, 0.0), (0.0, AREA_MARGIN_M), (0.0, -AREA_MARGIN_M)):
+                px, py = x + dx, y + dy
+                if _inside(px, py, rings[0]) and not any(_inside(px, py, hole) for hole in rings[1:]):
+                    found.add(index)
+                    break
+        return found
+
     rng = random.Random(2117)
     kept = [spot for i, spot in enumerate(spots) if i not in grid]
     taken = [(s[0], s[1]) for s in kept]
@@ -139,10 +155,12 @@ def _loosen_planting(context: dict[str, Any], asphalt: _Asphalt) -> None:
             continue
         low, high = spot[3]
         vary = rng.uniform(0.72, 1.18)
+        before = areas(spot[0], spot[1])
         for _ in range(6):
             angle, reach = rng.uniform(0.0, 2.0 * math.pi), SHIFT_M * math.sqrt(rng.random())
             x, y = spot[0] + reach * math.cos(angle), spot[1] + reach * math.sin(angle)
-            if clear(x, y) and all(abs(x - a) > MIN_TREE_GAP_M or abs(y - b) > MIN_TREE_GAP_M for a, b in taken):
+            if (clear(x, y) and areas(x, y) <= before
+                    and all(abs(x - a) > MIN_TREE_GAP_M or abs(y - b) > MIN_TREE_GAP_M for a, b in taken)):
                 kept.append((round(x, 1), round(y, 1), spot[2], (low * vary, high * vary), *spot[4:]))
                 taken.append((x, y))
                 break
