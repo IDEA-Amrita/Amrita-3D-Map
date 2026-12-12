@@ -286,6 +286,54 @@ def _pond(kit: Kit, terrain: Any) -> None:
         kit.box((u - 0.14, u + 0.14, v - 0.14, v + 0.14), g + 0.75, g + 0.95, color("cir_lily" if i % 2 else "cir_flower"))
 
 
+SIGN_TEXT = "CORPORATE AND INDUSTRY RELATIONS"
+# 5 x 7 block capitals (the letters the sign needs), one string per pixel row
+_FONT: dict[str, tuple[str, ...]] = {
+    "A": ("01110", "10001", "10001", "11111", "10001", "10001", "10001"),
+    "C": ("01111", "10000", "10000", "10000", "10000", "10000", "01111"),
+    "D": ("11110", "10001", "10001", "10001", "10001", "10001", "11110"),
+    "E": ("11111", "10000", "10000", "11110", "10000", "10000", "11111"),
+    "I": ("11111", "00100", "00100", "00100", "00100", "00100", "11111"),
+    "L": ("10000", "10000", "10000", "10000", "10000", "10000", "11111"),
+    "N": ("10001", "11001", "10101", "10101", "10011", "10001", "10001"),
+    "O": ("01110", "10001", "10001", "10001", "10001", "10001", "01110"),
+    "P": ("11110", "10001", "10001", "11110", "10000", "10000", "10000"),
+    "R": ("11110", "10001", "10001", "11110", "10100", "10010", "10001"),
+    "S": ("01111", "10000", "10000", "01110", "00001", "00001", "11110"),
+    "T": ("11111", "00100", "00100", "00100", "00100", "00100", "00100"),
+    "U": ("10001", "10001", "10001", "10001", "10001", "10001", "01110"),
+    "Y": ("10001", "10001", "01010", "00100", "00100", "00100", "00100"),
+}
+
+
+def _sign_text(kit: Kit, rect: Rect, text: str, d0: float, d1: float, z0: float, z1: float) -> None:
+    """White block lettering on the blue sign, centred on the panel, read left to right from the west.
+    Horizontal runs of lit pixels are merged into one quad each to keep the triangle count down."""
+    advance = 6  # 5 pixel columns + 1 gap
+    cols = advance * len(text) - 1
+    px_w = min((d1 - d0 - 0.5) / cols, 0.055)
+    px_h = (z1 - z0 - 0.3) / 7.0
+    left = (d0 + d1) / 2.0 - px_w * cols / 2.0
+    zbase = (z0 + z1) / 2.0 + 3.5 * px_h
+    white = color("cir_sign_text")
+    for ci, ch in enumerate(text):
+        glyph = _FONT.get(ch)
+        if glyph is None:
+            continue
+        for ri, row in enumerate(glyph):
+            x = 0
+            while x < 5:
+                if row[x] != "1":
+                    x += 1
+                    continue
+                start = x
+                while x < 5 and row[x] == "1":
+                    x += 1
+                a = left + (ci * advance + start) * px_w
+                b = left + (ci * advance + x) * px_w
+                kit.panel(rect, "w", a, b, zbase - (ri + 1) * px_h, zbase - ri * px_h, white, proud=0.11)
+
+
 def _pillar(kit: Kit, pu: float, pv: float, z_floor: float, z_top: float) -> None:
     """Ivory square pillar with a stepped grey base, two carved pink panels per face and a flared cream capital
     (after the photo taken from under the porch)."""
@@ -330,8 +378,10 @@ def _front_block(kit: Kit, z_bottom: float, z_floor: float, terrain: Any) -> Non
     for vb in (v0 - 0.3, v1):
         kit.box((uf, u1, vb, vb + 0.3), z_eave - 1.5, z_eave, color("cir_wing", 0.97), color("cir_cream"))
     kit.panel((uf, uf + 1.3, v0, v1), "w", 0.0, length, z_eave - 1.5, z_eave - 1.15, color("cir_cream"), proud=0.06)
-    kit.panel((uf, uf + 1.3, v0, v1), "w", length / 2.0 - 1.0, length - 0.4, z_eave - 1.15, z_eave - 0.1,
-              color("cir_sign"), proud=0.08)  # sign right of centre, as in the photo
+    sign_d0, sign_d1 = length * 0.3, length - 0.4  # sign sits right of centre, as in the photo
+    sign_z0, sign_z1 = z_eave - 1.2, z_eave - 0.1
+    kit.panel((uf, uf + 1.3, v0, v1), "w", sign_d0, sign_d1, sign_z0, sign_z1, color("cir_sign"), proud=0.08)
+    _sign_text(kit, (uf, uf + 1.3, v0, v1), SIGN_TEXT, sign_d0, sign_d1, sign_z0, sign_z1)
     # pillars: front row, and a pair at each open end leaving the middle clear for the drive
     for d in bay_centres(length, 3.2, 0.5, 0.4):
         _pillar(kit, uf + 0.15 + 0.4, v0 + d, zs, z_eave - 1.5)
