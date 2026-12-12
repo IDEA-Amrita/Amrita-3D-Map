@@ -3915,6 +3915,16 @@ def generate_trees_data(
         placed.append([round(gx, 1), round(gy, 1), round(gz, 1), fscale, round((ti * 1.91) % 6.28, 2), ftype, ti % 4])
         spatial_hash.setdefault((int(math.floor(fx / cell_size)), int(math.floor(fy / cell_size))), []).append((fx, fy))
 
+    # 4c. CIR front garden: clear scattered trees off the new paths, then hand-place palms and shade trees (no `rng`)
+    placed = [t for t in placed if not cir_hero.in_front_garden(t[0], -t[2])]
+    spatial_hash.clear()
+    for t in placed:
+        spatial_hash.setdefault((int(math.floor(t[0] / cell_size)), int(math.floor(-t[2] / cell_size))), []).append((t[0], -t[2]))
+    for ti, (fx, fy, ftype, fscale) in enumerate(cir_hero.cir_front_tree_spots()):
+        gx, gy, gz = blender_to_gltf_xyz(fx, fy, terrain.sample(fx, fy))
+        placed.append([round(gx, 1), round(gy, 1), round(gz, 1), fscale, round((ti * 1.63) % 6.28, 2), ftype, ti % 4])
+        spatial_hash.setdefault((int(math.floor(fx / cell_size)), int(math.floor(fy / cell_size))), []).append((fx, fy))
+
     # 5. Avenue trees on both verges of the lit Main Gate -> AB-1 -> Main Canteen road (heroes/avenue_roads.py)
     from heroes import avenue_roads as hero_avenue
 
