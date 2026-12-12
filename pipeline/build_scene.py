@@ -77,6 +77,7 @@ from hero_models import (  # noqa: E402
     workshops_hero,
     yagnavalkya_area_hero,
     gargi_area_hero,
+    guest_house_hero,
     amenity_area_hero,
     aerospace_labs_hero,
     west_zone_hero,
@@ -1922,10 +1923,12 @@ def build_roads_object(
                     or (-215.0 <= mx <= -140.0 and 312.0 <= my <= 366.0)
                 )
                 if not in_ab2_courtyard_curb:
-                    # Clip road curb dashes across Staff Parking Lot, West Car Park, Ambulance Yard / Ashram Rd, East Labs, Main Canteen & AB-1 East mouths
+                    # Clip road curb dashes across Staff Parking Lot, West Car Park (southern Y-apron & mid walkway), Ambulance Yard / Ashram Rd, East Labs, Main Canteen & AB-1 East mouths
                     in_parking_mouth = (
                         (163.5 <= mx <= 166.8 and -211.5 <= my <= -202.0)
-                        or (156.5 <= mx <= 162.5 and ((-197.5 <= my <= -189.5) or (-223.0 <= my <= -214.5)))
+                        or (155.0 <= mx <= 159.5 and -191.5 <= my <= -187.5)
+                        or (158.0 <= mx <= 164.5 and -261.8 <= my <= -248.5)
+                        or (148.5 <= mx <= 162.0 and -262.8 <= my <= -260.0)
                         or (145.5 <= mx <= 151.8 and -79.5 <= my <= -64.5)
                         or (34.5 <= mx <= 43.0 and -125.8 <= my <= -122.0)
                         or (376.0 <= mx <= 389.0 and ((14.0 <= my <= 26.0) or (-22.0 <= my <= -10.0) or (-62.0 <= my <= -50.0)))
@@ -2515,6 +2518,9 @@ def _prepare_building_records(
         gargi_calib = gargi_area_hero.calibration(fid)
         if gargi_calib is not None and rec["floors"] is None and rec["height_m"] is None:
             rec["floors"], rec["height_m"] = gargi_calib
+        gh_calib = guest_house_hero.calibration(fid)
+        if gh_calib is not None and rec["floors"] is None and rec["height_m"] is None:
+            rec["floors"], rec["height_m"] = gh_calib
 
         # Attach Overture Places metadata and search aliases
         snapped_places = building_places.get(fid) or []
@@ -2713,6 +2719,8 @@ def _append_amrita_building(
         return ab4_hero.build_ab4(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if gargi_area_hero.builds(fid):
         return gargi_area_hero.build(fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz)
+    if guest_house_hero.builds(fid):
+        return guest_house_hero.build(fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz)
     if amenity_area_hero.builds(fid):
         return amenity_area_hero.build_amenity_building(
             fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz,
@@ -2945,9 +2953,6 @@ def _append_amrita_building(
             bm=bm, col_layer=col_layer, win_lit_bm=win_lit_bm, win_dark_bm=win_dark_bm,
             terrain=terrain, offset_xyz=offset_xyz, z_plinth=z_plinth, z_eave=z_eave, z_top=z_top,
         )
-
-    elif fid == gargi_area_hero.HERO_GUEST_HOUSE_ID:
-        gargi_area_hero.append_details(fid, bm, col_layer, terrain, offset_xyz, z_top)
 
     elif fid in yagnavalkya_area_hero.HOSTEL_QUAD_IDS:
         yagnavalkya_area_hero.append_hostel_details(

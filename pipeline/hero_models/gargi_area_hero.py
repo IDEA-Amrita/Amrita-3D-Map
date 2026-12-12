@@ -59,7 +59,6 @@ PITCHED: dict[str, tuple[int, float, str]] = {
     "way/380702806": (2, 6.4, "#C2C8D1"),
     "overture/3ce226d1-484": (2, 6.0, "#9A9C9C"),
     "overture/92ed51bd-ee0": (1, 3.6, "#B85A3E"),   # Ambulance Yard shed
-    "overture/5f45283a-f87": (1, 3.4, "#B5583C"),   # Guest House annex
 }
 ASHRAM_OFFICE_ID = "way/546394566"
 ASHRAM_ANNEX_ID = "way/546394567"
@@ -71,9 +70,6 @@ HALL_WALL_M, HALL_RISE_M, HALL_ROOF_HEX = 8.0, 2.4, "#CDAE90"
 FLAT: dict[str, tuple[int, float, str]] = {
     "way/380702802": (3, 10.2, "#AFA9A9"),   # weathered grey concrete terrace (imagery), not brown
     "way/380702803": (3, 10.2, "#ABA4A4"),
-    "overture/db73729f-7f9": (2, 7.0, "#C8C1B5"),
-    HERO_GUEST_HOUSE_ID: (2, 7.4, "#C2B8AA"),
-    "overture/ad2c8b1e-452": (1, 3.4, "#CFC8BC"),
     "overture/5d5587c9-1c1": (1, 3.6, "#D3CCC0"),
 }
 # Generic flat-roofed bungalows south-west of the Guest House (Guest House Rd): light weathered concrete
@@ -177,18 +173,8 @@ def build(
 
 def append_details(fid: str, bm: bmesh.types.BMesh, col_layer: Any, terrain: Any,
                    offset_xyz: tuple[float, float, float], z_top: float) -> None:
-    """Extra roof pieces on generically extruded buildings (Guest House pavilion cone)."""
-    if fid != HERO_GUEST_HOUSE_ID:
-        return
-    (cx, cy), radius, rise = GUEST_HOUSE_DOME
-    kit = Kit(bm, col_layer, None, None, offset_xyz, to_xy=lambda u, v: (cx + u, cy + v))
-    tile = color("asb_porch_tile")
-    sides = 12
-    cut = GUEST_HOUSE_BAY_WEST_X - cx  # keep the roof over the bay, not the courtyard beside it
-    ring = [(max(cut, radius * math.cos(2 * math.pi * i / sides)), radius * math.sin(2 * math.pi * i / sides))
-            for i in range(sides)]
-    for a, b in zip(ring, ring[1:] + ring[:1]):
-        kit.tri([(*a, z_top), (*b, z_top), (0.0, 0.0, z_top + rise)], tile)
+    """Extra roof pieces on generically extruded buildings (moved to guest_house_hero.py)."""
+    return
 
 
 # -- Gargi ---------------------------------------------------------------------

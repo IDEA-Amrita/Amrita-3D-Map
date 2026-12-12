@@ -287,47 +287,6 @@ class _PrecinctBuilder:
                     add_box_vc(self.bm, self.col, px, py, gz - 0.5, z_eave + 0.05, 0.11, 0.11, c_post, c_post, rot_rad=STAFF_SHED_ROT)
             self._add_rect_collider(sx, sy, half_len + 1.1, half_wid + 1.0, rot=STAFF_SHED_ROT)
 
-    def build_west_car_park_and_cycle_shop(self) -> None:
-        """West Car Park gravel bays + Cycle Repair Shop across Amrita Univ main Rd."""
-        # Open shaded Car Park strip west of Amrita Univ main Rd (x = 136..153, y = -224..-188)
-        self.draped_rect(144.8, -206.5, 8.2, 17.0, 0.08, 0.19, GRAVEL_LOT_HEX, nx=3, ny=6)
-        self._add_rect_collider(144.8, -206.5, 8.2, 17.0, rot=0.08)
-        # Driveway aprons reaching cleanly into Amrita Univ main Rd asphalt (`lift=0.19` under `+0.23` road)
-        self.draped_strip([(151.0, -193.5), (162.5, -194.2)], half_w=3.2, lift=0.19, hex_col=GRAVEL_LOT_HEX, step_m=3.8)
-        self.draped_strip([(151.0, -218.5), (163.5, -219.2)], half_w=3.2, lift=0.19, hex_col=GRAVEL_LOT_HEX, step_m=3.8)
-        self._add_strip_collider([(151.0, -193.5), (162.5, -194.2)], 2.8)
-        self._add_strip_collider([(151.0, -218.5), (163.5, -219.2)], 2.8)
-
-        # Cycle Repair Shop small terracotta pavilion at (144.5, -180.5)
-        cx, cy, rot = 144.5, -180.5, 0.08
-        hx, hy = 2.8, 1.9
-        gz = self.terrain.sample(cx, cy)
-        c_plinth = self._rgba(PLINTH_HEX)
-        c_wall = self._rgba(WALL_CREAM_HEX)
-        c_roof = self._rgba(ROOF_TERRACOTTA_HEX)
-        c_open = self._rgba(GLASS_DARK_HEX)
-        add_box_vc(self.bm, self.col, cx, cy, gz - 1.2, gz + 0.35, hx + 0.15, hy + 0.15, c_plinth, c_plinth, rot_rad=rot)
-        add_box_vc(self.bm, self.col, cx, cy, gz + 0.35, gz + 2.85, hx, hy, c_wall, c_wall, rot_rad=rot)
-        # Dark service bay opening facing East toward road
-        ox, oy = local_to_world_2d(cx, cy, hx + 0.03, 0.0, rot)
-        add_box_vc(self.bm, self.col, ox, oy, gz + 0.45, gz + 2.40, 0.05, 1.25, c_open, c_open, rot_rad=rot)
-        add_gabled_roof_vc(
-            self.bm,
-            self.col,
-            cx,
-            cy,
-            gz + 2.85,
-            gz + 3.85,
-            hx + 0.45,
-            hy + 0.45,
-            c_roof,
-            c_wall,
-            rot_rad=rot,
-            ridge_along_x=True,
-            soffit_rgba=self._rgba(SOFFIT_HEX),
-        )
-        self._add_rect_collider(cx, cy, hx + 1.2, hy + 1.2, rot=rot)
-
     def build_sbi_atm_and_ab1_north_courtyard(self) -> None:
         """SBI ATM kiosk + Hall Rd turnout + AB-1 North Courtyard V-hub & NW/W/NE perimeter aprons."""
         # 1. SBI ATM kiosk facing north to Hall Rd at (235.5, -181.5)
@@ -842,7 +801,6 @@ def build_hero(context: dict[str, Any]) -> None:
     """Build AB-1 North/West/East precinct pathways, Staff Parking sheds, SBI ATM, Shankaracharya Park & canopy."""
     builder = _PrecinctBuilder(context)
     builder.build_staff_parking_sheds()
-    builder.build_west_car_park_and_cycle_shop()
     builder.build_sbi_atm_and_ab1_north_courtyard()
     builder.build_viruksa_and_workshop_walks()
     builder.build_amriteshwari_canteen_plaza()
