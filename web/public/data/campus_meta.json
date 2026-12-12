@@ -28,11 +28,11 @@
     "buildings": 56,
     "namedBuildings": 55,
     "bridges": 2,
-    "inspectables": 143,
-    "trees": 3320,
-    "palms": 396,
-    "canopy": 2924,
-    "overtureBuildings": 43,
+    "inspectables": 141,
+    "trees": 4318,
+    "palms": 588,
+    "canopy": 3730,
+    "overtureBuildings": 41,
     "overturePlaces": 17,
     "unmatchedPois": 2
   },
@@ -457,7 +457,7 @@
         10.92,
         -124.246
       ],
-      "boundingRadius": 32.88,
+      "boundingRadius": 41.59,
       "latLon": [
         10.903816,
         76.895706
@@ -1117,7 +1117,7 @@
         19.42,
         -261.185
       ],
-      "boundingRadius": 31.24,
+      "boundingRadius": 31.69,
       "latLon": [
         10.905046,
         76.895329
@@ -3837,7 +3837,7 @@
         20.448,
         -318.015
       ],
-      "boundingRadius": 34.65,
+      "boundingRadius": 34.46,
       "latLon": [
         10.905557,
         76.89503
@@ -3890,7 +3890,7 @@
         20.869,
         -291.607
       ],
-      "boundingRadius": 35.81,
+      "boundingRadius": 35.45,
       "latLon": [
         10.90532,
         76.895226
@@ -3958,7 +3958,7 @@
         19.42,
         -261.185
       ],
-      "boundingRadius": 31.24,
+      "boundingRadius": 31.69,
       "latLon": [
         10.905046,
         76.895329
@@ -4012,7 +4012,7 @@
         10.92,
         -124.246
       ],
-      "boundingRadius": 32.88,
+      "boundingRadius": 41.59,
       "latLon": [
         10.903816,
         76.895706
@@ -6660,7 +6660,7 @@
         9.86,
         -170.99
       ],
-      "boundingRadius": 13.69,
+      "boundingRadius": 12.55,
       "latLon": [
         10.904236,
         76.895824
@@ -6712,7 +6712,7 @@
         7.129,
         -134.623
       ],
-      "boundingRadius": 16.1,
+      "boundingRadius": 13.05,
       "latLon": [
         10.903909,
         76.897013
@@ -6764,7 +6764,7 @@
         9.12,
         -150.579
       ],
-      "boundingRadius": 15.95,
+      "boundingRadius": 13.95,
       "latLon": [
         10.904053,
         76.895371
@@ -6816,7 +6816,7 @@
         8.846,
         -187.056
       ],
-      "boundingRadius": 11.67,
+      "boundingRadius": 10.63,
       "latLon": [
         10.90438,
         76.895797
@@ -6868,7 +6868,7 @@
         18.823,
         -332.681
       ],
-      "boundingRadius": 15.06,
+      "boundingRadius": 13.48,
       "latLon": [
         10.905689,
         76.894752
@@ -6920,7 +6920,7 @@
         21.98,
         -356.997
       ],
-      "boundingRadius": 20.14,
+      "boundingRadius": 18.39,
       "latLon": [
         10.905907,
         76.89502
@@ -6972,7 +6972,7 @@
         22.836,
         -353.801
       ],
-      "boundingRadius": 15.46,
+      "boundingRadius": 10.57,
       "latLon": [
         10.905878,
         76.894636
@@ -7024,7 +7024,7 @@
         12.964,
         -200.448
       ],
-      "boundingRadius": 27.41,
+      "boundingRadius": 27.23,
       "latLon": [
         10.904501,
         76.895476
@@ -7076,7 +7076,7 @@
         10.121,
         -168.58
       ],
-      "boundingRadius": 23.73,
+      "boundingRadius": 22.99,
       "latLon": [
         10.904214,
         76.895463
@@ -7906,60 +7906,6 @@
       }
     },
     {
-      "id": "overture/4930ada1-40f",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (overture/4930ada1-40f)",
-      "source": "overture",
-      "isNamed": false,
-      "category": "default",
-      "tags": [
-        "default"
-      ],
-      "departments": [],
-      "floors": 2,
-      "heightM": 7.2,
-      "center": [
-        -461.294,
-        10.225,
-        -179.38
-      ],
-      "boundingRadius": 33.28,
-      "latLon": [
-        10.904311,
-        76.89638
-      ],
-      "boundsXZ": [
-        -493.5,
-        -196.5,
-        -429.1,
-        -162.3
-      ],
-      "footprintXZ": [
-        [
-          -488.8,
-          -162.3
-        ],
-        [
-          -429.1,
-          -175.7
-        ],
-        [
-          -433.7,
-          -196.5
-        ],
-        [
-          -493.5,
-          -183.0
-        ]
-      ],
-      "rawTags": {
-        "building": "yes",
-        "source": "Google Open Buildings",
-        "overture_id": "4930ada1-40f7-4398-b1ec-b199a16a7739"
-      }
-    },
-    {
       "id": "overture/db73729f-7f9",
       "meshName": "STATIC_Buildings",
       "kind": "building",
@@ -8622,7 +8568,7 @@
         17.715,
         -267.292
       ],
-      "boundingRadius": 19.31,
+      "boundingRadius": 15.71,
       "latLon": [
         10.905101,
         76.894757
@@ -8725,60 +8671,6 @@
         "building": "yes",
         "source": "Google Open Buildings",
         "overture_id": "83c1971e-f50d-4005-ac1d-9a89e387d300"
-      }
-    },
-    {
-      "id": "overture/92c6998a-b93",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (overture/92c6998a-b93)",
-      "source": "overture",
-      "isNamed": false,
-      "category": "default",
-      "tags": [
-        "default"
-      ],
-      "departments": [],
-      "floors": 1,
-      "heightM": 3.6,
-      "center": [
-        -569.866,
-        7.32,
-        -127.146
-      ],
-      "boundingRadius": 11.21,
-      "latLon": [
-        10.903842,
-        76.895387
-      ],
-      "boundsXZ": [
-        -575.4,
-        -136.3,
-        -564.3,
-        -118.0
-      ],
-      "footprintXZ": [
-        [
-          -575.4,
-          -135.6
-        ],
-        [
-          -574.3,
-          -118.0
-        ],
-        [
-          -564.3,
-          -118.7
-        ],
-        [
-          -565.5,
-          -136.3
-        ]
-      ],
-      "rawTags": {
-        "building": "yes",
-        "source": "Google Open Buildings",
-        "overture_id": "92c6998a-b93d-44e0-ac33-6f2397eb0c50"
       }
     },
     {
@@ -10113,7 +10005,7 @@
         7.711,
         -113.746
       ],
-      "boundingRadius": 8.37,
+      "boundingRadius": 7.45,
       "latLon": [
         10.903722,
         76.895098
