@@ -233,6 +233,12 @@ def _resolve_target(target: str) -> tuple[str, tuple[float, float, float, float,
             (-45.0, 165.0, -125.0, 140.0, -4.0, 16.0),
         )
 
+    if q_norm in {"southentrance", "southofrail"}:
+        return (
+            "Amrita South Main Entrance & Bus Parking Corridor",
+            (-88.0, 42.0, -578.0, -418.0, -12.0, 12.0),
+        )
+
     canonical_id = BUILTIN_ALIASES.get(q_norm)
     items: list[dict[str, Any]] = list(meta.get("buildings") or []) + list(meta.get("inspectables") or [])
 
@@ -471,6 +477,44 @@ def main() -> None:
             (f"{slug}_pergola.png", (-198.0, 355.0, 18.2), (-222.0, 366.5, 15.6), 26.0),
         )
         for fname, cloc, ctgt, clens in pool_views:
+            crot = (mathutils.Vector(ctgt) - mathutils.Vector(cloc)).to_track_quat("-Z", "Y").to_euler()
+            _render_with_cam(
+                scene,
+                f"QA_Cam_{fname}",
+                "PERSP",
+                cloc,
+                (crot.x, crot.y, crot.z),
+                out_dir / fname,
+                lens=clens,
+            )
+
+    if _norm(args.target) == "maingate":
+        mg_obj = bpy.data.objects.get("BLDG_hero_main_gate")
+        z_ref = float(mg_obj.location.z) if mg_obj is not None else min_z + 5.0
+        mg_views = (
+            (f"{slug}_wall_crossing.png", (-72.0, -424.0, z_ref + 5.8), (-48.0, -392.0, z_ref + 2.0), 28.0),
+            (f"{slug}_wall_east.png", (16.0, -422.0, z_ref + 10.5), (-32.0, -388.0, z_ref + 2.2), 30.0),
+        )
+        for fname, cloc, ctgt, clens in mg_views:
+            crot = (mathutils.Vector(ctgt) - mathutils.Vector(cloc)).to_track_quat("-Z", "Y").to_euler()
+            _render_with_cam(
+                scene,
+                f"QA_Cam_{fname}",
+                "PERSP",
+                cloc,
+                (crot.x, crot.y, crot.z),
+                out_dir / fname,
+                lens=clens,
+            )
+
+    if _norm(args.target) in {"southentrance", "southofrail"}:
+        se_obj = bpy.data.objects.get("BLDG_hero_south_entrance")
+        z_ref = float(se_obj.location.z) if se_obj is not None else min_z + 4.0
+        se_views = (
+            (f"{slug}_gate.png", (-50.5, -583.0, z_ref + 4.8), (-54.3, -554.5, z_ref + 2.0), 28.0),
+            (f"{slug}_junction.png", (-92.0, -600.0, z_ref + 28.0), (-36.0, -525.0, z_ref + 1.5), 32.0),
+        )
+        for fname, cloc, ctgt, clens in se_views:
             crot = (mathutils.Vector(ctgt) - mathutils.Vector(cloc)).to_track_quat("-Z", "Y").to_euler()
             _render_with_cam(
                 scene,

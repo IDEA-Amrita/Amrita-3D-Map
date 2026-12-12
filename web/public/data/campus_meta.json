@@ -25,13 +25,13 @@
     "maxZ": 1110.18
   },
   "counts": {
-    "buildings": 56,
-    "namedBuildings": 55,
+    "buildings": 57,
+    "namedBuildings": 56,
     "bridges": 2,
-    "inspectables": 141,
+    "inspectables": 142,
     "trees": 4323,
-    "palms": 583,
-    "canopy": 3740,
+    "palms": 574,
+    "canopy": 3749,
     "overtureBuildings": 41,
     "overturePlaces": 17,
     "unmatchedPois": 2
@@ -1808,6 +1808,39 @@
       },
       "subtitle": "Kerala-style Timber Gatehouse & Campus Entrance",
       "nearestNodeId": 71
+    },
+    {
+      "id": "hero/south-entrance",
+      "meshName": "BLDG_hero_south_entrance",
+      "name": "Amrita Main Entrance & Security Gate",
+      "source": "hero",
+      "isNamed": true,
+      "category": "landmark",
+      "tags": [
+        "main entrance",
+        "south entrance",
+        "amrita entrance",
+        "security cabin",
+        "ettimadai",
+        "amrita vishwa vidyapeetham"
+      ],
+      "departments": [],
+      "floors": 1,
+      "heightM": 4.4,
+      "center": [
+        -53.75,
+        -12.68,
+        555.5
+      ],
+      "boundingRadius": 15.92,
+      "latLon": [
+        10.89771,
+        76.900108
+      ],
+      "rawTags": {
+        "hero": "hero/south-entrance"
+      },
+      "nearestNodeId": 65
     },
     {
       "id": "hero/security-office",
@@ -11118,6 +11151,63 @@
         [
           -29.0,
           369.45
+        ]
+      ]
+    },
+    {
+      "id": "hero/south-entrance",
+      "meshName": "BLDG_hero_south_entrance",
+      "name": "Amrita Main Entrance & Security Gate",
+      "source": "hero",
+      "isNamed": true,
+      "category": "landmark",
+      "tags": [
+        "main entrance",
+        "south entrance",
+        "amrita entrance",
+        "security cabin",
+        "ettimadai",
+        "amrita vishwa vidyapeetham"
+      ],
+      "departments": [],
+      "floors": 1,
+      "heightM": 4.4,
+      "center": [
+        -53.75,
+        -12.68,
+        555.5
+      ],
+      "boundingRadius": 15.92,
+      "latLon": [
+        10.89771,
+        76.900108
+      ],
+      "rawTags": {
+        "hero": "hero/south-entrance"
+      },
+      "kind": "building",
+      "boundsXZ": [
+        -68.5,
+        549.5,
+        -39.0,
+        561.5
+      ],
+      "footprintXZ": [
+        [
+          -68.5,
+          561.5
+        ],
+        [
+          -39.0,
+          561.5
+        ],
+        [
+          -39.0,
+          549.5
+        ],
+        [
+          -68.5,
+          549.5
         ]
       ]
     },
