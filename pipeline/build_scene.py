@@ -4180,7 +4180,8 @@ def main() -> None:
         export_animations=False,
         export_draco_mesh_compression_enable=True,
         export_draco_mesh_compression_level=6,
-        export_draco_position_quantization=13,
+        # 16 bits: at 13, heights across the 3.2 km terrain rounded in ~39 cm steps and ground showed through roads
+        export_draco_position_quantization=16,
         export_draco_normal_quantization=10,
         export_draco_color_quantization=10,
     )
