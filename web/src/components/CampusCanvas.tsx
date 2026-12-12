@@ -500,7 +500,6 @@ export default function CampusCanvas({
           hoveredId={hoveredId}
           debugMode={debugMode}
           isTourActive={isTourActive}
-          isNight={lighting.isNight}
           onSelect={onSelectLandmark}
         />
         {activeRoute && <RouteRibbon route={activeRoute} />}

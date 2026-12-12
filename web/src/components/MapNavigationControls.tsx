@@ -13,6 +13,7 @@ import {
   RotateCcw,
   RotateCw,
 } from "lucide-react";
+import { PANEL_SHADOW } from "@/lib/ui";
 
 export interface CameraNavInput {
   panForward: number;
@@ -71,10 +72,10 @@ export default function MapNavigationControls({
   }, [onClearAll]);
 
   const shellCls = isNight
-    ? "border-slate-300/15 bg-slate-900/86 text-slate-100"
-    : "border-slate-900/12 bg-[#FAFBF9]/90 text-slate-800";
+    ? "border-slate-300/15 bg-slate-900 text-slate-100"
+    : "border-slate-900/10 bg-white text-slate-800";
 
-  const btnCls = `flex h-10 w-10 touch-none sm:h-8 sm:w-8 items-center justify-center rounded-lg transition-all duration-100 select-none active:scale-95 active:bg-[#1D5C63] active:text-white focus-visible:outline-2 focus-visible:outline-[#1D5C63] ${
+  const btnCls = `flex h-10 w-10 touch-none sm:h-8 sm:w-8 items-center justify-center rounded-lg transition-all duration-100 select-none active:scale-95 active:bg-brand active:text-white focus-visible:outline-2 focus-visible:outline-brand ${
     isNight
       ? "text-slate-200 hover:bg-slate-800 hover:text-white"
       : "text-slate-700 hover:bg-slate-900/8 hover:text-slate-950"
@@ -89,7 +90,7 @@ export default function MapNavigationControls({
     >
       {/* 4-way hold-to-pan directional pad with live North compass center */}
       <div
-        className={`grid grid-cols-3 grid-rows-3 gap-0.5 rounded-2xl max-md:grid-cols-1 max-md:grid-rows-1 border p-1 shadow-[0_10px_28px_-8px_rgba(15,23,42,0.22)] backdrop-blur-md ${shellCls}`}
+        className={`grid grid-cols-3 grid-rows-3 gap-0.5 rounded-2xl max-md:grid-cols-1 max-md:grid-rows-1 border p-1 ${PANEL_SHADOW} ${shellCls}`}
       >
         <div className="max-md:hidden" />
         <button
@@ -129,10 +130,10 @@ export default function MapNavigationControls({
           aria-label="Align camera North"
           title="Face North (click)"
           onClick={onAlignNorth}
-          className={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-[#1D5C63] md:h-7 md:w-7 ${
+          className={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-brand md:h-7 md:w-7 ${
             isNight
-              ? "bg-slate-800/80 text-teal-300 hover:bg-slate-700"
-              : "bg-slate-900/5 text-[#1D5C63] hover:bg-slate-900/10"
+              ? "bg-slate-800/80 text-brand-soft hover:bg-slate-700"
+              : "bg-slate-900/5 text-brand hover:bg-slate-900/10"
           }`}
         >
           <div
@@ -183,7 +184,7 @@ export default function MapNavigationControls({
           aria-label="Reset view to the whole campus"
           title="Reset view"
           onClick={onResetView}
-          className={`flex h-10 items-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium shadow-[0_10px_28px_-8px_rgba(15,23,42,0.22)] backdrop-blur-md transition-all duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-[#1D5C63] sm:h-9 ${shellCls}`}
+          className={`flex h-10 items-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium ${PANEL_SHADOW} transition-all duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-brand sm:h-9 ${shellCls}`}
         >
           <Home className="h-4 w-4" />
           <span className="max-md:sr-only">Reset view</span>
@@ -192,7 +193,7 @@ export default function MapNavigationControls({
 
       {/* Rotate + Zoom compact row */}
       <div
-        className={`flex items-center gap-0.5 rounded-xl border p-1 shadow-[0_10px_28px_-8px_rgba(15,23,42,0.22)] backdrop-blur-md ${shellCls}`}
+        className={`flex items-center gap-0.5 rounded-xl border p-1 ${PANEL_SHADOW} ${shellCls}`}
       >
         <button
           type="button"
