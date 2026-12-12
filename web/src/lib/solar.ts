@@ -45,7 +45,6 @@ export interface SolarLightingState {
   hemiIntensity: number;
   fillColor: string;
   fillIntensity: number;
-  envIntensity: number;
   toneMappingExposure: number;
 }
 
@@ -120,7 +119,8 @@ export function computeSolarLighting(
   // Convert North-clockwise azimuth to glTF (+X East, +Y Up, +Z South)
   const cosAlt = Math.cos(altRad);
   const rawSunX = Math.sin(azRad) * cosAlt * SUN_ORBIT_RADIUS;
-  const rawSunY = Math.max(40, Math.sin(altRad) * SUN_ORBIT_RADIUS);
+  // never flatter than ~18 degrees: at true golden-hour heights the ground gets almost no light
+  const rawSunY = Math.max(210, Math.sin(altRad) * SUN_ORBIT_RADIUS);
   const rawSunZ = -Math.cos(azRad) * cosAlt * SUN_ORBIT_RADIUS;
 
   const moonBlend = smoothstep(4, -2, altDeg);
@@ -130,26 +130,26 @@ export function computeSolarLighting(
     mixNum(rawSunZ, -180, moonBlend),
   ];
 
-  const dayHorizon = mixHex("#CDE4F9", "#F2C9A2", goldenFactor * 0.72);
+  const dayHorizon = mixHex("#DCEEFF", "#FFC48A", goldenFactor * 0.85);
   const skyHorizonColor = mixHex(dayHorizon, "#12233B", nightFactor);
 
-  const dayTop = mixHex("#6DA8E3", "#5E83B8", goldenFactor * 0.55);
+  const dayTop = mixHex("#4F9BEA", "#7391CC", goldenFactor * 0.6);
   const skyTopColor = mixHex(dayTop, "#070F1D", nightFactor);
 
-  const daySunColor = mixHex("#FFF8EB", "#FFA85C", goldenFactor * 0.85);
+  const daySunColor = mixHex("#FFF0D6", "#FF9C47", goldenFactor * 0.9);
   const sunColor = mixHex(daySunColor, "#84A9E0", nightFactor);
   const sunIntensity =
-    2.1 * dayFactor +
-    1.0 * goldenFactor * (1 - nightFactor) +
+    2.6 * dayFactor +
+    2.2 * goldenFactor * (1 - nightFactor) +
     0.42 * nightFactor;
 
   const hemiSky = mixHex(
-    mixHex("#CFE8FF", "#F5CAA0", goldenFactor * 0.55),
+    mixHex("#D6EAFF", "#FFD2A6", goldenFactor * 0.6),
     "#233A56",
     nightFactor,
   );
-  const hemiGround = mixHex("#699C5D", "#1A2330", nightFactor);
-  const hemiIntensity = mixNum(1.12, 0.55, nightFactor);
+  const hemiGround = mixHex("#C4AE88", "#1A2330", nightFactor);
+  const hemiIntensity = mixNum(1.35, 0.7, nightFactor) + 0.35 * goldenFactor * (1 - nightFactor);
 
   const fillColor = mixHex("#BDE0FF", "#395980", nightFactor);
   const fillIntensity = mixNum(0.32, 0.25, nightFactor);
@@ -163,9 +163,10 @@ export function computeSolarLighting(
     skyColor: skyHorizonColor,
     skyHorizonColor,
     skyTopColor,
-    fogColor: skyHorizonColor,
-    fogNear: Math.round(mixNum(950, 750, nightFactor)),
-    fogFar: Math.round(mixNum(3400, 2600, nightFactor)),
+    // bluer than the horizon by day, so distant hills read as far away rather than as a dark wall
+    fogColor: mixHex(skyHorizonColor, "#9DC3F2", 0.8 * (1 - nightFactor) * (1 - goldenFactor)),
+    fogNear: Math.round(mixNum(700, 650, nightFactor)),
+    fogFar: Math.round(mixNum(2700, 2600, nightFactor)),
     sunPosition,
     sunColor,
     sunIntensity,
@@ -174,7 +175,6 @@ export function computeSolarLighting(
     hemiIntensity,
     fillColor,
     fillIntensity,
-    envIntensity: mixNum(0.42, 0.12, nightFactor),
-    toneMappingExposure: mixNum(1.06, 1.14, nightFactor),
+    toneMappingExposure: mixNum(1.18, 1.2, nightFactor) + 0.22 * goldenFactor * (1 - nightFactor),
   };
 }

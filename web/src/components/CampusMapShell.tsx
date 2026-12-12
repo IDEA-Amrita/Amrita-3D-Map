@@ -119,8 +119,8 @@ export default function CampusMapShell() {
   // Default to crisp 10:30 AM IST South Indian sunlight with Fog OFF by default
   const [timePreset, setTimePreset] = useState<TimePreset>("midday");
   const [istMinutes, setIstMinutes] = useState<number>(10 * 60 + 30);
-  const [fogEnabled, setFogEnabled] = useState<boolean>(false);
-  const [shadowsEnabled, setShadowsEnabled] = useState<boolean>(false);
+  const [fogEnabled, setFogEnabled] = useState<boolean>(true);
+  const [shadowsEnabled, setShadowsEnabled] = useState<boolean>(true);
 
   const [dataProgress, setDataProgress] = useState(0);
   const [loadProgress, setLoadProgress] = useState(0);

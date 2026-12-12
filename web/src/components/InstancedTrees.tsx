@@ -2,6 +2,9 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { swayShader } from "@/lib/ambient";
+
+const NO_SHADER = () => {};
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { TreePlacement, TreesData } from "@/types/campus";
 
@@ -9,6 +12,8 @@ interface InstancedTreesProps {
   treesData: TreesData | null;
   /** Fewer triangles per tree and no tree shadows, for touch devices. Every tree is still drawn. */
   simple?: boolean;
+  castShadows?: boolean;
+  sway?: boolean;
 }
 
 // Shades 0-3 are the campus-wide greens; 4 and 5 are the lighter planting of the AB-1 garden
@@ -116,7 +121,12 @@ function buildCanopyGeometries(simple: boolean): {
   };
 }
 
-export default function InstancedTrees({ treesData, simple = false }: InstancedTreesProps) {
+export default function InstancedTrees({
+  treesData,
+  simple = false,
+  castShadows = false,
+  sway = false,
+}: InstancedTreesProps) {
   const palmTrunkRef = useRef<THREE.InstancedMesh | null>(null);
   const palmCrownRef = useRef<THREE.InstancedMesh | null>(null);
   const canopyTrunkRef = useRef<THREE.InstancedMesh | null>(null);
@@ -204,10 +214,14 @@ export default function InstancedTrees({ treesData, simple = false }: InstancedT
           <instancedMesh
             ref={palmCrownRef}
             args={[geometries.palm.crown, undefined, palms.length]}
-            castShadow={false}
+            castShadow={castShadows}
             frustumCulled={false}
           >
-            <meshStandardMaterial color="#ffffff" roughness={0.82} />
+            <meshStandardMaterial key={sway ? "sway" : "still"}
+              color="#ffffff"
+              roughness={0.82}
+              onBeforeCompile={sway ? swayShader : NO_SHADER}
+              customProgramCacheKey={() => (sway ? "tree-sway" : "tree-still")} />
           </instancedMesh>
         </>
       )}
@@ -224,10 +238,14 @@ export default function InstancedTrees({ treesData, simple = false }: InstancedT
           <instancedMesh
             ref={canopyCrownRef}
             args={[geometries.canopy.crown, undefined, canopies.length]}
-            castShadow={false}
+            castShadow={castShadows}
             frustumCulled={false}
           >
-            <meshStandardMaterial color="#ffffff" roughness={0.86} />
+            <meshStandardMaterial key={sway ? "sway" : "still"}
+              color="#ffffff"
+              roughness={0.86}
+              onBeforeCompile={sway ? swayShader : NO_SHADER}
+              customProgramCacheKey={() => (sway ? "tree-sway" : "tree-still")} />
           </instancedMesh>
         </>
       )}
