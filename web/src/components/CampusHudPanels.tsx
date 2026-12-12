@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { FOCUS_RING, PANEL_SHADOW, mutedText, outlineBtn, panelCls, subtleBorder } from "@/lib/ui";
+import { FOCUS_RING, PANEL_CAP, PANEL_SHADOW, mutedText, outlineBtn, panelCls, subtleBorder } from "@/lib/ui";
 import { CATEGORY_META, type BuildingCategory, type BuildingMeta, type FilterCategory } from "@/types/campus";
 
 const GROUP_ORDER: BuildingCategory[] = ["academic", "hostel", "food", "sports", "admin", "landmark", "default"];
@@ -88,7 +88,7 @@ export function CampusListPanel({
   return (
     <aside
       aria-label="Campus directory"
-      className={`animate-panel-in fixed top-[10.75rem] right-3 left-3 z-30 flex max-h-[min(560px,calc(100dvh-12rem))] flex-col overflow-hidden rounded-2xl border backdrop-blur-md md:top-16 md:left-auto md:w-[360px] ${PANEL_SHADOW} ${panelCls(isNight)}`}
+      className={`animate-panel-in fixed top-[10.75rem] right-3 left-3 z-30 flex max-h-[min(560px,calc(100dvh-12rem))] flex-col overflow-hidden rounded-2xl border md:top-16 md:left-auto md:w-[360px] ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
     >
       <div className={`flex items-center justify-between gap-2 border-b px-3.5 py-2.5 ${subtleBorder(isNight)}`}>
         <div>
@@ -110,7 +110,7 @@ export function CampusListPanel({
       <div ref={listRef} role="list" onKeyDown={onKeyDown} className="overflow-y-auto overscroll-contain p-1.5">
         {groups.map((g) => (
           <div key={g.category} role="presentation">
-            <div className={`flex items-center gap-1.5 px-2.5 pt-2.5 pb-1 text-xs font-semibold uppercase tracking-wide ${muted}`}>
+            <div className={`flex items-center gap-1.5 px-2.5 pt-2.5 pb-1 text-sm font-semibold ${muted}`}>
               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: CATEGORY_META[g.category].dotColor }} aria-hidden="true" />
               {g.label}
               <span className="font-normal normal-case">({g.items.length})</span>
@@ -129,7 +129,7 @@ export function CampusListPanel({
                     onClick={() => onSelect(b)}
                     className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors ${FOCUS_RING} ${
                       isSelected
-                        ? "bg-[#1D5C63] text-white"
+                        ? "bg-brand text-white"
                         : isNight
                           ? "text-slate-100 hover:bg-slate-800"
                           : "text-slate-900 hover:bg-slate-900/5"
@@ -185,11 +185,11 @@ export function AboutModal({ buildingCount, treeCount, lampCount, isNight, onClo
       role="dialog"
       aria-modal="true"
       aria-labelledby="about-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"
       onClick={onClose}
     >
       <div
-        className={`animate-panel-in w-full max-w-md rounded-2xl border p-5 shadow-2xl backdrop-blur-md ${panelCls(isNight)}`}
+        className={`animate-panel-in w-full max-w-md rounded-2xl border p-5 shadow-2xl ${panelCls(isNight)} ${PANEL_CAP}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">

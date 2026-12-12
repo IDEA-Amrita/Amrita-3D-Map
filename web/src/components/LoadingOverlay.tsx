@@ -98,7 +98,6 @@ export default function LoadingOverlay({
     <div
       aria-live="polite"
       aria-hidden={isExiting}
-      style={{ fontFamily: "var(--font-amrita-sans), 'Open Sans', sans-serif" }}
       className={`fixed inset-0 z-50 flex flex-col items-center justify-center px-4 ${
         isExiting ? "pointer-events-none" : ""
       }`}
@@ -169,7 +168,7 @@ export default function LoadingOverlay({
         {/* Hairline divider */}
         <div className="my-5 h-px w-full bg-gradient-to-r from-transparent via-white/25 to-transparent" />
 
-        {/* Institutional subtitle in Open Sans */}
+        {/* Institutional subtitle */}
         <h1 className="text-[14.5px] font-semibold tracking-[0.03em] text-white">
           Coimbatore Campus &middot; 3D Map
         </h1>
@@ -190,7 +189,7 @@ export default function LoadingOverlay({
             <span className="text-[12px] font-normal tracking-wide text-white/80">
               {statusLabel}
             </span>
-            <span className="font-mono text-[12px] font-semibold tabular-nums text-[#F5D283]">
+            <span className="text-[12px] font-semibold tabular-nums text-[#F5D283]">
               {displayPct}%
             </span>
           </div>
