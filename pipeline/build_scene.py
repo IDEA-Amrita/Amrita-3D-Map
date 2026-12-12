@@ -79,6 +79,7 @@ from hero_models import (  # noqa: E402
     gargi_area_hero,
     amenity_area_hero,
     aerospace_labs_hero,
+    west_zone_hero,
 )
 
 FOUNDATION_SINK_M = 3.0
@@ -92,7 +93,7 @@ EXTEND_MOUNTAIN_M = (60.0, 140.0, 240.0, 380.0, 540.0, 740.0, 980.0, 1250.0)
 GARDEN_PALM_SHADE, GARDEN_TREE_SHADE = 5, 4  # light greens in the web viewer's tree palettes
 TARGET_TREE_COUNT = 2800
 MIN_TREE_COUNT = 2520
-MAX_TREE_COUNT = 3700  # headroom above the scatter target for hand-placed site trees and hero tree zones
+MAX_TREE_COUNT = 4500  # headroom above the scatter target for hand-placed site trees and hero tree zones
 
 # Amrita South Indian institutional maquette palette (sRGB hex, sampled from reference photos)
 PALETTE: dict[str, str] = {
@@ -2716,6 +2717,10 @@ def _append_amrita_building(
         return amenity_area_hero.build_amenity_building(
             fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz,
         )
+    if west_zone_hero.builds(fid):
+        return west_zone_hero.build_west_building(
+            fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz,
+        )
     if aerospace_labs_hero.builds(fid):
         return aerospace_labs_hero.build_aerospace_building(
             fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz,
@@ -3331,6 +3336,7 @@ def build_buildings(
             or gargi_area_hero.get_roof_hex(fid)
             or amenity_area_hero.get_roof_hex(fid)
             or aerospace_labs_hero.get_roof_hex(fid)
+            or west_zone_hero.get_roof_hex(fid)
             or cat_colors.get(category)
             or PALETTE[default_roof_key]
         )
