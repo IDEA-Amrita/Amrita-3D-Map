@@ -12,6 +12,7 @@ interface CampusListPanelProps {
   selectedId: string | null;
   activeCategory: FilterCategory;
   isNight: boolean;
+  leaving?: boolean;
   onSelect: (building: BuildingMeta) => void;
   onClose: () => void;
 }
@@ -22,6 +23,7 @@ export function CampusListPanel({
   selectedId,
   activeCategory,
   isNight,
+  leaving,
   onSelect,
   onClose,
 }: CampusListPanelProps) {
@@ -88,7 +90,7 @@ export function CampusListPanel({
   return (
     <aside
       aria-label="Campus directory"
-      className={`animate-panel-in fixed top-[10.75rem] right-3 left-3 z-30 flex max-h-[min(560px,calc(100dvh-12rem))] flex-col overflow-hidden rounded-2xl border md:top-16 md:left-auto md:w-[360px] ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
+      className={`${leaving ? "animate-panel-out" : "animate-panel-in"} fixed top-[10.75rem] right-3 left-3 z-30 flex max-h-[min(560px,calc(100dvh-12rem))] flex-col overflow-hidden rounded-2xl border md:top-16 md:left-auto md:w-[360px] ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
     >
       <div className={`flex items-center justify-between gap-2 border-b px-3.5 py-2.5 ${subtleBorder(isNight)}`}>
         <div>
@@ -119,7 +121,7 @@ export function CampusListPanel({
               const idx = g.start + i;
               const isSelected = b.id === selectedId;
               return (
-                <div role="listitem" key={b.id}>
+                <div role="listitem" key={b.id} className="animate-row-in" style={{ "--i": idx } as React.CSSProperties}>
                   <button
                     type="button"
                     data-idx={idx}
@@ -161,10 +163,11 @@ interface AboutModalProps {
   treeCount: number;
   lampCount: number;
   isNight: boolean;
+  leaving?: boolean;
   onClose: () => void;
 }
 
-export function AboutModal({ buildingCount, treeCount, lampCount, isNight, onClose }: AboutModalProps) {
+export function AboutModal({ buildingCount, treeCount, lampCount, isNight, leaving, onClose }: AboutModalProps) {
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const muted = mutedText(isNight);
 
@@ -185,11 +188,11 @@ export function AboutModal({ buildingCount, treeCount, lampCount, isNight, onClo
       role="dialog"
       aria-modal="true"
       aria-labelledby="about-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"
+      className={`${leaving ? "animate-fade-out" : "animate-fade-in"} fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4`}
       onClick={onClose}
     >
       <div
-        className={`animate-panel-in w-full max-w-md rounded-2xl border p-5 shadow-2xl ${panelCls(isNight)} ${PANEL_CAP}`}
+        className={`${leaving ? "animate-panel-out" : "animate-panel-in"} w-full max-w-md rounded-2xl border p-5 shadow-2xl ${panelCls(isNight)} ${PANEL_CAP}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">

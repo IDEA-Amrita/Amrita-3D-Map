@@ -6,11 +6,12 @@ import { FOCUS_RING, PANEL_SHADOW, PRIMARY_BTN, mutedText, panelCls, useCoarsePo
 
 interface OnboardingHintsProps {
   isNight: boolean;
+  leaving?: boolean;
   onDismiss: () => void;
 }
 
 /** One-time gesture primer shown after the first load (re-openable from Settings > How to move). */
-export default function OnboardingHints({ isNight, onDismiss }: OnboardingHintsProps) {
+export default function OnboardingHints({ isNight, leaving, onDismiss }: OnboardingHintsProps) {
   const touch = useCoarsePointer();
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const muted = mutedText(isNight);
@@ -42,7 +43,7 @@ export default function OnboardingHints({ isNight, onDismiss }: OnboardingHintsP
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-slate-950/30 p-3 sm:items-center"
+      className={`${leaving ? "animate-fade-out" : "animate-fade-in"} fixed inset-0 z-40 flex items-end justify-center bg-slate-950/30 p-3 sm:items-center`}
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) {
           onDismiss();
@@ -53,7 +54,7 @@ export default function OnboardingHints({ isNight, onDismiss }: OnboardingHintsP
         role="dialog"
         aria-modal="true"
         aria-labelledby="onboarding-title"
-        className={`animate-panel-in w-full max-w-sm rounded-3xl border p-5 ${PANEL_SHADOW} ${panelCls(isNight)}`}
+        className={`${leaving ? "animate-panel-out" : "animate-panel-in"} w-full max-w-sm rounded-3xl border p-5 ${PANEL_SHADOW} ${panelCls(isNight)}`}
       >
         <h2 id="onboarding-title" className="text-lg font-semibold tracking-tight">
           Welcome to the 3D campus

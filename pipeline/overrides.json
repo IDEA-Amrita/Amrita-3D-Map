@@ -683,24 +683,9 @@
       "footprint": [[10.9024554, 76.9051576], [10.9028010, 76.9071461], [10.9026319, 76.9071756], [10.9022863, 76.9051871], [10.9024554, 76.9051576]]
     },
     {
-      "id": "custom/bhrigu-bhavanam-north", "name": "Bhrigu Bhavanam", "subtitle": "Boys hostel north of Kashyapa Bhavanam", "category": "hostel", "floors": 4, "height_m": 14.4, "roofColor": "#B7B5AE",
+      "id": "custom/bhrigu-bhavanam", "name": "Bhrigu Bhavanam", "subtitle": "Boys hostel north of Kashyapa Bhavanam", "category": "hostel", "floors": 4, "height_m": 13.1, "roofColor": "#CFCBC2",
       "tags": ["Bhrigu Bhavanam", "Bhrigu", "hostel"], "departments": [],
-      "footprint": [[10.90491, 76.90545], [10.90515, 76.90545], [10.90515, 76.90645], [10.90491, 76.90645], [10.90491, 76.90545]]
-    },
-    {
-      "id": "custom/bhrigu-bhavanam-south", "name": "Bhrigu Bhavanam", "category": "hostel", "floors": 4, "height_m": 14.4, "roofColor": "#B7B5AE",
-      "tags": ["Bhrigu Bhavanam", "Bhrigu", "hostel"], "departments": [],
-      "footprint": [[10.90435, 76.90545], [10.90459, 76.90545], [10.90459, 76.90645], [10.90435, 76.90645], [10.90435, 76.90545]]
-    },
-    {
-      "id": "custom/bhrigu-bhavanam-west", "name": "Bhrigu Bhavanam", "category": "hostel", "floors": 4, "height_m": 14.4, "roofColor": "#B7B5AE",
-      "tags": ["Bhrigu Bhavanam", "Bhrigu", "hostel"], "departments": [],
-      "footprint": [[10.90435, 76.90545], [10.90515, 76.90545], [10.90515, 76.90578], [10.90435, 76.90578], [10.90435, 76.90545]]
-    },
-    {
-      "id": "custom/bhrigu-bhavanam-east", "name": "Bhrigu Bhavanam", "category": "hostel", "floors": 4, "height_m": 14.4, "roofColor": "#B7B5AE",
-      "tags": ["Bhrigu Bhavanam", "Bhrigu", "hostel"], "departments": [],
-      "footprint": [[10.90435, 76.90615], [10.90515, 76.90615], [10.90515, 76.90645], [10.90435, 76.90645], [10.90435, 76.90615]]
+      "footprint": [[10.9044162, 76.9055978], [10.9044162, 76.9062590], [10.9050400, 76.9062590], [10.9050400, 76.9055978], [10.9044162, 76.9055978]]
     }
   ],
   "custom_roads": [

@@ -32,6 +32,7 @@ interface DirectionsPanelProps {
   route: RouteResult | null;
   steps: DirectionStep[];
   isNight: boolean;
+  leaving?: boolean;
   geolocationSupported: boolean;
   onSelectFrom: (building: BuildingMeta | null) => void;
   onSelectTo: (building: BuildingMeta | null) => void;
@@ -64,6 +65,7 @@ export default function DirectionsPanel({
   route,
   steps,
   isNight,
+  leaving,
   geolocationSupported,
   onSelectFrom,
   onSelectTo,
@@ -212,7 +214,7 @@ export default function DirectionsPanel({
   return (
     <div
       ref={containerRef}
-      className="animate-panel-in fixed top-3 left-3 right-3 z-30 flex flex-col gap-2 md:right-auto md:w-[400px]"
+      className={`${leaving ? "animate-panel-out" : "animate-panel-in"} fixed top-3 left-3 right-3 z-30 flex flex-col gap-2 md:right-auto md:w-[400px]`}
     >
       <section
         aria-label="Walking directions"

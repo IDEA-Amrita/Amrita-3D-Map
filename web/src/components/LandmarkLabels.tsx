@@ -106,7 +106,7 @@ export default function LandmarkLabels({
                 e.stopPropagation();
                 onSelect(building);
               }}
-              className={`cursor-pointer select-none whitespace-nowrap rounded-lg border px-2.5 py-0.5 text-xs font-semibold shadow-sm transition-transform hover:scale-105 border-white/80 bg-brand text-white hover:bg-brand-hover`}
+              className={`animate-pop-in cursor-pointer select-none whitespace-nowrap rounded-lg border px-2.5 py-0.5 text-xs font-semibold shadow-sm transition-transform hover:scale-105 active:scale-95 border-white/80 bg-brand text-white hover:bg-brand-hover`}
             >
               {shortLabel}
             </button>

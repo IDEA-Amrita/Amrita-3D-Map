@@ -29,6 +29,7 @@ interface BuildingInfoCardProps {
   walkInfo: WalkInfo | null;
   isSaved: boolean;
   isNight: boolean;
+  leaving?: boolean;
   onClose: () => void;
   onFocus: () => void;
   onRouteHere: () => void;
@@ -44,6 +45,7 @@ export default function BuildingInfoCard({
   walkInfo,
   isSaved,
   isNight,
+  leaving,
   onClose,
   onFocus,
   onRouteHere,
@@ -68,6 +70,7 @@ export default function BuildingInfoCard({
       desktopClassName="bottom-4 left-3 w-[392px]"
       initialSnap="half"
       resetKey={building.id}
+      leaving={leaving}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -109,7 +112,7 @@ export default function BuildingInfoCard({
           aria-label={isSaved ? `Remove ${building.name} from saved places` : `Save ${building.name}`}
           className={`${actionBtn} ${outlineBtn(isNight)}`}
         >
-          <Star className={`h-4 w-4 ${isSaved ? "fill-amber-400 text-amber-500" : ""}`} />
+          <Star key={String(isSaved)} className={`h-4 w-4 ${isSaved ? "animate-pop-in fill-amber-400 text-amber-500" : ""}`} />
           <span className="sr-only sm:not-sr-only">{isSaved ? "Saved" : "Save"}</span>
         </button>
       </div>

@@ -33,6 +33,7 @@ import MapNavigationControls, {
   type ContinuousNavField,
 } from "./MapNavigationControls";
 import OnboardingHints from "./OnboardingHints";
+import Presence from "./Presence";
 import SearchBar from "./SearchBar";
 import SettingsMenu, { type TextScale } from "./SettingsMenu";
 import Toast, { type ToastMessage } from "./Toast";
@@ -817,9 +818,11 @@ export default function CampusMapShell() {
           onExitTour={handleExitTour}
         />
 
-        {!activeTourStop &&
-          (directionsOpen ? (
+        {/* Search and directions share the top-left slot, so each fades out while the other fades in. */}
+        <Presence show={!activeTourStop && directionsOpen}>
+          {(leaving) => (
             <DirectionsPanel
+              leaving={leaving}
               buildings={buildings}
               fromBuilding={fromBuilding}
               toBuilding={toBuilding}
@@ -847,8 +850,13 @@ export default function CampusMapShell() {
               }}
               onClose={() => setDirectionsOpen(false)}
             />
-          ) : (
+          )}
+        </Presence>
+
+        <Presence show={!activeTourStop && !directionsOpen}>
+          {(leaving) => (
             <SearchBar
+              leaving={leaving}
               buildings={buildings}
               query={searchQuery}
               activeCategory={activeCategory}
@@ -861,21 +869,28 @@ export default function CampusMapShell() {
               onOpenDirections={() => openDirections(selectedBuilding?.id ?? null)}
               onClearRecent={() => setRecentIds([])}
             />
-          ))}
+          )}
+        </Presence>
 
-        {listOpen && !activeTourStop && (
-          <CampusListPanel
-            buildings={buildings}
-            selectedId={selectedId}
-            activeCategory={activeCategory}
-            isNight={isNight}
-            onSelect={handleSelectBuilding}
-            onClose={() => setListOpen(false)}
-          />
-        )}
+        <Presence show={listOpen && !activeTourStop}>
+          {(leaving) => (
+            <CampusListPanel
+              buildings={buildings}
+              selectedId={selectedId}
+              activeCategory={activeCategory}
+              isNight={isNight}
+              leaving={leaving}
+              onSelect={handleSelectBuilding}
+              onClose={() => setListOpen(false)}
+            />
+          )}
+        </Presence>
 
-        {showInfoCard && selectedBuilding && (
+        <Presence show={Boolean(showInfoCard && selectedBuilding)} exitMs={230}>
+          {(leaving) =>
+            selectedBuilding && (
           <BuildingInfoCard
+            leaving={leaving}
             building={selectedBuilding}
             details={selectedDetails}
             walkInfo={walkInfo}
@@ -891,7 +906,9 @@ export default function CampusMapShell() {
               showToast(wasSaved ? `Removed ${selectedBuilding.name} from saved` : `Saved ${selectedBuilding.name}`);
             }}
           />
-        )}
+            )
+          }
+        </Presence>
 
         {debugMode && !activeTourStop && (
           <DebugInspectorOverlay
@@ -927,16 +944,22 @@ export default function CampusMapShell() {
           />
         )}
 
-        {activeTour && activeTourStop && tourIndex !== null && (
-          <TourOverlay
-            tour={activeTour}
-            currentIndex={tourIndex}
-            isNight={isNight}
-            reducedMotion={reducedMotion}
-            onSelectIndex={handleTourIndex}
-            onExit={handleExitTour}
-          />
-        )}
+        <Presence show={Boolean(activeTour && activeTourStop && tourIndex !== null)}>
+          {(leaving) =>
+            activeTour &&
+            tourIndex !== null && (
+              <TourOverlay
+                tour={activeTour}
+                currentIndex={tourIndex}
+                isNight={isNight}
+                reducedMotion={reducedMotion}
+                leaving={leaving}
+                onSelectIndex={handleTourIndex}
+                onExit={handleExitTour}
+              />
+            )
+          }
+        </Presence>
 
         <MapNavigationControls
           compassNeedleRef={compassNeedleRef}
@@ -950,17 +973,22 @@ export default function CampusMapShell() {
           onResetView={handleResetView}
         />
 
-        {aboutOpen && (
-          <AboutModal
-            buildingCount={meta?.counts.namedBuildings ?? buildings.filter((b) => b.isNamed).length}
-            treeCount={treesData?.count ?? 0}
-            lampCount={lampsData?.count ?? 0}
-            isNight={isNight}
-            onClose={() => setAboutOpen(false)}
-          />
-        )}
+        <Presence show={aboutOpen}>
+          {(leaving) => (
+            <AboutModal
+              buildingCount={meta?.counts.namedBuildings ?? buildings.filter((b) => b.isNamed).length}
+              treeCount={treesData?.count ?? 0}
+              lampCount={lampsData?.count ?? 0}
+              isNight={isNight}
+              leaving={leaving}
+              onClose={() => setAboutOpen(false)}
+            />
+          )}
+        </Presence>
 
-        {showOnboarding && <OnboardingHints isNight={isNight} onDismiss={dismissOnboarding} />}
+        <Presence show={showOnboarding}>
+          {(leaving) => <OnboardingHints isNight={isNight} leaving={leaving} onDismiss={dismissOnboarding} />}
+        </Presence>
 
         <Toast toast={toast} isNight={isNight} onDone={clearToast} />
 

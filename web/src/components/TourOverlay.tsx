@@ -10,6 +10,7 @@ interface TourOverlayProps {
   currentIndex: number;
   isNight: boolean;
   reducedMotion: boolean;
+  leaving?: boolean;
   onSelectIndex: (index: number) => void;
   onExit: () => void;
 }
@@ -32,6 +33,7 @@ export default function TourOverlay({
   currentIndex,
   isNight,
   reducedMotion,
+  leaving,
   onSelectIndex,
   onExit,
 }: TourOverlayProps) {
@@ -122,7 +124,7 @@ export default function TourOverlay({
     <aside
       aria-label={tour.title}
       aria-roledescription="guided tour"
-      className={`animate-panel-in fixed bottom-3 left-3 right-3 z-30 rounded-2xl border p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:bottom-4 md:left-1/2 md:right-auto md:w-[480px] md:-translate-x-1/2 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
+      className={`${leaving ? "animate-panel-out" : "animate-panel-in"} fixed bottom-3 left-3 right-3 z-30 rounded-2xl border p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:bottom-4 md:left-1/2 md:right-auto md:w-[480px] md:-translate-x-1/2 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
