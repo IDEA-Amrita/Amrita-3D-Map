@@ -234,10 +234,22 @@ def _resolve_target(target: str) -> tuple[str, tuple[float, float, float, float,
             (-45.0, 165.0, -125.0, 140.0, -4.0, 16.0),
         )
 
+    if q_norm in {"anokhacarpark", "westcarpark", "anokhahub"}:
+        return (
+            "West Car Park, Delivery/Cycle Area, Gazebo & Anokha Hub",
+            (110.0, 168.0, -264.0, -140.0, -6.0, 14.0),
+        )
+
     if q_norm in {"southentrance", "southofrail"}:
         return (
             "Amrita South Main Entrance & Bus Parking Corridor",
             (-88.0, 42.0, -578.0, -418.0, -12.0, 12.0),
+        )
+
+    if q_norm in {"guesthouse", "amritaguesthouse"}:
+        return (
+            "Amrita Guest House, Front Garden & Annexe Precinct",
+            (-236.0, -124.0, -172.0, -64.0, -8.0, 14.0),
         )
 
     canonical_id = BUILTIN_ALIASES.get(q_norm)
@@ -494,6 +506,24 @@ def main() -> None:
                 lens=clens,
             )
 
+    if _norm(args.target) in {"anokhacarpark", "westcarpark", "anokhahub"}:
+        anokha_views = (
+            (f"{slug}_shed.png", (164.0, -238.0, 14.0), (139.0, -204.0, 3.0), 28.0),
+            (f"{slug}_delivery.png", (166.0, -196.0, 12.0), (138.0, -178.0, 3.5), 28.0),
+            (f"{slug}_anokha.png", (162.0, -158.0, 11.0), (131.0, -160.0, 3.5), 28.0),
+        )
+        for fname, cloc, ctgt, clens in anokha_views:
+            crot = (mathutils.Vector(ctgt) - mathutils.Vector(cloc)).to_track_quat("-Z", "Y").to_euler()
+            _render_with_cam(
+                scene,
+                f"QA_Cam_{fname}",
+                "PERSP",
+                cloc,
+                (crot.x, crot.y, crot.z),
+                out_dir / fname,
+                lens=clens,
+            )
+
     if _norm(args.target) == "maingate":
         mg_obj = bpy.data.objects.get("BLDG_hero_main_gate")
         z_ref = float(mg_obj.location.z) if mg_obj is not None else min_z + 5.0
@@ -521,6 +551,25 @@ def main() -> None:
             (f"{slug}_junction.png", (-92.0, -600.0, z_ref + 28.0), (-36.0, -525.0, z_ref + 1.5), 32.0),
         )
         for fname, cloc, ctgt, clens in se_views:
+            crot = (mathutils.Vector(ctgt) - mathutils.Vector(cloc)).to_track_quat("-Z", "Y").to_euler()
+            _render_with_cam(
+                scene,
+                f"QA_Cam_{fname}",
+                "PERSP",
+                cloc,
+                (crot.x, crot.y, crot.z),
+                out_dir / fname,
+                lens=clens,
+            )
+
+    if _norm(args.target) in {"guesthouse", "amritaguesthouse", "way380829427"}:
+        gh_views = (
+            # Eye-level axial view from East square-tiled plaza looking West (matching owner's 2026 photos)
+            (f"{slug}_garden_eye.png", (-129.5, -138.4, -3.5), (-178.0, -138.4, 0.2), 26.0),
+            # 3/4 view showing Guest House Annexe, North wing & West Dining/Breezeway
+            (f"{slug}_annexe.png", (-162.0, -108.0, 16.5), (-208.0, -96.0, 0.5), 28.0),
+        )
+        for fname, cloc, ctgt, clens in gh_views:
             crot = (mathutils.Vector(ctgt) - mathutils.Vector(cloc)).to_track_quat("-Z", "Y").to_euler()
             _render_with_cam(
                 scene,

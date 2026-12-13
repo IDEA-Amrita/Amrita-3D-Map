@@ -223,17 +223,23 @@
     },
     "way/380926301": {
       "name": "Anokha Hub",
-      "subtitle": "Festival Hall & Student Activity Center",
+      "subtitle": "Student Activity Center, Parcel Pickup Zone & Car Park Precinct",
       "category": "landmark",
       "floors": 1,
-      "height_m": 6.2,
-      "roof_color": "#C7BCA8",
+      "height_m": 5.4,
+      "roof_color": "#B9B2A4",
       "tags": [
         "anokha hub",
         "anokha",
         "festival hall",
         "student hub",
-        "techfest"
+        "techfest",
+        "amazon",
+        "parcel",
+        "delivery",
+        "courier",
+        "cycle repair",
+        "car park"
       ]
     },
     "way/380702842": {
@@ -1069,8 +1075,36 @@
       "points": [
         [10.901936, 76.901945],
         [10.901640, 76.901954],
-        [10.901370, 76.901936],
-        [10.901079, 76.901931]
+        [10.901406, 76.901940],
+        [10.901406, 76.902018]
+      ]
+    },
+    {
+      "id": "road/west-car-park-lane",
+      "name": "West Car Park & Parcel Pickup Lane",
+      "subtype": "service",
+      "render": false,
+      "points": [
+        [10.900378, 76.902059],
+        [10.900436, 76.901963],
+        [10.900513, 76.901938],
+        [10.900760, 76.901917],
+        [10.901000, 76.901897],
+        [10.901065, 76.901890]
+      ]
+    },
+    {
+      "id": "road/carpark-ped-walkway",
+      "name": "Car Park & Parcel Pickup Pedestrian Walkway",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.900995, 76.902066],
+        [10.900997, 76.902044],
+        [10.901006, 76.901940],
+        [10.901013, 76.901870],
+        [10.901123, 76.901870],
+        [10.901231, 76.901870]
       ]
     },
     {

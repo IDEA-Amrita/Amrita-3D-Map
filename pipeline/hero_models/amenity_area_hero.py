@@ -57,7 +57,7 @@ AMENITY_HERO_IDS: frozenset[str] = frozenset({
 
 ROOF_HEX_OVERRIDES: dict[str, str] = {
     HERO_AMENITY_COMPLEX_ID: "#6B5F55",
-    HERO_ANOKHA_HUB_ID: "#C7BCA8",
+    HERO_ANOKHA_HUB_ID: "#B9B2A4",
     HERO_CENTRAL_KITCHEN_NORTH_ID: "#C2A487",
     HERO_CENTRAL_KITCHEN_SOUTH_ID: "#B06046",
     HERO_BOYS_GYM_SOUTH_ID: "#CCC6BA",
@@ -273,24 +273,98 @@ def build_amenity_building(
     cx, cy, hx, hy, rot = _oriented_bbox(outer)
 
     if fid == HERO_ANOKHA_HUB_ID:
-        z_eave = z_gnd + 5.2
-        z_peak = z_eave + 2.1
-        add_b(cx, cy, z_bot, z_gnd + 0.45, hx + 0.15, hy + 0.15, c_terra_band, c_coping, rot)
-        add_b(cx, cy, z_gnd + 0.45, z_eave, hx, hy, c_wall, c_wall, rot)
-        add_gabled_roof_vc(
-            bm, col_layer, cx, cy, z_eave, z_peak, hx + 0.45, hy + 0.45, c_roof_tan, c_wall,
-            rot_rad=rot, ridge_along_x=False, soffit_rgba=c_coping, offset_xyz=offset_xyz,
+        # Two adjoining 1-storey wings facing East onto the granite slab plaza:
+        #   South Wing: exposed red-brown brick hall with colorful geometric "anokha" parapet mural
+        #   North Wing: attached cream-plastered block with low E-W pitched grey gable roof
+        c_brick = srgb_hex_to_linear_rgba("#7D4433")
+        c_brick_cornice = srgb_hex_to_linear_rgba("#9A5A3E")
+        c_cream_n = srgb_hex_to_linear_rgba("#E8DFCE")
+        c_roof_s = srgb_hex_to_linear_rgba("#A8A39A")
+        c_roof_n = srgb_hex_to_linear_rgba("#B9B2A4")
+        c_fascia_bg = srgb_hex_to_linear_rgba("#282C33")
+        c_door_white = srgb_hex_to_linear_rgba("#ECEAE4")
+        c_grid_cream = srgb_hex_to_linear_rgba("#ECE7DC")
+        mural_cols = (
+            srgb_hex_to_linear_rgba("#C84632"),
+            srgb_hex_to_linear_rgba("#268696"),
+            srgb_hex_to_linear_rgba("#385A94"),
+            srgb_hex_to_linear_rgba("#C8822E"),
+            srgb_hex_to_linear_rgba("#7A4288"),
+            srgb_hex_to_linear_rgba("#B93F35"),
         )
-        # Projecting terracotta pitched entrance portico facing North (Guest House Rd)
-        px, py = local_to_world_2d(cx, cy, 0.0, hy + 1.35, rot)
-        add_b(px, py, z_bot, z_gnd + 3.35, 3.6, 1.35, c_wall, c_wall, rot)
+
+        y_split = 0.05 * hy
+        s_cy_l = 0.5 * (-hy + y_split)
+        s_hy = 0.5 * (y_split - (-hy))
+        n_cy_l = 0.5 * (y_split + hy)
+        n_hy = 0.5 * (hy - y_split)
+        scx, scy = local_to_world_2d(cx, cy, 0.0, s_cy_l, rot)
+        ncx, ncy = local_to_world_2d(cx, cy, 0.0, n_cy_l, rot)
+
+        # South Wing (Anokha Hub red-brick mural wing)
+        z_eave_s = z_gnd + 3.85
+        z_parapet_s = z_gnd + 5.10
+        add_b(scx, scy, z_bot, z_gnd + 0.30, hx + 0.14, s_hy + 0.14, c_terra_band, c_coping, rot)
+        add_b(scx, scy, z_gnd + 0.30, z_eave_s, hx, s_hy, c_brick, c_roof_s, rot)
+        # Projecting painted brick-trim cornice along E/S/W + weathered flat roof slab on top
+        add_b(scx, scy, z_eave_s - 0.14, z_eave_s + 0.02, hx + 0.38, s_hy + 0.10, c_brick_cornice, c_brick_cornice, rot)
+        add_b(scx, scy, z_eave_s + 0.02, z_eave_s + 0.09, hx - 0.18, s_hy - 0.18, c_roof_s, c_roof_s, rot)
+        # Low S/W parapet rims
+        for sy_rim in (-1.0,):
+            rx, ry = local_to_world_2d(scx, scy, 0.0, sy_rim * (s_hy - 0.16), rot)
+            add_b(rx, ry, z_eave_s, z_eave_s + 0.36, hx, 0.16, c_brick, c_coping, rot)
+        wx_rim, wy_rim = local_to_world_2d(scx, scy, -(hx - 0.16), 0.0, rot)
+        add_b(wx_rim, wy_rim, z_eave_s, z_eave_s + 0.36, 0.16, s_hy, c_brick, c_coping, rot)
+
+        # Tall East plaza-facing colorful "anokha" parapet mural fascia
+        fx_e, fy_e = local_to_world_2d(scx, scy, hx - 0.14, 0.0, rot)
+        add_b(fx_e, fy_e, z_eave_s, z_parapet_s, 0.16, s_hy, c_fascia_bg, c_coping, rot)
+        n_mural = len(mural_cols)
+        panel_hy = (s_hy - 0.45) / n_mural
+        for mi, mcol in enumerate(mural_cols):
+            ly_m = -(s_hy - 0.45) + (2.0 * (s_hy - 0.45) * (mi + 0.5)) / n_mural
+            mx_p, my_p = local_to_world_2d(scx, scy, hx + 0.04, ly_m, rot)
+            add_b(mx_p, my_p, z_eave_s + 0.16, z_parapet_s - 0.14, 0.04, panel_hy * 0.88, mcol, mcol, rot)
+
+        # East plaza facade: 2 cream-framed multi-pane grid windows, central mural accent & white paneled door
+        for wy_l in (-0.34 * s_hy, 0.22 * s_hy):
+            wx_f, wy_f = local_to_world_2d(scx, scy, hx + 0.03, wy_l, rot)
+            add_b(wx_f, wy_f, z_gnd + 1.05, z_gnd + 3.05, 0.04, 1.35, c_grid_cream, c_grid_cream, rot)
+            wx_g, wy_g = local_to_world_2d(scx, scy, hx + 0.06, wy_l, rot)
+            add_b(wx_g, wy_g, z_gnd + 1.15, z_gnd + 2.95, 0.03, 1.22, c_frame, c_frame, rot)
+            # Cream transom & center mullions
+            add_b(wx_g, wy_g, z_gnd + 2.42, z_gnd + 2.52, 0.04, 1.26, c_grid_cream, c_grid_cream, rot)
+            add_b(wx_g, wy_g, z_gnd + 1.75, z_gnd + 1.83, 0.04, 1.26, c_grid_cream, c_grid_cream, rot)
+            add_b(wx_g, wy_g, z_gnd + 1.15, z_gnd + 2.95, 0.04, 0.05, c_grid_cream, c_grid_cream, rot)
+        # Central eye-mural placard between the two grid windows
+        mx_c, my_c = local_to_world_2d(scx, scy, hx + 0.04, -0.06 * s_hy, rot)
+        add_b(mx_c, my_c, z_gnd + 1.55, z_gnd + 2.45, 0.03, 0.65, c_fascia_bg, c_fascia_bg, rot)
+        # White paneled door near the north end of the brick wing
+        dx_s, dy_s = local_to_world_2d(scx, scy, hx + 0.04, 0.72 * s_hy, rot)
+        add_b(dx_s, dy_s, z_gnd + 0.30, z_gnd + 2.55, 0.04, 0.62, c_door_white, c_door_white, rot)
+        # West rear windows
+        _window_strip(bm, col_layer, win_lit_bm, win_dark_bm, scx, scy, rot, offset_xyz, "W", hx, 1.5 * s_hy, z_gnd + 1.2, z_gnd + 2.8, 3, 1.05, c_frame, False)
+
+        # North Wing (attached cream plastered wing with E-W ridge gable facing East plaza)
+        z_eave_n = z_gnd + 3.65
+        z_peak_n = z_gnd + 5.40
+        add_b(ncx, ncy, z_bot, z_gnd + 0.30, hx + 0.12, n_hy + 0.12, c_terra_band, c_coping, rot)
+        add_b(ncx, ncy, z_gnd + 0.30, z_eave_n, hx, n_hy, c_cream_n, c_cream_n, rot)
         add_gabled_roof_vc(
-            bm, col_layer, px, py, z_gnd + 3.35, z_gnd + 4.45, 3.9, 1.55, c_terra, c_wall,
-            rot_rad=rot, ridge_along_x=False, soffit_rgba=c_coping, offset_xyz=offset_xyz,
+            bm, col_layer, ncx, ncy, z_eave_n, z_peak_n, hx + 0.35, n_hy + 0.35, c_roof_n, c_cream_n,
+            rot_rad=rot, ridge_along_x=True, soffit_rgba=c_coping, offset_xyz=offset_xyz,
         )
-        _window_strip(bm, col_layer, win_lit_bm, win_dark_bm, cx, cy, rot, offset_xyz, "E", hx, 24.0, z_gnd + 1.3, z_gnd + 3.8, 5, 1.45, c_frame, True)
-        _window_strip(bm, col_layer, win_lit_bm, win_dark_bm, cx, cy, rot, offset_xyz, "W", hx, 24.0, z_gnd + 1.3, z_gnd + 3.8, 5, 1.45, c_frame, False)
-        world_verts.append((cx, cy, z_peak))
+        # East facade: thin concrete chajja lintel + white door flanked by 2 windows
+        cx_l, cy_l = local_to_world_2d(ncx, ncy, hx + 0.25, 0.0, rot)
+        add_b(cx_l, cy_l, z_gnd + 2.52, z_gnd + 2.66, 0.28, 0.85 * n_hy, c_terra_band, c_coping, rot)
+        dx_n, dy_n = local_to_world_2d(ncx, ncy, hx + 0.04, 0.0, rot)
+        add_b(dx_n, dy_n, z_gnd + 0.30, z_gnd + 2.40, 0.04, 0.56, c_door_white, c_door_white, rot)
+        for wy_n in (-0.48 * n_hy, 0.48 * n_hy):
+            wx_n, wy_nw = local_to_world_2d(ncx, ncy, hx + 0.04, wy_n, rot)
+            add_b(wx_n, wy_nw, z_gnd + 1.15, z_gnd + 2.38, 0.04, 0.82, c_frame, c_frame, rot)
+        _window_strip(bm, col_layer, win_lit_bm, win_dark_bm, ncx, ncy, rot, offset_xyz, "W", hx, 1.4 * n_hy, z_gnd + 1.2, z_gnd + 2.6, 2, 1.0, c_frame, False)
+
+        world_verts.append((cx, cy, z_peak_n))
         return world_verts
 
     if fid == HERO_CENTRAL_KITCHEN_NORTH_ID:

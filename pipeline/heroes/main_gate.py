@@ -25,6 +25,7 @@ from typing import Any
 import bmesh
 import bpy
 
+from gate_signage import append_wall_sign
 from hero_models.geom_helpers import (
     HERO_PALETTE,
     add_box_vc,
@@ -292,12 +293,11 @@ def _add_level_crossing_gate(
 def _append_south_approach_road(bm: bmesh.types.BMesh, col_layer: Any, terrain: Any) -> None:
     """Asphalt carriageway, black/yellow kerbs, flared T-junction mouth, speed hump & gate barricade."""
     c_asphalt = srgb_hex_to_linear_rgba("#9EA4AB")
-    c_kerbs = (srgb_hex_to_linear_rgba("#2C3035"), srgb_hex_to_linear_rgba("#E5C544"))
+    c_kerbs = (srgb_hex_to_linear_rgba("#2C3035"), srgb_hex_to_linear_rgba("#ECE9E0"))
     c_stripe = srgb_hex_to_linear_rgba("#ECE9E0")
-    c_orange = srgb_hex_to_linear_rgba("#E85D22")
-    c_yellow = srgb_hex_to_linear_rgba("#E6B82E")
+    c_hump = srgb_hex_to_linear_rgba("#3A3F45")
     half_w, kerb_w = 2.40, 0.42
-    z_road, z_kerb, z_mark = 0.270, 0.305, 0.285
+    z_road, z_kerb, z_mark = 0.270, 0.320, 0.320
 
     # Resample the N-S run down to SOUTH_GATE_FLARE_Y (-554.5)
     poly = [(SOUTH_ROAD_PTS[0][0], SOUTH_ROAD_START_Y)] + list(SOUTH_ROAD_PTS[1:])
@@ -378,16 +378,11 @@ def _append_south_approach_road(bm: bmesh.types.BMesh, col_layer: Any, terrain: 
         _quad_facing(bm, col_layer, [prev_row[1], prev_row[2], row[2], row[1]], (0.0, 0.0, 1.0), c_asphalt)
         prev_row = row
 
-    # White-striped speed hump inside gate + movable reflective barricade & orange cone (verified Street View)
+    # White-striped speed hump inside the gate (Street View)
     hz = terrain.sample(-54.3, -552.0) + z_mark
     for si in range(7):
         sx = -56.4 + si * 0.70
-        _add_ground_quad_offset(bm, col_layer, sx, -552.0, 0.22, 0.34, hz, c_stripe if si % 2 == 0 else c_yellow)
-    bz = terrain.sample(-54.3, -550.2)
-    add_box_vc(bm, col_layer, -54.3, -550.2, bz, bz + 0.85, 0.75, 0.08, c_yellow, c_orange)
-    add_box_vc(bm, col_layer, -54.3, -550.2, bz + 0.50, bz + 0.75, 0.76, 0.09, c_orange, c_orange)
-    add_cylinder_vc(bm, col_layer, -53.2, -550.4, bz, bz + 0.70, 0.18, 0.03, 4, c_orange, c_orange)
-
+        _add_ground_quad_offset(bm, col_layer, sx, -552.0, 0.35, 0.40, hz, c_stripe if si % 2 == 0 else c_hump)
 
 
 def _emit_organic_mound(
@@ -583,8 +578,11 @@ def _build_site_crossing_and_wall(terrain: Any, mat: bpy.types.Material) -> None
 
     # 1. Railway level crossing (rails at y -408.3 / -417.2): warning posts, lifting-barrier gates on both
     #    approaches, and the approach road extended south of the tracks (campus roads stop at the rails)
-    _append_south_approach_road(bm, col_layer, terrain)
-    _append_south_rail_corridor(bm, col_layer, terrain)
+    south = bmesh.new()
+    south_col = south.loops.layers.color.new("Color")
+    _append_south_approach_road(south, south_col, terrain)
+    _append_south_rail_corridor(south, south_col, terrain)
+    _link_bmesh_object("GROUND_SouthEntrance", south, mat)
     _add_level_crossing_gate(bm, col_layer, terrain, -51.85, -403.0, -1.0)  # north approach, arm spans west
     _add_level_crossing_gate(bm, col_layer, terrain, -59.35, -422.4, 1.0)   # south approach, arm spans east
     for lx, ly in ((-55.55, -420.5), (-55.55, -404.2)):
@@ -720,9 +718,9 @@ def _append_south_rail_corridor(bm: bmesh.types.BMesh, col_layer: Any, terrain: 
     # Speed-breaker white rumble stripes on Ettimadai Rd just east of junction
     for rx in (-43.8, -43.1, -42.4):
         ry = _ew_road_y(rx)
-        _add_ground_quad_offset(bm, col_layer, rx, ry, 0.16, EW_HALF_W - 0.25, terrain.sample(rx, ry) + 0.285, c_stripe)
+        _add_ground_quad_offset(bm, col_layer, rx, ry, 0.16, EW_HALF_W - 0.25, terrain.sample(rx, ry) + 0.320, c_stripe)
 
-    # 2. Interlocking Concrete-Block Paver Entrance Apron & South-Wall Pedestrian Walkway (at z = 0.245)
+    # 2. Interlocking Concrete-Block Paver Entrance Apron & South-Wall Pedestrian Walkway (at z = 0.200, clear below the asphalt)
     apron_xs = [-67.6, -64.0, -60.3, -59.2, -49.4, -48.3, -44.0, -39.3, -30.0, -20.0, -10.0, -6.5, -3.0, 1.0, 6.4]
     for xa, xb in zip(apron_xs[:-1], apron_xs[1:]):
         # Tuck south edge 0.10m under E-W road north edge, and north edge cleanly under wing/compound wall
@@ -746,10 +744,10 @@ def _append_south_rail_corridor(bm: bmesh.types.BMesh, col_layer: Any, terrain: 
             # Under the flared road mouth [-59.2, -49.4], extend north to gate pillar line
             ya_n, yb_n = -556.2, -556.2
 
-        p0 = bm.verts.new((xa, ya_s, terrain.sample(xa, ya_s) + 0.245))
-        p1 = bm.verts.new((xb, yb_s, terrain.sample(xb, yb_s) + 0.245))
-        p2 = bm.verts.new((xb, yb_n, terrain.sample(xb, yb_n) + 0.245))
-        p3 = bm.verts.new((xa, ya_n, terrain.sample(xa, ya_n) + 0.245))
+        p0 = bm.verts.new((xa, ya_s, terrain.sample(xa, ya_s) + 0.200))
+        p1 = bm.verts.new((xb, yb_s, terrain.sample(xb, yb_s) + 0.200))
+        p2 = bm.verts.new((xb, yb_n, terrain.sample(xb, yb_n) + 0.200))
+        p3 = bm.verts.new((xa, ya_n, terrain.sample(xa, ya_n) + 0.200))
         add_quad_vc(bm, col_layer, p0, p1, p2, p3, c_paver)
         if xa == apron_xs[0]:
             b0 = bm.verts.new((xa, ya_s, terrain.sample(xa, ya_s) - 0.25))
@@ -927,16 +925,14 @@ def _build_south_entrance_object(terrain: Any, mat: bpy.types.Material) -> list[
     zr = terrain.sample(-54.3, -556.5)
     offset_xyz = (-54.3, -555.0, zr)
 
-    c_stone_main = srgb_hex_to_linear_rgba("#8E5338")
-    c_stone_dk = srgb_hex_to_linear_rgba("#73412B")
-    c_stone_cap = srgb_hex_to_linear_rgba("#5C3828")
+    c_stone_main = srgb_hex_to_linear_rgba("#A2603F")
+    c_stone_dk = srgb_hex_to_linear_rgba("#8A4F35")
+    c_stone_cap = srgb_hex_to_linear_rgba("#6E4632")
     c_lantern = srgb_hex_to_linear_rgba("#ECECE6")
     c_lantern_frame = srgb_hex_to_linear_rgba("#4A4F55")
-    c_gold = srgb_hex_to_linear_rgba("#DFB442")
-    c_crest_white = srgb_hex_to_linear_rgba("#F4F0E4")
     c_soil = srgb_hex_to_linear_rgba("#4A3A2B")
-    c_shrub = srgb_hex_to_linear_rgba("#3B7A36")
-    c_shrub_lt = srgb_hex_to_linear_rgba("#6FA844")
+    c_shrub = srgb_hex_to_linear_rgba("#5E9E3C")
+    c_shrub_lt = srgb_hex_to_linear_rgba("#93C455")
     c_flower = srgb_hex_to_linear_rgba("#D94E6A")
     c_cream = srgb_hex_to_linear_rgba(HERO_PALETTE["stucco_cream"])
     c_terracotta = srgb_hex_to_linear_rgba("#B86042")
@@ -963,7 +959,7 @@ def _build_south_entrance_object(terrain: Any, mat: bpy.types.Material) -> list[
         add_box_vc(bm, col_layer, px, py, pz + 3.84, pz + 4.30, 0.24, 0.24, c_lantern, c_lantern, offset_xyz=offset_xyz)
         add_box_vc(bm, col_layer, px, py, pz + 4.30, pz + 4.42, 0.28, 0.28, c_lantern_frame, c_lantern_frame, offset_xyz=offset_xyz)
 
-    # 2. Symmetrical concave-curved russet wing walls, gold Amrita crest & lettering, curved planters, and end piers
+    # 2. Symmetrical concave-curved russet wing walls with crest and raised lettering, low planters and end piers
     n_seg = 5
     for is_east in (False, True):
         pts: list[tuple[float, float]] = []
@@ -976,54 +972,43 @@ def _build_south_entrance_object(terrain: Any, mat: bpy.types.Material) -> list[
                 wx = -49.4 + 10.1 * u
                 wy = -556.5 - 3.4 * (u ** 1.45)
             pts.append((wx, wy))
+        # Each wing stands level, like the real walls; its base reaches down into the slope
+        zw = sum(terrain.sample(x, y) for x, y in pts) / len(pts)
 
         for i in range(n_seg):
             ax, ay = pts[i]
             bx, by = pts[i + 1]
             xm, ym = 0.5 * (ax + bx), 0.5 * (ay + by)
-            zm = terrain.sample(xm, ym)
             dx, dy = bx - ax, by - ay
             seg_len = math.hypot(dx, dy)
             rot = math.atan2(dy, dx)
             # Outward south-facing normal
-            nx, ny = (-dy / seg_len, dx / seg_len) if not is_east else (dy / seg_len, -dx / seg_len)
+            nx, ny = -dy / seg_len, dx / seg_len
             if ny > 0.0:
                 nx, ny = -nx, -ny
 
-            # Main russet stone wall + coping
-            add_box_vc(bm, col_layer, xm, ym, zm - 0.8, zm + 0.55, seg_len * 0.52, 0.24, c_stone_dk, c_stone_dk, rot_rad=rot, offset_xyz=offset_xyz)
-            add_box_vc(bm, col_layer, xm, ym, zm + 0.55, zm + 2.25, seg_len * 0.52, 0.22, c_stone_main, c_stone_main, rot_rad=rot, offset_xyz=offset_xyz)
-            add_box_vc(bm, col_layer, xm, ym, zm + 2.25, zm + 2.42, seg_len * 0.54, 0.29, c_stone_cap, c_stone_cap, rot_rad=rot, offset_xyz=offset_xyz)
+            # Main russet brick wall + coping
+            add_box_vc(bm, col_layer, xm, ym, zw - 0.8, zw + 0.45, seg_len * 0.52, 0.24, c_stone_dk, c_stone_dk, rot_rad=rot, offset_xyz=offset_xyz)
+            add_box_vc(bm, col_layer, xm, ym, zw + 0.45, zw + 2.52, seg_len * 0.52, 0.22, c_stone_main, c_stone_main, rot_rad=rot, offset_xyz=offset_xyz)
+            add_box_vc(bm, col_layer, xm, ym, zw + 2.52, zw + 2.68, seg_len * 0.54, 0.29, c_stone_cap, c_stone_cap, rot_rad=rot, offset_xyz=offset_xyz)
 
-            # South-facing gold crest (on left side of each wing) & 3D lettering relief on middle bays (i = 1, 2, 3)
-            sx = xm + nx * 0.26
-            sy = ym + ny * 0.26
-            crest_i = 1 if is_east else 3
-            text_is = (2, 3) if is_east else (1, 2)
-            if i == crest_i:
-                # Circular/oval white-and-gold Amrita emblem crest on left bay of each wing
-                cx_c = sx - 0.25 * math.cos(rot) if is_east else sx + 0.25 * math.cos(rot)
-                cy_c = sy - 0.25 * math.sin(rot) if is_east else sy + 0.25 * math.sin(rot)
-                add_box_vc(bm, col_layer, cx_c, cy_c, zm + 1.28, zm + 1.92, 0.34, 0.04, c_gold, c_gold, rot_rad=rot, offset_xyz=offset_xyz)
-                add_box_vc(bm, col_layer, cx_c + nx * 0.025, cy_c + ny * 0.025, zm + 1.34, zm + 1.86, 0.27, 0.03, c_crest_white, c_crest_white, rot_rad=rot, offset_xyz=offset_xyz)
-            elif i in text_is:
-                # Mirror-gold 3D lettering word blocks ("AMRITA / VISHWA VIDYAPEETHAM" & Tamil)
-                for off_l in (-0.42, 0.42):
-                    lx_w = sx + off_l * math.cos(rot)
-                    ly_w = sy + off_l * math.sin(rot)
-                    add_box_vc(bm, col_layer, lx_w, ly_w, zm + 1.56, zm + 1.90, 0.32, 0.04, c_gold, c_gold, rot_rad=rot, offset_xyz=offset_xyz)
-                    add_box_vc(bm, col_layer, lx_w, ly_w, zm + 1.18, zm + 1.40, 0.36, 0.04, c_gold, c_gold, rot_rad=rot, offset_xyz=offset_xyz)
-
-            # Curved front planter retaining bed hugging south base of wing wall + manicured shrubs
+            # Low brick planter in front of the wall, filled with rounded shrubs and a few flowers
             px_p = xm + nx * 0.85
             py_p = ym + ny * 0.85
-            zp = terrain.sample(px_p, py_p)
-            add_box_vc(bm, col_layer, px_p, py_p, zp - 0.5, zp + 0.68, seg_len * 0.53, 0.58, c_stone_dk, c_soil, rot_rad=rot, offset_xyz=offset_xyz)
-            # Low manicured green & variegated bushes + flower accents
-            scol = c_shrub if i % 2 == 0 else c_shrub_lt
-            add_box_vc(bm, col_layer, px_p, py_p, zp + 0.66, zp + 1.02, seg_len * 0.42, 0.36, scol, c_shrub_lt, rot_rad=rot, offset_xyz=offset_xyz)
-            if i in (1, 3):
-                add_box_vc(bm, col_layer, px_p + nx * 0.12, py_p + ny * 0.12, zp + 0.88, zp + 1.10, 0.28, 0.18, c_flower, c_flower, rot_rad=rot, offset_xyz=offset_xyz)
+            add_box_vc(bm, col_layer, px_p, py_p, zw - 0.6, zw + 0.45, seg_len * 0.53, 0.58, c_stone_dk, c_soil, rot_rad=rot, offset_xyz=offset_xyz)
+            for k, along in enumerate((-0.32, 0.02, 0.34)):
+                lx = px_p + dx * along - offset_xyz[0]
+                ly = py_p + dy * along - offset_xyz[1]
+                leaf = c_shrub_lt if (i + k) % 2 == 0 else c_shrub
+                _emit_organic_mound(bm, col_layer, lx, ly, zw + 0.46 - offset_xyz[2], 0.34, 0.30,
+                                    0.40 if k == 1 else 0.34, leaf, rot)
+                if (i + k) % 3 == 1:
+                    _emit_organic_mound(bm, col_layer, lx + nx * 0.30, ly + ny * 0.30, zw + 0.46 - offset_xyz[2],
+                                        0.14, 0.14, 0.22, c_flower, rot)
+
+        # Lettering reads left to right from the road: the west wing's points run outward from its pillar
+        line = pts if is_east else list(reversed(pts))
+        append_wall_sign(bm, col_layer, line, zw, "ta" if is_east else "en", offset_xyz)
 
         # Traditional South Indian terracotta-and-cream outer end pier with frosted-glass lantern box
         ex, ey = pts[-1]
@@ -2004,6 +1989,56 @@ def build_hero(context: dict[str, Any]) -> None:
         solid_colliders.append(((x0, y0, x1, y1), [ring]))
 
     _populate_gate_and_maitheyi_trees(context)
+    context.setdefault("tree_zones", []).append(south_entrance_tree_zone())
+
+
+def south_entrance_tree_zone() -> dict[str, Any]:
+    """Every tree between the junction road and the railway, from Street View and the satellite view.
+
+    A leafy avenue lines the entrance road, big trees stand behind both name walls, and the coconut grove west
+    of the road is kept set back. Shades 4 and 5 are the light greens; the camera mostly sees the shaded side.
+    """
+    rng = random.Random(7)
+    trees: list[tuple[float, float, int, float, int]] = []
+
+    # Avenue: broad crowns close to both kerbs, unevenly spaced (the east driveway stays open)
+    for side, first_y, offset in ((1.0, -549.0, 5.7), (-1.0, -542.0, 5.9)):
+        y = first_y
+        while y < -424.0:
+            road_x = -54.3 - 1.4 * (y + 554.5) / 137.3
+            if not (side > 0 and -506.0 <= y <= -485.0):
+                trees.append((round(road_x + side * offset + rng.uniform(-0.6, 0.6), 1), round(y, 1), 1,
+                              round(rng.uniform(1.10, 1.45), 2), rng.choice((5, 5, 4, 4, 2))))
+            y += rng.uniform(6.8, 9.6)
+
+    # Big trees rising behind the two name walls, and a second loose line behind the west avenue
+    trees += [
+        (-65.4, -552.4, 1, 1.30, 4), (-64.2, -543.6, 1, 1.40, 5), (-66.4, -536.0, 1, 1.25, 4),
+        (-46.4, -551.6, 1, 1.50, 5), (-42.0, -552.8, 1, 1.35, 4), (-37.6, -550.4, 1, 1.45, 2),
+        (-44.0, -545.0, 1, 1.25, 4), (-36.4, -561.4, 1, 1.20, 5),
+        (-66.0, -527.0, 1, 1.10, 4), (-67.5, -505.0, 1, 1.20, 5), (-65.5, -486.0, 1, 1.05, 2),
+        (-67.0, -463.0, 1, 1.15, 4), (-66.0, -441.0, 1, 1.25, 5),
+        # Shade over the paver walkway benches and the edges of the gravel compound
+        (-31.5, -553.0, 1, 1.15, 4), (-24.0, -552.0, 1, 1.20, 5), (-15.0, -551.2, 1, 1.10, 4),
+        (-39.0, -506.0, 1, 1.05, 4), (-13.8, -513.5, 1, 1.05, 2), (-13.8, -528.5, 1, 1.10, 5),
+        (-38.0, -536.5, 1, 1.05, 4), (1.8, -546.5, 1, 1.15, 5),
+    ]
+    y = -538.0
+    while y < -426.0:
+        trees.append((round(-2.2 + rng.uniform(-1.8, 1.8), 1), round(y + rng.uniform(-2.0, 2.0), 1), 1,
+                      round(rng.uniform(0.95, 1.30), 2), rng.choice((2, 4, 5))))
+        y += rng.uniform(9.0, 14.0)
+
+    # Coconut grove: a planted grid in the satellite view, loosened with jitter and a few gaps
+    for row, gy in enumerate(range(-538, -424, 8)):
+        for col, gx in enumerate(range(-74, -101, -7)):
+            if rng.random() < 0.10:
+                continue
+            trees.append((round(gx + rng.uniform(-2.0, 2.0) - (row % 2) * 2.5, 1), round(gy + rng.uniform(-2.0, 2.0), 1),
+                          0, round(rng.uniform(0.90, 1.18), 2), rng.choice((3, 4, 4, 5))))
+
+    ring = [(-104.0, -563.5), (4.0, -563.5), (4.0, -421.0), (-104.0, -421.0)]
+    return {"ring": ring, "trees": trees}
 
 
 def _populate_gate_and_maitheyi_trees(context: dict[str, Any]) -> None:

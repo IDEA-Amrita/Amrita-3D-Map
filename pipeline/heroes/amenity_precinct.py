@@ -205,9 +205,9 @@ class _AmenityPrecinctBuilder:
 
     def build_precinct_sidewalks_and_carpark_canopy(self) -> None:
         """Store Junction roadside sidewalks, Kitchen service paths & slender Car Park west canopy."""
-        # West sidewalk along Amrita Univ main Rd fronting Amenity Complex, Anokha Hub & Cycle Repair Shop
+        # West sidewalk along Amrita Univ main Rd fronting Amenity Complex & Clinic (stops north of Anokha Hub plaza)
         self.draped_strip(
-            [(147.0, -85.0), (148.0, -118.0), (146.0, -148.0), (145.5, -180.5)],
+            [(147.0, -85.0), (148.0, -118.0), (146.5, -144.0)],
             half_w=1.45,
             lift=0.18,
             hex_col=PAVER_HEX,
@@ -252,29 +252,6 @@ class _AmenityPrecinctBuilder:
             hex_col=PAVER_HEX,
             step_m=10.0,
         )
-
-        # Slender open-sided pale green-grey Car Park shade canopy along West edge of West Car Park
-        # (replaces excluded phantom OSM barn `way/380926302`, matching gmaps26_amenity_south.png)
-        sx, sy, srot = 136.2, -206.5, 0.5 * math.pi + 0.08
-        shx, shy = 13.5, 2.2
-        c_post = self._rgba(POST_HEX)
-        c_roof = self._rgba(CANOPY_GREEN_HEX)
-        c_gable = self._rgba(CANOPY_CREAM_HEX)
-        corners = [local_to_world_2d(sx, sy, lx, ly, srot) for lx, ly in ((-shx, -shy), (shx, -shy), (shx, shy), (-shx, shy))]
-        zs = [self.terrain.sample(wx, wy) for wx, wy in corners]
-        z_eave = max(zs) + 2.45
-        z_peak = z_eave + 0.70
-        add_gabled_roof_vc(
-            self.bm, self.col, sx, sy, z_eave, z_peak, shx + 0.3, shy + 0.3, c_roof, c_gable,
-            rot_rad=srot, ridge_along_x=True, soffit_rgba=c_gable,
-        )
-        for bi in range(4):
-            lx = -shx + 1.0 + (2.0 * (shx - 1.0) * bi) / 3.0
-            for side_y in (-(shy - 0.3), shy - 0.3):
-                px, py = local_to_world_2d(sx, sy, lx, side_y, srot)
-                gz = self.terrain.sample(px, py)
-                add_box_vc(self.bm, self.col, px, py, gz - 0.5, z_eave + 0.05, 0.10, 0.10, c_post, c_post, rot_rad=srot, emit_bottom=False)
-        self._add_rect_collider(sx, sy, shx + 1.2, shy + 1.2, rot=srot)
 
     def populate_precinct_trees(self) -> None:
         """Restore lush Ettimadai shade canopy across Amenity / Central Kitchen / Shrine precinct (`0` GLB tris)."""

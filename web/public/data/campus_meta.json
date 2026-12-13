@@ -29,9 +29,9 @@
     "namedBuildings": 56,
     "bridges": 2,
     "inspectables": 139,
-    "trees": 4296,
-    "palms": 574,
-    "canopy": 3722,
+    "trees": 4383,
+    "palms": 627,
+    "canopy": 3756,
     "overtureBuildings": 41,
     "overturePlaces": 17,
     "unmatchedPois": 2
@@ -504,7 +504,7 @@
         "tourism": "guest_house"
       },
       "subtitle": "University Guest House, Rotunda Lobby, Conference Suites & Terraced Garden",
-      "nearestNodeId": 939
+      "nearestNodeId": 938
     },
     {
       "id": "overture/db73729f-7f9",
@@ -657,18 +657,24 @@
         "festival hall",
         "student hub",
         "techfest",
+        "amazon",
+        "parcel",
+        "delivery",
+        "courier",
+        "cycle repair",
+        "car park",
         "university",
         "landmark"
       ],
       "departments": [],
       "floors": 1,
-      "heightM": 6.2,
+      "heightM": 5.4,
       "center": [
         127.554,
-        -0.38,
+        -0.78,
         160.381
       ],
-      "boundingRadius": 18.87,
+      "boundingRadius": 18.78,
       "latLon": [
         10.901259,
         76.901767
@@ -676,8 +682,8 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Festival Hall & Student Activity Center",
-      "nearestNodeId": 934
+      "subtitle": "Student Activity Center, Parcel Pickup Zone & Car Park Precinct",
+      "nearestNodeId": 933
     },
     {
       "id": "way/380829426",
@@ -6032,18 +6038,24 @@
         "festival hall",
         "student hub",
         "techfest",
+        "amazon",
+        "parcel",
+        "delivery",
+        "courier",
+        "cycle repair",
+        "car park",
         "university",
         "landmark"
       ],
       "departments": [],
       "floors": 1,
-      "heightM": 6.2,
+      "heightM": 5.4,
       "center": [
         127.554,
-        -0.38,
+        -0.78,
         160.381
       ],
-      "boundingRadius": 18.87,
+      "boundingRadius": 18.78,
       "latLon": [
         10.901259,
         76.901767
@@ -6051,7 +6063,7 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Festival Hall & Student Activity Center",
+      "subtitle": "Student Activity Center, Parcel Pickup Zone & Car Park Precinct",
       "kind": "building",
       "boundsXZ": [
         115.9,

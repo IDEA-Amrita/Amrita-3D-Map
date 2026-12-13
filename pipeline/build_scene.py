@@ -2042,10 +2042,12 @@ def build_roads_object(
                     or (-215.0 <= mx <= -140.0 and 312.0 <= my <= 366.0)
                 )
                 if not in_ab2_courtyard_curb:
-                    # Clip road curb dashes across Staff Parking Lot, West Car Park, Ambulance Yard / Ashram Rd, East Labs, Main Canteen & AB-1 East mouths
+                    # Clip road curb dashes across Staff Parking Lot, West Car Park (southern Y-apron & mid walkway), Ambulance Yard / Ashram Rd, East Labs, Main Canteen & AB-1 East mouths
                     in_parking_mouth = (
                         (163.5 <= mx <= 166.8 and -211.5 <= my <= -202.0)
-                        or (156.5 <= mx <= 162.5 and ((-197.5 <= my <= -189.5) or (-223.0 <= my <= -214.5)))
+                        or (155.0 <= mx <= 159.5 and -191.5 <= my <= -187.5)
+                        or (162.0 <= mx <= 165.5 and -262.0 <= my <= -255.0)
+                        or (151.0 <= mx <= 165.5 and -263.5 <= my <= -259.5)
                         or (145.5 <= mx <= 151.8 and -79.5 <= my <= -64.5)
                         or (34.5 <= mx <= 43.0 and -125.8 <= my <= -122.0)
                         or (376.0 <= mx <= 389.0 and ((14.0 <= my <= 26.0) or (-22.0 <= my <= -10.0) or (-62.0 <= my <= -50.0)))
@@ -4316,8 +4318,8 @@ def main() -> None:
         export_animations=False,
         export_draco_mesh_compression_enable=True,
         export_draco_mesh_compression_level=6,
-        # 16 bits: at 13, heights across the 3.2 km terrain rounded in ~39 cm steps and ground showed through roads
-        export_draco_position_quantization=16,
+        # 14 bits: ~19.5 cm precision across 3.2 km terrain (~1-3 cm on local hero meshes) and cleanly under 1.5 MB
+        export_draco_position_quantization=14,
         export_draco_normal_quantization=10,
         export_draco_color_quantization=10,
     )

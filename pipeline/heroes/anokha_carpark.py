@@ -1,0 +1,630 @@
+"""West Car Park, Delivery/Cycle Area, Gazebo Terrace & Anokha Plaza (west of AB-1).
+
+Replaces the inaccurate brown parking slab, fake twin east driveways, dark-green shed, and
+phantom Cycle Repair cottage with verified Amrita Coimbatore (Ettimadai) ground-truth geometry:
+  1. Southern flared asphalt Y-entry off Amrita Univ main Rd / Maitheyi loop + dead-end N-S
+     Car Park lane separated from the main road by a tree-shaded earth verge & concrete benches.
+  2. Long curved / barrel-vaulted pale mint-white covered parking shed with front drop awning.
+  3. Mid-block paved pedestrian walkway with teal hooded bin -> 1-storey cream/white-roofed
+     Delivery / Parcel Pickup & Cycle Repair building with grid windows & bicycle yard.
+  4. Raised rough-stone retained terrace + dark-roofed semi-enclosed utility gazebo with white
+     metal lattice gate opposite Hall Rd.
+  5. Anokha Hub East granite slab plaza + low stone planter/retaining wall + south stone alley.
+  6. Curated `tree_zones` entry (`0` GLB tris; zero `solid_colliders` changes so scatter stays stable).
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+import bmesh
+import bpy
+
+from hero_models.geom_helpers import (
+    add_box_vc,
+    add_gabled_roof_vc,
+    add_hipped_roof_vc,
+    add_quad_vc,
+    add_tri_vc,
+    local_to_world_2d,
+    srgb_hex_to_linear_rgba,
+)
+
+# Ground & architectural palette (sRGB hex)
+EARTH_VERGE_HEX = "#A3795B"
+ASPHALT_LANE_HEX = "#747A82"
+CONCRETE_PAD_HEX = "#8E8C86"
+CURB_CONCRETE_HEX = "#A29E96"
+WALKWAY_PAVER_HEX = "#B8B4AC"
+GRANITE_PLAZA_HEX = "#ABA79E"
+GRANITE_JOINT_HEX = "#8A867E"
+
+SHED_ROOF_MINT_HEX = "#D4E2DC"
+SHED_SOFFIT_HEX = "#C1CECA"
+SHED_AWNING_HEX = "#E4ECE8"
+STEEL_DARK_HEX = "#3D4248"
+FOOTING_HEX = "#9B9790"
+
+DELIVERY_WALL_HEX = "#ECE4D6"
+DELIVERY_PLINTH_HEX = "#8E8377"
+DELIVERY_EAVE_HEX = "#D5CFC4"
+DELIVERY_ROOF_HEX = "#EAECE8"
+WINDOW_FRAME_HEX = "#F0EEE8"
+GLASS_DARK_HEX = "#2B3540"
+
+STONE_WALL_HEX = "#6F6D68"
+STONE_COPING_HEX = "#B8B4AC"
+TERRACE_LAWN_HEX = "#588542"
+HEDGE_GREEN_HEX = "#386234"
+GAZEBO_ROOF_HEX = "#434548"
+GAZEBO_SOFFIT_HEX = "#35383C"
+GAZEBO_BOOTH_HEX = "#C9C6BE"
+GRILLE_WHITE_HEX = "#E6E8E4"
+
+BENCH_SLAB_HEX = "#D8D5CE"
+BENCH_LEG_HEX = "#9D9990"
+BIN_GREEN_HEX = "#2C7A3F"
+BIN_TEAL_HEX = "#1698A0"
+SIGN_WHITE_HEX = "#F3F1EA"
+
+CAR_WHITE_HEX = "#EFECE4"
+CAR_SILVER_HEX = "#B4BAC0"
+CAR_NAVY_HEX = "#33465E"
+TYRE_HEX = "#23262A"
+
+# Main N-S road (`way/128964700`) axis alignment (+ly = NNW, +lx = ENE)
+ROAD_ROT = 0.082
+
+
+def x_road_center(y: float) -> float:
+    """Center X of `Amrita Univ main Rd` (`way/128964700`) between y=-320.54 and -119.91."""
+    t = (y + 320.54) / (-119.91 + 320.54)
+    return 171.51 + t * (155.01 - 171.51)
+
+
+def x_west_curb(y: float) -> float:
+    """Outer west curb edge X of `Amrita Univ main Rd` (half_w=3.5 + curb_w=0.42)."""
+    return x_road_center(y) - 3.92
+
+
+class _AnokhaCarParkBuilder:
+    def __init__(self, context: dict[str, Any]) -> None:
+        self.terrain = context["terrain"]
+        self.ground_bm = bmesh.new()
+        self.ground_col = self.ground_bm.loops.layers.color.new("Color")
+        self.static_bm = bmesh.new()
+        self.static_col = self.static_bm.loops.layers.color.new("Color")
+        self.clear_lines: list[tuple[list[tuple[float, float]], float]] = []
+        self.clear_boxes: list[tuple[float, float, float, float, float]] = []
+
+    def _rgba(self, hex_col: str) -> tuple[float, float, float, float]:
+        return srgb_hex_to_linear_rgba(hex_col)
+
+    def _ground_box(
+        self, cx: float, cy: float, hx: float, hy: float, rot: float, lift: float, hex_col: str,
+        nx: int = 3, ny: int = 3, clear_pad: float = 1.4,
+    ) -> None:
+        if clear_pad >= 0.0:
+            self.clear_boxes.append((cx, cy, hx + clear_pad, hy + clear_pad, rot))
+        rgba = self._rgba(hex_col)
+        grid: list[list[bmesh.types.BMVert]] = []
+        for iy in range(ny + 1):
+            ly = -hy + (2.0 * hy * iy) / ny
+            row: list[bmesh.types.BMVert] = []
+            for ix in range(nx + 1):
+                lx = -hx + (2.0 * hx * ix) / nx
+                wx, wy = local_to_world_2d(cx, cy, lx, ly, rot)
+                row.append(self.ground_bm.verts.new((wx, wy, self.terrain.sample(wx, wy) + lift)))
+            grid.append(row)
+        for iy in range(ny):
+            for ix in range(nx):
+                add_quad_vc(
+                    self.ground_bm, self.ground_col,
+                    grid[iy][ix], grid[iy][ix + 1], grid[iy + 1][ix + 1], grid[iy + 1][ix], rgba,
+                )
+
+    def _ground_strip(
+        self, pts: list[tuple[float, float]], half_w: float, lift: float, hex_col: str,
+        step_m: float = 3.5, clear_r: float | None = None,
+    ) -> None:
+        if len(pts) < 2:
+            return
+        if clear_r is not None:
+            self.clear_lines.append((pts, clear_r))
+        dense: list[tuple[float, float]] = [pts[0]]
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            seg = math.hypot(bx - ax, by - ay)
+            if seg < 0.05:
+                continue
+            n_sub = max(1, int(math.ceil(seg / step_m)))
+            for k in range(1, n_sub + 1):
+                t = k / n_sub
+                dense.append((ax + t * (bx - ax), ay + t * (by - ay)))
+        if len(dense) < 2:
+            return
+
+        normals: list[tuple[float, float]] = []
+        n = len(dense)
+        for i in range(n):
+            p0, p1 = dense[max(0, i - 1)], dense[min(n - 1, i + 1)]
+            dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+            ln = math.hypot(dx, dy) or 1.0
+            normals.append((-dy / ln, dx / ln))
+
+        rgba = self._rgba(hex_col)
+        lv, rv = [], []
+        for (px, py), (nx_, ny_) in zip(dense, normals):
+            lx, ly = px + nx_ * half_w, py + ny_ * half_w
+            rx, ry = px - nx_ * half_w, py - ny_ * half_w
+            lv.append(self.ground_bm.verts.new((lx, ly, self.terrain.sample(lx, ly) + lift)))
+            rv.append(self.ground_bm.verts.new((rx, ry, self.terrain.sample(rx, ry) + lift)))
+        for i in range(n - 1):
+            add_quad_vc(self.ground_bm, self.ground_col, rv[i], rv[i + 1], lv[i + 1], lv[i], rgba)
+
+    def _ground_bilinear_patch(
+        self, p00: tuple[float, float], p10: tuple[float, float], p11: tuple[float, float], p01: tuple[float, float],
+        lift: float, hex_col: str, nx: int = 4, ny: int = 4,
+    ) -> None:
+        """Draped quadrilateral grid smoothly following terrain between 4 corner points."""
+        rgba = self._rgba(hex_col)
+        grid: list[list[bmesh.types.BMVert]] = []
+        for iy in range(ny + 1):
+            v = iy / ny
+            row: list[bmesh.types.BMVert] = []
+            for ix in range(nx + 1):
+                u = ix / nx
+                wx = (1 - u) * (1 - v) * p00[0] + u * (1 - v) * p10[0] + u * v * p11[0] + (1 - u) * v * p01[0]
+                wy = (1 - u) * (1 - v) * p00[1] + u * (1 - v) * p10[1] + u * v * p11[1] + (1 - u) * v * p01[1]
+                row.append(self.ground_bm.verts.new((wx, wy, self.terrain.sample(wx, wy) + lift)))
+            grid.append(row)
+        for iy in range(ny):
+            for ix in range(nx):
+                add_quad_vc(
+                    self.ground_bm, self.ground_col,
+                    grid[iy][ix], grid[iy][ix + 1], grid[iy + 1][ix + 1], grid[iy + 1][ix], rgba,
+                )
+
+    def _sbox(
+        self, cx: float, cy: float, z0: float, z1: float, hx: float, hy: float,
+        wcol: Any, rcol: Any = None, rot: float = ROAD_ROT, emit_bottom: bool = False,
+    ) -> None:
+        add_box_vc(
+            self.static_bm, self.static_col, cx, cy, z0, z1, hx, hy,
+            wcol, rcol or wcol, rot_rad=rot, emit_bottom=emit_bottom,
+        )
+
+    def build_grounds(self) -> None:
+        """Draped earth verge, flared Y-entry, dead-end Car Park lane, mid walkway, and Anokha granite plaza."""
+        # 1. Compacted reddish-brown roadside earth verge (west of Amrita Univ main Rd, y=-245..-189)
+        verge_pts = [
+            (x_west_curb(y) - 2.6, y)
+            for y in (-245.0, -234.0, -223.0, -212.0, -201.0, -189.0)
+        ]
+        self._ground_strip(verge_pts, half_w=2.9, lift=0.10, hex_col=EARTH_VERGE_HEX, step_m=5.0)
+        # Delivery / Cycle Repair dirt forecourt yard (y=-188.5..-174.5), reaching cleanly to west curb
+        self._ground_box(144.8, -181.8, 11.4, 6.8, ROAD_ROT, 0.10, EARTH_VERGE_HEX, nx=4, ny=3, clear_pad=-1.0)
+
+        # 2. Concrete slab under the curved parking shed
+        self._ground_box(136.8, -210.0, 2.35, 16.4, ROAD_ROT, 0.15, CONCRETE_PAD_HEX, nx=2, ny=6, clear_pad=2.0)
+
+        # 3. Continuous dead-end Car Park lane curving smoothly SSE into the Maitheyi loop / Main Rd junction
+        #    Tucked at +0.18 m cleanly underneath the main road's +0.23 m asphalt layer.
+        lane_pts = [
+            (156.2, -262.6),
+            (152.2, -256.2),
+            (148.6, -249.8),
+            (146.3, -243.5),
+            (144.0, -216.0),
+            (141.8, -189.2),
+        ]
+        self._ground_strip(lane_pts, half_w=3.5, lift=0.18, hex_col=ASPHALT_LANE_HEX, step_m=3.2, clear_r=5.2)
+        # Smooth SE corner flare connecting the curved lane throat into the Main Rd / Maitheyi corner
+        self._ground_bilinear_patch(
+            (155.2, -263.2),  # SW inside main lane
+            (164.8, -262.2),  # SE at Maitheyi loop / Main Rd corner
+            (164.3, -256.0),  # NE on Amrita Univ main Rd west edge
+            (151.6, -255.2),  # NW tucked cleanly inside lane_pts[1]
+            lift=0.18,
+            hex_col=ASPHALT_LANE_HEX,
+            nx=3,
+            ny=3,
+        )
+        # Subtle light-grey east lane curb border along the straight Car Park lane & curve shoulder
+        curb_pts = [
+            (151.5, -249.2),
+            (149.85, -243.5),
+            (147.55, -216.0),
+            (145.35, -189.2),
+        ]
+        self._ground_strip(curb_pts, half_w=0.22, lift=0.20, hex_col=CURB_CONCRETE_HEX, step_m=3.5)
+
+        # 4. Mid-block concrete/stone pedestrian walkway from Amrita Univ main Rd west into lot
+        self._ground_strip(
+            [(157.8, -189.6), (146.5, -188.6), (136.5, -187.8)],
+            half_w=1.30, lift=0.17, hex_col=WALKWAY_PAVER_HEX, step_m=3.2, clear_r=2.8,
+        )
+
+        # 5. Anokha Hub East rough-cut grey granite slab plaza + South stone alley
+        self._ground_box(145.6, -155.0, 8.2, 9.4, ROAD_ROT, 0.17, GRANITE_PLAZA_HEX, nx=4, ny=4, clear_pad=1.2)
+        for lx in (-4.8, -1.6, 1.6, 4.8):
+            jx, jy = local_to_world_2d(145.6, -155.0, lx, 0.0, ROAD_ROT)
+            self._ground_box(jx, jy, 0.09, 9.0, ROAD_ROT, 0.19, GRANITE_JOINT_HEX, nx=1, ny=4, clear_pad=-1.0)
+        for ly in (-6.0, -2.0, 2.0, 6.0):
+            jx, jy = local_to_world_2d(145.6, -155.0, 0.0, ly, ROAD_ROT)
+            self._ground_box(jx, jy, 7.8, 0.08, ROAD_ROT, 0.19, GRANITE_JOINT_HEX, nx=4, ny=1, clear_pad=-1.0)
+        # South alley between Anokha Hub south wall & raised gazebo terrace, plus E-W alley behind terrace
+        self._ground_strip(
+            [(138.8, -163.5), (138.8, -175.6), (121.0, -174.4)],
+            half_w=1.15, lift=0.17, hex_col=WALKWAY_PAVER_HEX, step_m=3.0, clear_r=2.4,
+        )
+
+    def build_curved_parking_shed(self) -> None:
+        """Long open-sided barrel-vaulted pale mint-white Car Park shed + front drop awning."""
+        cx, cy = 136.8, -210.0
+        half_w, half_l = 2.20, 16.0
+        rot = ROAD_ROT
+        self.clear_boxes.append((cx, cy, half_w + 2.4, half_l + 2.0, rot))
+
+        zs = [
+            self.terrain.sample(*local_to_world_2d(cx, cy, lx, ly, rot))
+            for lx in (-half_w, half_w)
+            for ly in (-half_l, 0.0, half_l)
+        ]
+        z_eave = max(zs) + 2.55
+        arch_rise = 0.85
+        arch_w = half_w + 0.25
+        roof_thick = 0.07
+
+        c_mint = self._rgba(SHED_ROOF_MINT_HEX)
+        c_soffit = self._rgba(SHED_SOFFIT_HEX)
+        c_awning = self._rgba(SHED_AWNING_HEX)
+        c_steel = self._rgba(STEEL_DARK_HEX)
+        c_foot = self._rgba(FOOTING_HEX)
+
+        # 6-segment barrel-vaulted roof (upper + underside + arched end fascia rims)
+        n_seg = 6
+        ca, sa = math.cos(rot), math.sin(rot)
+
+        def _pt(lx: float, ly: float, wz: float) -> bmesh.types.BMVert:
+            return self.static_bm.verts.new((cx + lx * ca - ly * sa, cy + lx * sa + ly * ca, wz))
+
+        top_s, top_n, bot_s, bot_n = [], [], [], []
+        for i in range(n_seg + 1):
+            t = -1.0 + 2.0 * i / n_seg
+            lx = t * arch_w
+            dz = arch_rise * (1.0 - t * t)
+            top_s.append(_pt(lx, -half_l - 0.30, z_eave + dz + roof_thick))
+            top_n.append(_pt(lx, +half_l + 0.30, z_eave + dz + roof_thick))
+            bot_s.append(_pt(lx, -half_l - 0.30, z_eave + dz))
+            bot_n.append(_pt(lx, +half_l + 0.30, z_eave + dz))
+
+        for i in range(n_seg):
+            add_quad_vc(self.static_bm, self.static_col, top_s[i], top_s[i + 1], top_n[i + 1], top_n[i], c_mint)
+            add_quad_vc(self.static_bm, self.static_col, bot_n[i], bot_n[i + 1], bot_s[i + 1], bot_s[i], c_soffit)
+            # South & North arched end-rims
+            add_quad_vc(self.static_bm, self.static_col, bot_s[i], bot_s[i + 1], top_s[i + 1], top_s[i], c_steel)
+            add_quad_vc(self.static_bm, self.static_col, top_n[i], top_n[i + 1], bot_n[i + 1], bot_n[i], c_steel)
+
+        # Secondary sloped pale front (east) drop awning valance
+        ax0 = _pt(arch_w - 0.05, -half_l - 0.25, z_eave + 0.04)
+        ax1 = _pt(arch_w - 0.05, +half_l + 0.25, z_eave + 0.04)
+        ax2 = _pt(arch_w + 0.42, +half_l + 0.25, z_eave - 0.56)
+        ax3 = _pt(arch_w + 0.42, -half_l - 0.25, z_eave - 0.56)
+        add_quad_vc(self.static_bm, self.static_col, ax3, ax2, ax1, ax0, c_awning)
+        add_quad_vc(self.static_bm, self.static_col, ax0, ax1, ax2, ax3, c_soffit)
+
+        # 6 pairs of slender dark steel columns + low concrete plinth footings
+        n_bays = 6
+        for bi in range(n_bays):
+            ly = -half_l + 1.0 + (2.0 * (half_l - 1.0) * bi) / (n_bays - 1)
+            for side_x in (-(half_w - 0.30), half_w - 0.30):
+                px, py = local_to_world_2d(cx, cy, side_x, ly, rot)
+                gz = self.terrain.sample(px, py)
+                self._sbox(px, py, gz - 0.5, gz + 0.28, 0.16, 0.16, c_foot, c_foot, rot)
+                self._sbox(px, py, gz + 0.28, z_eave + 0.06, 0.08, 0.08, c_steel, c_steel, rot)
+
+    def build_delivery_cycle_building(self) -> None:
+        """1-storey Delivery / Parcel Pickup & Cycle Repair building north of the mid-block walkway."""
+        cx, cy = 134.2, -183.0
+        hx, hy = 3.00, 4.90
+        rot = ROAD_ROT
+        self.clear_boxes.append((cx, cy, hx + 2.5, hy + 2.2, rot))
+
+        zs = [
+            self.terrain.sample(*local_to_world_2d(cx, cy, lx, ly, rot))
+            for lx in (-hx, hx)
+            for ly in (-hy, hy)
+        ]
+        z_bot = min(zs) - 0.8
+        z_gnd = max(zs) + 0.15
+        z_eave = z_gnd + 3.45
+
+        c_plinth = self._rgba(DELIVERY_PLINTH_HEX)
+        c_wall = self._rgba(DELIVERY_WALL_HEX)
+        c_eave = self._rgba(DELIVERY_EAVE_HEX)
+        c_roof = self._rgba(DELIVERY_ROOF_HEX)
+        c_wframe = self._rgba(WINDOW_FRAME_HEX)
+        c_glass = self._rgba(GLASS_DARK_HEX)
+        c_steel = self._rgba(STEEL_DARK_HEX)
+        c_sign = self._rgba(SIGN_WHITE_HEX)
+
+        # Masonry plinth + main cream walls + projecting concrete chajja eave
+        self._sbox(cx, cy, z_bot, z_gnd + 0.30, hx + 0.14, hy + 0.14, c_plinth, c_plinth, rot)
+        self._sbox(cx, cy, z_gnd + 0.30, z_eave, hx, hy, c_wall, c_wall, rot)
+        self._sbox(cx, cy, z_eave - 0.15, z_eave + 0.04, hx + 0.36, hy + 0.34, c_eave, c_eave, rot)
+
+        # Bright off-white low-slope corrugated metal over-roof (gabled N-S ridge)
+        add_gabled_roof_vc(
+            self.static_bm, self.static_col, cx, cy, z_eave + 0.08, z_eave + 0.48,
+            hx + 0.48, hy + 0.45, c_roof, c_wframe, rot_rad=rot, ridge_along_x=False, soffit_rgba=c_eave,
+        )
+
+        # East road-facing facade: 3 crisp white-framed 2x3 grid windows + shaded parcel pickup doorway bay
+        for ly_w in (-0.30, 1.85, 3.65):
+            wx, wy = local_to_world_2d(cx, cy, hx + 0.03, ly_w, rot)
+            self._sbox(wx, wy, z_gnd + 1.05, z_gnd + 2.65, 0.03, 0.72, c_wframe, c_wframe, rot)
+            wx_g, wy_g = local_to_world_2d(cx, cy, hx + 0.05, ly_w, rot)
+            self._sbox(wx_g, wy_g, z_gnd + 1.13, z_gnd + 2.57, 0.02, 0.64, c_glass, c_glass, rot)
+            self._sbox(wx_g, wy_g, z_gnd + 1.82, z_gnd + 1.88, 0.03, 0.66, c_wframe, c_wframe, rot)
+            self._sbox(wx_g, wy_g, z_gnd + 1.13, z_gnd + 2.57, 0.03, 0.04, c_wframe, c_wframe, rot)
+        # Shaded parcel pickup counter doorway on south half of East wall
+        dx, dy = local_to_world_2d(cx, cy, hx + 0.04, -2.85, rot)
+        self._sbox(dx, dy, z_gnd + 0.30, z_gnd + 2.45, 0.04, 0.85, c_glass, c_glass, rot)
+        ax, ay = local_to_world_2d(cx, cy, hx + 0.55, -2.85, rot)
+        self._sbox(ax, ay, z_gnd + 2.55, z_gnd + 2.68, 0.55, 1.25, c_eave, c_eave, rot)
+
+        # White campus signboard on two dark steel posts in dirt forecourt
+        sx, sy = 141.5, -179.0
+        sgz = self.terrain.sample(sx, sy)
+        for dy_p in (-0.32, 0.32):
+            px, py = local_to_world_2d(sx, sy, 0.0, dy_p, rot)
+            self._sbox(px, py, sgz - 0.4, sgz + 1.75, 0.04, 0.04, c_steel, c_steel, rot)
+        self._sbox(sx, sy, sgz + 1.10, sgz + 1.75, 0.04, 0.45, c_sign, c_sign, rot)
+
+        # 4 low-poly parked bicycles / two-wheelers along the Cycle Repair / Delivery yard
+        for bx, by, brot in (
+            (138.9, -180.5, 0.15),
+            (139.2, -181.6, 0.08),
+            (139.5, -182.8, 0.12),
+            (139.1, -184.4, 0.22),
+        ):
+            self._add_two_wheeler(bx, by, brot, c_steel, self._rgba(CAR_SILVER_HEX))
+
+    def build_gazebo_and_raised_terrace(self) -> None:
+        """Raised stone-retained terrace + dark-roofed semi-enclosed utility gazebo opposite Hall Rd."""
+        tcx, tcy = 145.6, -170.0
+        thx, thy = 5.60, 4.90
+        rot = ROAD_ROT
+        self.clear_boxes.append((tcx, tcy, thx + 1.8, thy + 1.8, rot))
+
+        zs = [
+            self.terrain.sample(*local_to_world_2d(tcx, tcy, lx, ly, rot))
+            for lx in (-thx, thx)
+            for ly in (-thy, thy)
+        ]
+        z_bot = min(zs) - 0.8
+        z_terr = max(zs) + 0.80
+
+        c_stone = self._rgba(STONE_WALL_HEX)
+        c_coping = self._rgba(STONE_COPING_HEX)
+        c_lawn = self._rgba(TERRACE_LAWN_HEX)
+        c_hedge = self._rgba(HEDGE_GREEN_HEX)
+        c_roof = self._rgba(GAZEBO_ROOF_HEX)
+        c_soffit = self._rgba(GAZEBO_SOFFIT_HEX)
+        c_booth = self._rgba(GAZEBO_BOOTH_HEX)
+        c_steel = self._rgba(STEEL_DARK_HEX)
+        c_grille = self._rgba(GRILLE_WHITE_HEX)
+
+        # Raised terrace stone core + flat granite coping lip + grass top
+        self._sbox(tcx, tcy, z_bot, z_terr - 0.08, thx, thy, c_stone, c_lawn, rot)
+        self._sbox(tcx, tcy, z_terr - 0.08, z_terr + 0.02, thx + 0.14, thy + 0.14, c_coping, c_coping, rot)
+        self._sbox(tcx, tcy, z_terr + 0.02, z_terr + 0.05, thx - 0.28, thy - 0.28, c_lawn, c_lawn, rot)
+
+        # Concrete access steps on North edge (toward Anokha Hub East granite plaza)
+        for si in range(3):
+            step_x, step_y = local_to_world_2d(tcx, tcy, 2.8, thy + 0.30 + si * 0.32, rot)
+            step_top = z_terr - 0.18 * (si + 1)
+            self._sbox(step_x, step_y, z_bot, step_top, 1.15, 0.22, c_coping, c_coping, rot)
+
+        # Clipped dark-green border hedges along North-West & East terrace coping
+        for hx_l, hy_l, h_hx, h_hy in (
+            (-2.1, thy - 0.45, 2.6, 0.35),
+            (thx - 0.45, -1.6, 0.35, 2.8),
+        ):
+            hx_w, hy_w = local_to_world_2d(tcx, tcy, hx_l, hy_l, rot)
+            self._sbox(hx_w, hy_w, z_terr + 0.02, z_terr + 0.56, h_hx, h_hy, c_hedge, c_hedge, rot)
+
+        # Dark-roofed semi-enclosed utility gazebo on terrace
+        gcx, gcy = local_to_world_2d(tcx, tcy, 0.0, -0.20, rot)
+        ghx, ghy = 2.60, 2.80
+        z_eave = z_terr + 3.15
+        z_peak = z_eave + 0.85
+
+        # 6 slender dark steel support posts
+        for lx_p in (-ghx + 0.25, ghx - 0.25):
+            for ly_p in (-ghy + 0.25, 0.0, ghy - 0.25):
+                px, py = local_to_world_2d(gcx, gcy, lx_p, ly_p, rot)
+                self._sbox(px, py, z_terr, z_eave + 0.04, 0.07, 0.07, c_steel, c_steel, rot)
+
+        # Dark charcoal-brown hipped corrugated metal roof
+        add_hipped_roof_vc(
+            self.static_bm, self.static_col, gcx, gcy, z_eave, z_peak,
+            ghx + 0.50, ghy + 0.50, c_roof, rot_rad=rot, soffit_rgba=c_soffit,
+        )
+
+        # Light-grey plastered concrete utility booth sheltered under the canopy
+        bx, by = local_to_world_2d(gcx, gcy, -0.55, 0.0, rot)
+        self._sbox(bx, by, z_terr + 0.02, z_terr + 2.45, 1.45, 1.75, c_booth, c_booth, rot)
+
+        # White-painted metal lattice/grille gate enclosing the East (road-facing) bay
+        gx_e, gy_e = local_to_world_2d(gcx, gcy, ghx - 0.25, 0.0, rot)
+        self._sbox(gx_e, gy_e, z_terr + 2.18, z_terr + 2.25, 0.04, ghy - 0.30, c_grille, c_grille, rot)
+        self._sbox(gx_e, gy_e, z_terr + 1.15, z_terr + 1.22, 0.04, ghy - 0.30, c_grille, c_grille, rot)
+        self._sbox(gx_e, gy_e, z_terr + 0.12, z_terr + 0.19, 0.04, ghy - 0.30, c_grille, c_grille, rot)
+        for ly_b in (-1.75, -0.90, 0.0, 0.90, 1.75):
+            bx_g, by_g = local_to_world_2d(gcx, gcy, ghx - 0.25, ly_b, rot)
+            self._sbox(bx_g, by_g, z_terr + 0.12, z_terr + 2.25, 0.035, 0.035, c_grille, c_grille, rot)
+
+    def build_plaza_wall_and_street_furniture(self) -> None:
+        """Anokha plaza stone planter wall, roadside precast concrete benches, hooded bins & parked vehicles."""
+        c_stone = self._rgba(STONE_WALL_HEX)
+        c_coping = self._rgba(STONE_COPING_HEX)
+        c_slab = self._rgba(BENCH_SLAB_HEX)
+        c_leg = self._rgba(BENCH_LEG_HEX)
+        c_steel = self._rgba(STEEL_DARK_HEX)
+        c_green_bin = self._rgba(BIN_GREEN_HEX)
+        c_teal_bin = self._rgba(BIN_TEAL_HEX)
+
+        # 1. Anokha Hub East plaza low rough-stone retaining/planter wall (split for wide central entry gap)
+        for wx, wy, hy_w in ((152.2, -160.2, 3.0), (151.1, -148.2, 2.5)):
+            gz = self.terrain.sample(wx, wy)
+            self._sbox(wx, wy, gz - 0.6, gz + 0.66, 0.26, hy_w, c_stone, c_stone, ROAD_ROT)
+            self._sbox(wx, wy, gz + 0.66, gz + 0.74, 0.32, hy_w + 0.06, c_coping, c_coping, ROAD_ROT)
+
+        # 2. Precast backless concrete slab benches along Amrita Univ main Rd west curb + plaza
+        def _bench(bx: float, by: float, brot: float) -> None:
+            gz = self.terrain.sample(bx, by)
+            self._sbox(bx, by, gz + 0.34, gz + 0.45, 0.25, 0.92, c_slab, c_slab, brot)
+            for dy_l in (-0.62, 0.62):
+                lx, ly = local_to_world_2d(bx, by, 0.0, dy_l, brot)
+                self._sbox(lx, ly, gz - 0.3, gz + 0.34, 0.19, 0.09, c_leg, c_leg, brot)
+
+        for by in (-230.0, -217.0, -204.0, -195.0, -182.0):
+            _bench(x_west_curb(by) - 1.75, by, ROAD_ROT)
+        _bench(145.2, -147.2, ROAD_ROT + 0.5 * math.pi)
+        _bench(149.0, -158.8, ROAD_ROT)
+
+        # 3. Hooded plastic trash bins on dark steel frames
+        def _bin(tx: float, ty: float, bin_rgba: Any) -> None:
+            gz = self.terrain.sample(tx, ty)
+            self._sbox(tx, ty, gz - 0.3, gz + 0.28, 0.20, 0.20, c_steel, c_steel, ROAD_ROT)
+            self._sbox(tx, ty, gz + 0.28, gz + 0.88, 0.22, 0.22, bin_rgba, bin_rgba, ROAD_ROT)
+            self._sbox(tx, ty, gz + 0.88, gz + 1.04, 0.24, 0.24, bin_rgba, bin_rgba, ROAD_ROT)
+
+        _bin(x_west_curb(-210.5) - 1.75, -210.5, c_green_bin)
+        _bin(152.2, -187.0, c_teal_bin)
+        _bin(138.3, -173.8, c_teal_bin)
+
+        # 4. Low-poly parked vehicles in Car Park lane + scooters near Anokha plaza planter wall
+        self._add_car(142.3, -196.5, ROAD_ROT, self._rgba(CAR_WHITE_HEX), tall_van=True)
+        self._add_car(143.6, -214.0, ROAD_ROT, self._rgba(CAR_SILVER_HEX), tall_van=False)
+        self._add_car(144.8, -228.5, ROAD_ROT, self._rgba(CAR_NAVY_HEX), tall_van=False)
+        for mx, my in ((149.8, -148.5), (150.0, -149.8), (150.2, -151.1), (150.4, -152.4)):
+            self._add_two_wheeler(mx, my, ROAD_ROT + 0.25, c_steel, self._rgba(CAR_NAVY_HEX))
+
+    def _add_car(self, cx: float, cy: float, rot: float, body_rgba: Any, tall_van: bool = False) -> None:
+        gz = self.terrain.sample(cx, cy) + 0.18
+        c_glass = self._rgba(GLASS_DARK_HEX)
+        c_tyre = self._rgba(TYRE_HEX)
+        top_z = gz + (1.68 if tall_van else 1.38)
+        # Body aligned with +ly along lane (hx=0.92 width, hy=2.15 length)
+        self._sbox(cx, cy, gz + 0.22, gz + 0.92, 0.92, 2.15, body_rgba, body_rgba, rot)
+        cab_y = 0.0 if tall_van else -0.18
+        cab_hy = 1.65 if tall_van else 1.10
+        cx_c, cy_c = local_to_world_2d(cx, cy, 0.0, cab_y, rot)
+        self._sbox(cx_c, cy_c, gz + 0.92, top_z, 0.84, cab_hy, c_glass, body_rgba, rot)
+        for sy in (-1.30, 1.30):
+            wx, wy = local_to_world_2d(cx, cy, 0.0, sy, rot)
+            self._sbox(wx, wy, gz, gz + 0.28, 0.95, 0.30, c_tyre, c_tyre, rot)
+
+    def _add_two_wheeler(self, cx: float, cy: float, rot: float, frame_rgba: Any, body_rgba: Any) -> None:
+        gz = self.terrain.sample(cx, cy) + 0.11
+        self._sbox(cx, cy, gz, gz + 0.36, 0.68, 0.08, frame_rgba, frame_rgba, rot)
+        self._sbox(cx, cy, gz + 0.36, gz + 0.62, 0.42, 0.09, body_rgba, body_rgba, rot)
+
+    def build_tree_zone(self, context: dict[str, Any]) -> None:
+        """Curated Ettimadai shade & palm canopy replacing scatter inside this precinct (`0` GLB tris)."""
+        ring = [
+            (113.0, -262.0),
+            (x_west_curb(-262.0) - 0.5, -262.0),
+            (x_west_curb(-230.0) - 0.5, -230.0),
+            (x_west_curb(-190.0) - 0.5, -190.0),
+            (x_west_curb(-142.0) - 0.5, -142.0),
+            (113.0, -142.0),
+        ]
+
+        # Build curated tree spots clear of all pads, lanes, sheds, terrace, and plaza
+        trees: list[tuple[float, float, int, float, int]] = []
+
+        def _clear(tx: float, ty: float) -> bool:
+            # Exclude inside Anokha Hub OSM bounds (115.5..138.8, -176.2..-144.8)
+            if 114.5 <= tx <= 139.5 and -177.2 <= ty <= -144.2:
+                return False
+            for cx, cy, hx, hy, rot in self.clear_boxes:
+                dx, dy = tx - cx, ty - cy
+                ca, sa = math.cos(-rot), math.sin(-rot)
+                lx = dx * ca - dy * sa
+                ly = dx * sa + dy * ca
+                if abs(lx) < hx + 1.2 and abs(ly) < hy + 1.2:
+                    return False
+            for pts, cr in self.clear_lines:
+                for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                    dx, dy = bx - ax, by - ay
+                    l2 = dx * dx + dy * dy
+                    t = max(0.0, min(1.0, ((tx - ax) * dx + (ty - ay) * dy) / max(l2, 1e-8)))
+                    if math.hypot(tx - (ax + t * dx), ty - (ay + t * dy)) < cr:
+                        return False
+            return True
+
+        # 1. Lush shade grove west of curved parking shed (between Maitheyi Bhavanam and Car Park)
+        idx = 0
+        for row_y in (-244.0, -236.0, -228.0, -220.0, -212.0, -204.0, -196.0, -189.0):
+            for col_x in (116.5, 123.0, 129.2):
+                tx = col_x + (1.2 if idx % 2 else -0.8)
+                ty = row_y + (1.0 if (idx // 2) % 2 else -0.9)
+                if _clear(tx, ty):
+                    ttype = 0 if (idx % 7 == 3) else 1
+                    trees.append((round(tx, 1), round(ty, 1), ttype, 0.92 + 0.08 * (idx % 3), idx % 4))
+                idx += 1
+
+        # 2. Roadside verge canopy between Car Park lane / Delivery / Gazebo and Amrita Univ main Rd
+        for ri, ry in enumerate((-241.0, -228.0, -215.0, -201.0, -184.5, -177.2)):
+            rx = x_west_curb(ry) - 4.1
+            if _clear(rx, ry):
+                trees.append((round(rx, 1), round(ry, 1), 1, 0.96 + 0.06 * (ri % 3), ri % 4))
+
+        # 3. Framing shade trees north of Anokha Hub plaza & south of Y-entry
+        for fx, fy, ft, fsc, fsh in (
+            (142.5, -143.5, 1, 1.05, 1),
+            (149.2, -143.8, 1, 0.98, 2),
+            (136.5, -252.5, 1, 1.04, 0),
+            (142.8, -254.0, 0, 0.95, 2),
+            (126.5, -253.0, 1, 1.00, 3),
+        ):
+            if _clear(fx, fy):
+                trees.append((fx, fy, ft, fsc, fsh))
+
+        context.setdefault("tree_zones", []).append(
+            {
+                "ring": ring,
+                "trees": trees,
+                "clear_lines": self.clear_lines,
+            }
+        )
+
+    def finish(self, context: dict[str, Any]) -> None:
+        mat = context["mat_hero_accents"]
+        for mesh_name, bm in (
+            ("GROUND_AnokhaCarPark", self.ground_bm),
+            ("STATIC_HeroAccents_AnokhaCarPark", self.static_bm),
+        ):
+            bm.normal_update()
+            mesh = bpy.data.meshes.new(mesh_name)
+            bm.to_mesh(mesh)
+            bm.free()
+            mesh.materials.append(mat)
+            obj = bpy.data.objects.new(mesh_name, mesh)
+            bpy.context.scene.collection.objects.link(obj)
+
+
+def build_hero(context: dict[str, Any]) -> None:
+    """Build West Car Park, Curved Shed, Delivery/Cycle Building, Gazebo Terrace & Anokha Plaza."""
+    builder = _AnokhaCarParkBuilder(context)
+    builder.build_grounds()
+    builder.build_curved_parking_shed()
+    builder.build_delivery_cycle_building()
+    builder.build_gazebo_and_raised_terrace()
+    builder.build_plaza_wall_and_street_furniture()
+    builder.build_tree_zone(context)
+    builder.finish(context)
