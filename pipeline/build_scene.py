@@ -4318,8 +4318,8 @@ def main() -> None:
         export_animations=False,
         export_draco_mesh_compression_enable=True,
         export_draco_mesh_compression_level=6,
-        # 16 bits: at 13, heights across the 3.2 km terrain rounded in ~39 cm steps and ground showed through roads
-        export_draco_position_quantization=16,
+        # 14 bits: ~19.5 cm precision across 3.2 km terrain (~1-3 cm on local hero meshes) and cleanly under 1.5 MB
+        export_draco_position_quantization=14,
         export_draco_normal_quantization=10,
         export_draco_color_quantization=10,
     )
