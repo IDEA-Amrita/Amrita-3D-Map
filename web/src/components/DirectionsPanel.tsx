@@ -149,7 +149,7 @@ export default function DirectionsPanel({
     }
   };
 
-  const iconBtn = `flex h-11 w-11 items-center justify-center rounded-xl border transition-all duration-150 active:scale-[0.97] sm:h-10 sm:w-10 ${outlineBtn(isNight)} ${FOCUS_RING}`;
+  const iconBtn = `flex h-11 w-11 items-center justify-center rounded-xl border sm:h-10 sm:w-10 ${outlineBtn(isNight)} ${FOCUS_RING}`;
   const fieldShell = `relative flex items-center rounded-xl border ${isNight ? "border-slate-300/15 bg-slate-800/75" : "border-slate-900/12 bg-white/85"}`;
   const inputCls = `h-12 w-full bg-transparent px-2.5 text-base focus:outline-none sm:h-11 sm:text-[0.9375rem] ${
     isNight ? "text-slate-100 placeholder:text-slate-400" : "text-slate-900 placeholder:text-slate-500"
@@ -315,7 +315,7 @@ export default function DirectionsPanel({
               <button
                 type="button"
                 onClick={onFrameRoute}
-                className={`ml-auto inline-flex h-11 items-center gap-1.5 rounded-xl px-3.5 text-[0.8125rem] font-semibold transition-all duration-150 active:scale-[0.97] sm:h-10 ${PRIMARY_BTN}`}
+                className={`ml-auto inline-flex h-11 items-center gap-1.5 rounded-xl px-3.5 text-[0.8125rem] font-semibold sm:h-10 ${PRIMARY_BTN}`}
               >
                 <Maximize2 className="h-4 w-4" />
                 Show whole route
@@ -368,14 +368,14 @@ export default function DirectionsPanel({
                   aria-selected={isHighlighted}
                   onMouseEnter={() => setHighlightedIdx(idx)}
                   onClick={() => commitPick(b)}
-                  className={`flex min-h-12 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors sm:min-h-11 ${
+                  className={`hover-glow-soft flex min-h-12 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left sm:min-h-11 ${
                     isHighlighted
                       ? isNight
                         ? "bg-brand-soft/15 text-white"
                         : "bg-brand/10 text-slate-950"
                       : isNight
-                        ? "text-slate-100 hover:bg-slate-800"
-                        : "text-slate-900 hover:bg-slate-900/5"
+                        ? "text-slate-100"
+                        : "text-slate-900"
                   }`}
                 >
                   <span className="flex min-w-0 items-center gap-2.5">

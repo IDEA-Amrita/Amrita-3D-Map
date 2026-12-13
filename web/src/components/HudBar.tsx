@@ -71,7 +71,7 @@ export default function HudBar({
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [openMenu, onSetMenu]);
 
-  const btn = `inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-3 text-[0.9375rem] font-semibold transition-all duration-150 active:scale-[0.97] sm:h-10 ${BRAND_BAR_BTN}`;
+  const btn = `inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-3 text-[0.9375rem] font-semibold sm:h-10 ${BRAND_BAR_BTN}`;
   const active = "bg-white/20";
 
   const locateLabel: Record<LocateStatus, string> = {
@@ -140,7 +140,7 @@ export default function HudBar({
         <div
           role="menu"
           aria-label="Choose a guided tour"
-          className={`${leaving ? "animate-panel-out" : "animate-panel-in"} w-[min(340px,calc(100vw-1.5rem))] rounded-2xl border p-2 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
+          className={`${leaving ? "animate-panel-out" : "animate-panel-in"} glass-tilt w-[min(340px,calc(100vw-1.5rem))] rounded-2xl border p-2 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
         >
           <p className={`px-2 pt-1 pb-2 text-sm font-semibold ${muted}`}>Guided tours</p>
           {tours.map((t) => (
@@ -149,9 +149,7 @@ export default function HudBar({
                 type="button"
                 role="menuitem"
                 onClick={() => onStartTour(t.id)}
-                className={`flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left ${FOCUS_RING} ${
-                  isNight ? "hover:bg-slate-800" : "hover:bg-slate-900/5"
-                }`}
+                className={`hover-glow-soft flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left ${FOCUS_RING}`}
               >
                 <span className="min-w-0">
                   <span className="flex items-center gap-2 text-sm font-semibold">
@@ -173,7 +171,7 @@ export default function HudBar({
         <div
           role="dialog"
           aria-label="Map settings"
-          className={`${leaving ? "animate-panel-out" : "animate-panel-in"} max-h-[calc(100dvh-9rem)] w-[min(340px,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border p-3 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
+          className={`${leaving ? "animate-panel-out" : "animate-panel-in"} glass-tilt max-h-[calc(100dvh-9rem)] w-[min(340px,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border p-3 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
         >
           {settingsContent}
         </div>

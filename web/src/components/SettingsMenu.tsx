@@ -40,19 +40,17 @@ function Switch({
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className={`flex min-h-11 w-full items-center justify-between rounded-xl px-2 text-sm font-medium ${FOCUS_RING} ${
-        isNight ? "hover:bg-slate-800" : "hover:bg-slate-900/5"
-      }`}
+      className={`hover-glow-soft flex min-h-11 w-full items-center justify-between rounded-xl px-2 text-sm font-medium ${FOCUS_RING}`}
     >
       <span>{label}</span>
       <span
-        className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors ${
+        className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors duration-300 ${
           checked ? "bg-brand" : isNight ? "bg-slate-600" : "bg-slate-300"
         }`}
         aria-hidden="true"
       >
         <span
-          className={`absolute h-5 w-5 rounded-full bg-white shadow transition-transform motion-reduce:transition-none ${
+          className={`absolute h-5 w-5 rounded-full bg-white shadow-[0_2px_5px_rgba(30,0,10,0.35)] transition-transform duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none ${
             checked ? "translate-x-[18px]" : "translate-x-0.5"
           }`}
         />
@@ -101,10 +99,10 @@ export default function SettingsMenu({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSelectPreset(item.id)}
-                className={`min-h-10 rounded-xl border px-3 text-[0.8125rem] font-medium transition-all duration-150 active:scale-[0.97] ${FOCUS_RING} ${
+                className={`min-h-10 rounded-xl border px-3 text-[0.8125rem] font-medium ${FOCUS_RING} ${
                   active
-                    ? "border-brand bg-brand text-white"
-                    : `${border} ${isNight ? "hover:bg-slate-800" : "hover:bg-white"}`
+                    ? "brand-fill border-transparent text-white"
+                    : `hover-glow ${border}`
                 }`}
               >
                 {item.label}
@@ -150,7 +148,7 @@ export default function SettingsMenu({
               aria-checked={textScale === s}
               onClick={() => onTextScale(s)}
               className={`min-h-10 rounded-lg font-medium ${FOCUS_RING} ${s === "large" ? "text-base" : "text-sm"} ${
-                textScale === s ? "bg-brand text-white" : isNight ? "hover:bg-slate-800" : "hover:bg-slate-900/5"
+                textScale === s ? "brand-fill text-white" : "hover-glow"
               }`}
             >
               {s === "normal" ? "Normal" : "Large"}
@@ -163,9 +161,7 @@ export default function SettingsMenu({
         <button
           type="button"
           onClick={onShowHelp}
-          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[0.8125rem] font-medium ${border} ${FOCUS_RING} ${
-            isNight ? "hover:bg-slate-800" : "hover:bg-white"
-          }`}
+          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[0.8125rem] font-medium ${border} ${FOCUS_RING} hover-glow`}
         >
           <HelpCircle className="h-4 w-4" aria-hidden="true" />
           How to move
@@ -173,9 +169,7 @@ export default function SettingsMenu({
         <button
           type="button"
           onClick={onShowAbout}
-          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[0.8125rem] font-medium ${border} ${FOCUS_RING} ${
-            isNight ? "hover:bg-slate-800" : "hover:bg-white"
-          }`}
+          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[0.8125rem] font-medium ${border} ${FOCUS_RING} hover-glow`}
         >
           <Info className="h-4 w-4" aria-hidden="true" />
           About

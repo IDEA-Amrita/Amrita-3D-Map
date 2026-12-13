@@ -129,12 +129,12 @@ export function CampusListPanel({
                     aria-current={isSelected ? "true" : undefined}
                     onFocus={() => setFocusIdx(idx)}
                     onClick={() => onSelect(b)}
-                    className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors ${FOCUS_RING} ${
+                    className={`hover-glow-soft flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left ${FOCUS_RING} ${
                       isSelected
-                        ? "bg-brand text-white"
+                        ? "brand-fill text-white"
                         : isNight
-                          ? "text-slate-100 hover:bg-slate-800"
-                          : "text-slate-900 hover:bg-slate-900/5"
+                          ? "text-slate-100"
+                          : "text-slate-900"
                     }`}
                   >
                     <span className="min-w-0">
@@ -192,7 +192,7 @@ export function AboutModal({ buildingCount, treeCount, lampCount, isNight, leavi
       onClick={onClose}
     >
       <div
-        className={`${leaving ? "animate-panel-out" : "animate-panel-in"} w-full max-w-md rounded-2xl border p-5 shadow-2xl ${panelCls(isNight)} ${PANEL_CAP}`}
+        className={`${leaving ? "animate-panel-out" : "animate-panel-in"} glass-tilt w-full max-w-md rounded-2xl border p-5 shadow-2xl ${panelCls(isNight)} ${PANEL_CAP}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">

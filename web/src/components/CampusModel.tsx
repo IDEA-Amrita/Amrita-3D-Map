@@ -586,7 +586,7 @@ export default function CampusModel({
           style={{ pointerEvents: "none" }}
         >
           <div
-            className="pointer-events-none select-none whitespace-nowrap rounded-lg border border-white/80 bg-brand px-2.5 py-1 text-xs font-semibold text-white shadow-sm"
+            className="pointer-events-none select-none whitespace-nowrap brand-glass rounded-full border border-white/30 px-3 py-1 text-xs font-semibold tracking-wide text-white shadow-[0_4px_12px_-2px_rgba(30,0,10,0.5)]"
           >
             <span className="inline-flex items-center gap-1.5">
               <span

@@ -2,11 +2,9 @@
 
 import { useSyncExternalStore } from "react";
 
-/** Shared day/night surface styles so every panel reads the same (and passes contrast on the glass). */
+/** Shared day/night glass surfaces so every panel reads the same (see .glass-day / .glass-night in globals.css). */
 export function panelCls(isNight: boolean): string {
-  return isNight
-    ? "border-slate-300/15 bg-slate-900 text-slate-100"
-    : "border-slate-900/10 bg-white text-slate-900";
+  return isNight ? "glass-night text-slate-100" : "glass-day text-slate-900";
 }
 
 export function mutedText(isNight: boolean): string {
@@ -14,30 +12,27 @@ export function mutedText(isNight: boolean): string {
 }
 
 export function subtleBorder(isNight: boolean): string {
-  return isNight ? "border-slate-300/12" : "border-slate-900/10";
-}
-
-export function ghostBtn(isNight: boolean): string {
-  return isNight
-    ? "text-slate-100 hover:bg-slate-800 hover:text-white"
-    : "text-slate-800 hover:bg-slate-900/6 hover:text-slate-950";
+  return isNight ? "border-white/10" : "border-slate-900/8";
 }
 
 export function outlineBtn(isNight: boolean): string {
   return isNight
-    ? "border-slate-300/20 bg-slate-800/60 text-slate-100 hover:bg-slate-800"
-    : "border-slate-900/12 bg-white/70 text-slate-800 hover:bg-white";
+    ? "lift hover-glow border-white/15 bg-white/6 text-slate-100"
+    : "lift hover-glow border-slate-900/10 bg-white/60 text-slate-800 shadow-[0_1px_2px_rgba(30,0,10,0.06)]";
 }
 
 export const PRIMARY_BTN =
-  "bg-brand text-white hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+  "lift magnetic brand-fill text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 export const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
-export const PANEL_SHADOW = "shadow-[0_5px_16px_-3px_rgba(30,0,10,0.45)]";
+/** Layered depth: lit top edge, a tight contact shadow and a wide soft one. */
+export const PANEL_SHADOW =
+  "shadow-[inset_0_1px_0_0_rgba(255,255,255,0.6),inset_0_-1px_0_0_rgba(30,0,10,0.06),0_1px_2px_0_rgba(30,0,10,0.18),0_16px_36px_-10px_rgba(30,0,10,0.46),0_6px_28px_-8px_rgba(142,18,56,0.2)]";
 /** Maroon stripe across the top of the panels that open over the map. */
-export const PANEL_CAP = "border-t-4 border-t-brand";
-/** Solid maroon surface for the toolbar and the Directions button (same by day and night). */
-export const BRAND_BAR = "border-brand bg-brand text-white";
-export const BRAND_BAR_BTN = "text-white hover:bg-white/15 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white";
+export const PANEL_CAP = "border-t-[3px] border-t-brand";
+/** Maroon glass for the toolbar and the Directions button (same by day and night). */
+export const BRAND_BAR = "brand-glass border text-white";
+export const BRAND_BAR_BTN =
+  "lift magnetic hover-glow text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white";
 
 function subscribeMedia(query: string) {
   return (cb: () => void) => {

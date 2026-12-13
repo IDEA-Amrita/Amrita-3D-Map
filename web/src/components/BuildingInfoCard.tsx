@@ -60,8 +60,8 @@ export default function BuildingInfoCard({
     new Set(building.tags.filter((t) => !GENERIC_TAGS.has(t.toLowerCase()))),
   ).slice(0, 8);
   const places = (building.places ?? []).filter((p) => p.name !== building.name);
-  const sectionTitle = `mb-1.5 text-sm font-semibold ${muted}`;
-  const actionBtn = `inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium transition-all duration-150 active:scale-[0.97] sm:h-10 ${FOCUS_RING}`;
+  const sectionTitle = `mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] ${muted}`;
+  const actionBtn = `inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium sm:h-10 ${FOCUS_RING}`;
 
   return (
     <BottomSheet
@@ -75,21 +75,21 @@ export default function BuildingInfoCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-xs font-medium ${
-              isNight ? "border-slate-300/20 bg-slate-800 text-slate-100" : cat.badgeClass
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium tracking-wide ${
+              isNight ? "border-white/15 bg-white/8 text-slate-100" : cat.badgeClass
             }`}
           >
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: cat.dotColor }} aria-hidden="true" />
             {cat.label}
           </span>
-          <h2 className="mt-2 text-lg font-semibold leading-snug">{building.name}</h2>
+          <h2 className="mt-2 text-xl font-semibold leading-tight tracking-tight">{building.name}</h2>
           {building.subtitle && <p className={`mt-0.5 text-sm ${muted}`}>{building.subtitle}</p>}
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close building details"
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-all duration-150 active:scale-[0.97] sm:h-10 sm:w-10 ${outlineBtn(isNight)} ${FOCUS_RING}`}
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border sm:h-10 sm:w-10 ${outlineBtn(isNight)} ${FOCUS_RING}`}
         >
           <X className="h-4 w-4" />
         </button>
@@ -118,7 +118,7 @@ export default function BuildingInfoCard({
       </div>
 
       {walkInfo && (
-        <p className={`mt-3 flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${border}`}>
+        <p className={`mt-3 flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${border} ${isNight ? "bg-white/5" : "bg-brand/[0.04]"}`}>
           <Footprints className={`h-4 w-4 shrink-0 ${isNight ? "text-brand-soft" : "text-brand"}`} aria-hidden="true" />
           <span>
             <strong className="font-semibold">{formatWalkMinutes(walkInfo.seconds)} walk</strong>
@@ -133,7 +133,7 @@ export default function BuildingInfoCard({
           src={details.photo.src}
           alt={details.photo.alt}
           loading="lazy"
-          className={`mt-3 aspect-video w-full rounded-xl border object-cover ${border}`}
+          className={`mt-3 aspect-video w-full rounded-xl border object-cover shadow-[0_6px_18px_-8px_rgba(30,0,10,0.5)] ${border}`}
         />
       )}
 
@@ -207,7 +207,7 @@ export default function BuildingInfoCard({
       {visibleTags.length > 0 && (
         <div className="mt-3.5 flex flex-wrap gap-1.5" aria-label="Also known as">
           {visibleTags.map((t) => (
-            <span key={t} className={`rounded-md border px-2 py-0.5 text-xs ${border} ${muted}`}>
+            <span key={t} className={`rounded-full border px-2.5 py-0.5 text-xs ${border} ${muted}`}>
               {t}
             </span>
           ))}
@@ -231,7 +231,7 @@ export default function BuildingInfoCard({
         <button
           type="button"
           onClick={onFocus}
-          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium transition-all duration-150 active:scale-[0.97] sm:h-9 ${outlineBtn(isNight)} ${FOCUS_RING}`}
+          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium sm:h-9 ${outlineBtn(isNight)} ${FOCUS_RING}`}
         >
           <Crosshair className="h-4 w-4" />
           Focus

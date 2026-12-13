@@ -15,7 +15,7 @@ interface PresenceProps {
  * once `show` turns false it keeps rendering the last version (so it still has its data) as `children(true)`
  * for `exitMs`, then unmounts. Reduced-motion users get an instant unmount.
  */
-export default function Presence({ show, exitMs = 180, children }: PresenceProps) {
+export default function Presence({ show, exitMs = 240, children }: PresenceProps) {
   const [mounted, setMounted] = useState(show);
   const lastRender = useRef(children);
 
