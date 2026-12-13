@@ -13,6 +13,8 @@ interface BottomSheetProps {
   initialSnap?: SheetSnap;
   /** Change this to re-open the sheet at `initialSnap` (e.g. a new building was selected). */
   resetKey?: string | number;
+  /** True while the parent is playing the exit animation (see Presence). */
+  leaving?: boolean;
   children: ReactNode;
 }
 
@@ -39,6 +41,7 @@ export default function BottomSheet({
   desktopClassName,
   initialSnap = "half",
   resetKey,
+  leaving = false,
   children,
 }: BottomSheetProps) {
   const isMobile = useIsMobile();
@@ -103,7 +106,7 @@ export default function BottomSheet({
     return (
       <aside
         aria-label={label}
-        className={`animate-panel-in fixed z-20 flex max-h-[calc(100dvh-7rem)] flex-col overflow-hidden rounded-2xl border ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP} ${desktopClassName}`}
+        className={`${leaving ? "animate-panel-out" : "animate-panel-in"} fixed z-20 flex max-h-[calc(100dvh-7rem)] flex-col overflow-hidden rounded-2xl border ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP} ${desktopClassName}`}
       >
         <div className="overflow-y-auto overscroll-contain p-4">{children}</div>
       </aside>
@@ -115,8 +118,8 @@ export default function BottomSheet({
   return (
     <aside
       aria-label={label}
-      className={`animate-panel-in fixed inset-x-0 bottom-0 z-20 flex flex-col rounded-t-3xl border-x pb-[env(safe-area-inset-bottom)] ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP} ${
-        dragDy === null ? "transition-[height] duration-200 ease-out motion-reduce:transition-none" : ""
+      className={`${leaving ? "animate-sheet-down" : "animate-sheet-up"} fixed inset-x-0 bottom-0 z-20 flex flex-col rounded-t-3xl border-x pb-[env(safe-area-inset-bottom)] ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP} ${
+        dragDy === null ? "transition-[height] duration-[320ms] ease-[var(--ease-out-quart)] motion-reduce:transition-none" : ""
       }`}
       style={{ height }}
     >
