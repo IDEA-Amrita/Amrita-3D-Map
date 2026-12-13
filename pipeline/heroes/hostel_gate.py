@@ -1,15 +1,17 @@
 """Modular hero: entrance gate and security checkpost for the Vasishta / Agasthya / Gauthama hostel zone.
 
 Per the owner: coming from Academic Block 2 down to the road and turning right (west), the hostel
-zone starts with a gate and a security checkpost. Past the junction at u 178 (Agasthya's frame), where
-the road along Gauthama's east side leaves to the south, the gate stands on `way/380829423`, the road
-west towards the Mess and Agasthya, at u 172.5 (carriageway ~4.8 m wide, centred on v ~136.2).
+zone starts with a gate and a security checkpost. Heading out from the hostels towards AB2, both stand
+just after the first road cut - the junction at u 178 (Agasthya's frame) where the road along
+Gauthama's east side leaves to the south: the gate across `way/313120155` at u 185.8 (carriageway
+~4.8 m wide, centred on v ~137.0), before the fork at u 199 where `way/380829424` leaves to the north,
+and the cabin in the corner south of the road, east of the Gauthama road.
 
 - Gate: two square white pillars with salmon-pink bands and caps either side of the carriageway,
   joined overhead by a cross beam (pink band) that is clear of buses and trucks.
 - Boom barrier: striped pedestal on the south kerb with a red/white boom lowered across the road
   and a rest post on the north kerb, just outside (east of) the gate.
-- Security cabin: small white guard room on the south side just inside the gate, with a pink band,
+- Security cabin: small white guard room just past the first road cut (towards AB2), south of the road, with a pink band,
   dark windows on every side, a door facing the road and an overhanging flat roof on a raised plinth.
 
 Everything merges into `STATIC_HeroAccents` (no extra draw call); the cabin plinth is a tree collider.
@@ -27,8 +29,8 @@ from hero_models.geom_helpers import add_box_vc, add_quad_vc, srgb_hex_to_linear
 
 from .yagnavalkya_courts import _Frame, _make_vcol_material
 
-GATE_UV = (172.5, 136.2)  # carriageway centre at the gate, Agasthya frame
-ROAD_DIR_UV = (11.4, 0.7)  # road heading east (back towards the junction) along way/380829423
+GATE_UV = (185.8, 137.0)  # carriageway centre at the gate, Agasthya frame
+ROAD_DIR_UV = (20.9, 1.2)  # road heading east (towards AB2) along way/313120155
 ROAD_Z = 0.23  # campus asphalt sits this far above the terrain
 PILLAR_Y = 3.35  # pillar centres either side of the road axis (asphalt half-width ~2.4 m)
 PILLAR_HW = 0.45
@@ -36,8 +38,12 @@ PILLAR_H = 5.6
 BEAM_Z0, BEAM_Z1 = 4.9, 5.6
 BOOM_X = 1.6  # boom just outside (east of) the gate line
 BOOM_Z = 1.0
-CABIN_X = (-5.6, -2.9)  # along the road, just inside (west of) the gate
-CABIN_Y = (-6.6, -4.2)  # south of the road
+# The cabin stands on its own spot: just past the first road cut as you leave the gate towards AB2 - in the
+# corner south of the road and east of the road that runs south along Gauthama - facing the road.
+CABIN_UV = (189.8, 131.3)
+CABIN_DIR_UV = (20.9, 1.2)  # aligned with the road east of the junction
+CABIN_X = (-1.35, 1.35)
+CABIN_Y = (-1.2, 1.2)  # +y faces the road
 CABIN_H = 2.7
 PLINTH = 0.35
 
@@ -105,6 +111,8 @@ def build_hero(context: dict[str, Any]) -> None:
                rgb(C_DARK), rgb(C_YELLOW), rot_rad=rot)
 
     # --- security cabin ---------------------------------------------------------------------------
+    rot = ah.ROTATION_RAD + math.atan2(CABIN_DIR_UV[1], CABIN_DIR_UV[0])
+    fr = _Frame(*ah.to_xy(*CABIN_UV), rot)
     (xa, xb), (ya, yb) = CABIN_X, CABIN_Y
     corners = [(xa, ya), (xb, ya), (xb, yb), (xa, yb)]
     zs = [ground(x, y) for x, y in corners]
