@@ -163,7 +163,7 @@
       "roof_color": "#CFCAC0",
       "roof_style": "flat"
     },
-    "way/380829758": {"name": "Amrita Pandal", "subtitle": "Open-sided convocation and event hall", "category": "landmark", "floors": 1, "height_m": 8.2, "tags": ["pandal", "convocation hall", "convocation"]},
+    "way/380829758": {"name": "New Auditorium (Pandal)", "subtitle": "Open-sided steel-truss convocation and event hall", "category": "landmark", "floors": 1, "height_m": 8.2, "tags": ["pandal", "pandhal", "new auditorium", "auditorium", "convocation hall", "convocation"]},
     "way/380829760": {"name": "MBA Canteen", "subtitle": "ASB Canteen", "category": "food", "floors": 1, "height_m": 5.0, "tags": ["asb canteen", "canteen"]},
     "way/1080744354": {
       "name": "IT Canteen",
@@ -179,6 +179,7 @@
       ]
     },
     "way/380829415": {
+      "color": "#f8e0d4",
       "name": "Academic Block 3 (AB-3)",
       "subtitle": "School of Computing & International School of Law",
       "category": "academic",

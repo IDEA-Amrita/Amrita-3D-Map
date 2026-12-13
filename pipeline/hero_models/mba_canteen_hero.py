@@ -17,10 +17,12 @@ from campus_frame import south_to_xy
 
 from .facade_kit import Kit, Rect, color
 
-MAIN: Rect = (-6.0, 13.0, 4.0, 24.0)
-ANNEX: Rect = (-3.0, 10.0, 24.0, 31.0)
+# Re-fitted to the Google z21 satellite roof (front dining block u -4.1..15.4, hall to v 24, darker raised north block
+# u -1.8..13.5): about 2 m east of the first photo-based layout.
+MAIN: Rect = (-4.2, 14.8, 4.0, 24.0)
+ANNEX: Rect = (-1.8, 13.3, 24.0, 30.6)
 FOOTPRINT: tuple[tuple[float, float], ...] = (
-    (-6.0, 4.0), (13.0, 4.0), (13.0, 24.0), (10.0, 24.0), (10.0, 31.0), (-3.0, 31.0), (-3.0, 24.0), (-6.0, 24.0),
+    (-4.2, 4.0), (14.8, 4.0), (14.8, 24.0), (13.3, 24.0), (13.3, 30.6), (-1.8, 30.6), (-1.8, 24.0), (-4.2, 24.0),
 )
 # Heights above the floor
 PIER_TOP_M, FASCIA_M, COPING_M, ROOF_M, ANNEX_M = 3.4, 3.9, 5.0, 4.75, 3.3
@@ -29,7 +31,10 @@ SOUTH_BAYS = (("pier", 1.6), ("window", 2.2), ("pier", 2.0), ("window", 2.2), ("
               ("pier", 1.6), ("window", 3.0), ("pier", 1.4))
 SIDE_BAYS = (("pier", 2.0), ("window", 3.2), ("pier", 2.2), ("window", 3.2), ("pier", 2.2), ("window", 3.2),
              ("pier", 4.0))
-PLANTER_CENTRE = (8.0, -0.4)
+# West (ramp) side from the north end: a side door at the top of the white ramp, as in the campus-tour video
+WEST_BAYS = (("pier", 2.0), ("window", 3.2), ("pier", 2.2), ("door", 3.0), ("pier", 2.4), ("window", 3.2),
+             ("pier", 4.0))
+PLANTER_CENTRE = (7.1, -0.4)
 PLANTER_RADII = (5.6, 2.1)
 PLANTER_SIDES = 14
 PLANTER_WALL_M = 0.7
@@ -54,10 +59,11 @@ def build_mba_canteen(
 
     u0, u1, v0, v1 = MAIN
     walls = (((u0, v0), (u1, v0), SOUTH_BAYS), ((u1, v0), (u1, v1), SIDE_BAYS),
-             ((u1, v1), (u0, v1), SOUTH_BAYS), ((u0, v1), (u0, v0), SIDE_BAYS))
+             ((u1, v1), (u0, v1), SOUTH_BAYS), ((u0, v1), (u0, v0), WEST_BAYS))
     for a, b, bays in walls:
         _facade(kit, a, b, bays, z_bottom, z_floor)
     kit.flat(MAIN, z_floor + ROOF_M, color("mba_roof"))
+    _roof_clutter(kit, z_floor)
     _annex(kit, z_bottom, z_floor)
     _front_steps(kit, z_bottom, z_floor)
     _west_ramp(kit, z_bottom, z_floor)
@@ -113,6 +119,17 @@ def _annex(kit: Kit, z_bottom: float, z_floor: float) -> None:
     kit.window_row(ANNEX, "n", z_floor + 1.5, z_floor + 2.4, 3.2, 1.0)
 
 
+def _roof_clutter(kit: Kit, z_floor: float) -> None:
+    """The satellite shows a busy hall roof: ducts, a roof tank and condensing units behind the front fascia."""
+    z = z_floor + ROOF_M
+    kit.box((1.0, 3.6, 12.0, 13.6), z, z + 0.9, color("mba_unit"), color("mba_unit", 0.92))
+    kit.box((7.5, 10.1, 16.5, 18.1), z, z + 0.9, color("mba_unit"), color("mba_unit", 0.92))
+    kit.box((-2.4, 0.2, 18.0, 19.4), z, z + 0.7, color("mba_unit"), color("mba_unit", 0.92))
+    kit.box((11.0, 13.0, 9.5, 11.5), z, z + 1.5, color("mba_tank"), color("mba_tank", 1.15))
+    kit.box((2.2, 9.5, 20.4, 20.9), z, z + 0.35, color("pandal_metal"), color("pandal_metal", 1.1))  # duct run
+    kit.box((5.0, 5.5, 13.6, 20.4), z, z + 0.35, color("pandal_metal"), color("pandal_metal", 1.1))
+
+
 def _front_steps(kit: Kit, z_bottom: float, z_floor: float) -> None:
     door_start = sum(width for _, width in SOUTH_BAYS[:5])
     u0 = MAIN[0] + door_start - 0.3
@@ -123,7 +140,7 @@ def _front_steps(kit: Kit, z_bottom: float, z_floor: float) -> None:
 def _west_ramp(kit: Kit, z_bottom: float, z_floor: float) -> None:
     """White ramp along the west wall with a steel rail."""
     u0, u1 = MAIN[0] - 1.4, MAIN[0] - 0.1
-    low_v, high_v, z_low = 8.0, 17.0, z_floor - 0.22
+    low_v, high_v, z_low = 8.0, 16.8, z_floor - 0.22
     kit.quad([(u0, low_v, z_low), (u1, low_v, z_low), (u1, high_v, z_floor + 0.45), (u0, high_v, z_floor + 0.45)],
              color("mba_white"))
     kit.quad([(u0, high_v, z_bottom), (u0, low_v, z_bottom), (u0, low_v, z_low), (u0, high_v, z_floor + 0.45)],
@@ -146,13 +163,15 @@ def _planter(kit: Kit, terrain: Any) -> None:
     ground = terrain.sample(*south_to_xy(cu, cv))
     top = ground + PLANTER_WALL_M
     for i, (a, b) in enumerate(zip(ring, ring[1:] + ring[:1])):
-        paint = "mba_graffiti" if i % 4 == 0 else "mba_white"
+        paint = "mba_graffiti" if i in (3, 4) else "mba_planter_wall"
         kit.quad([(*a, ground - 0.4), (*b, ground - 0.4), (*b, top), (*a, top)], color(paint))
     inner = [(cu + (u - cu) * 0.92, cv + (v - cv) * 0.85) for u, v in ring]
     for (a, b), (c, d) in zip(zip(ring, ring[1:] + ring[:1]), zip(inner, inner[1:] + inner[:1])):
-        kit.quad([(*a, top), (*b, top), (*d, top + 0.02), (*c, top + 0.02)], color("pandal_ridge"))
+        kit.quad([(*a, top), (*b, top), (*d, top + 0.02), (*c, top + 0.02)], color("mba_granite"))
     kit.polygon(inner, [], top + 0.05, color("lawn_green"))
-    rock = (cu + 2.2, cu + 4.4, cv - 0.7, cv + 0.7)
-    kit.frustum_roof(rock, (rock[0] + 0.5, rock[1] - 0.7, rock[2] + 0.4, rock[3] - 0.25), top, top + 1.1,
-                     color("mba_rock"))
-    kit.flat((rock[0] + 0.5, rock[1] - 0.7, rock[2] + 0.4, rock[3] - 0.25), top + 1.1, color("mba_rock", 1.12))
+    # three-stone boulder cluster at the west end of the lawn (Google photo + tour video)
+    for (du0, du1, dv0, dv1, h) in ((-4.7, -2.9, -0.7, 0.7, 1.1), (-3.2, -1.9, 0.1, 1.2, 0.8), (-5.2, -4.1, -1.2, -0.3, 0.6)):
+        rock = (cu + du0, cu + du1, cv + dv0, cv + dv1)
+        top_rect = (rock[0] + 0.4, rock[1] - 0.5, rock[2] + 0.3, rock[3] - 0.2)
+        kit.frustum_roof(rock, top_rect, top, top + h, color("mba_rock"))
+        kit.flat(top_rect, top + h, color("mba_rock", 1.12))

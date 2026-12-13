@@ -87,14 +87,80 @@ PATH_TAIL_TRIM: dict[str, int] = {
 }
 
 
-def path_coords(feature: dict) -> list:
-    """GeoJSON line coordinates of a path feature with the campus-specific trims applied."""
-    coords = (feature.get("geometry") or {}).get("coordinates") or []
+# OSM paths whose wobbly vertices are replaced by one clean bend: id ->
+#   (a0, a1, b0, b1, radius_m, step_m). The straight line through OSM vertices a0 -> a1 is extended until it meets
+#   the straight line through b0 -> b1; the vertices strictly between a1 and b1 are dropped and the corner is
+#   rounded with a circular arc of `radius_m` (sampled every `step_m`). The legs on both sides stay on their
+#   original lines, so the road joins the rest of the network exactly where it did before.
+PATH_FILLET: dict[str, tuple[int, int, int, int, float, float]] = {
+    # Road along AB-3's East front: five OSM kinks (vertices 2-4) became one straight run + one gentle bend
+    "way/380702781": (1, 2, 4, 5, 45.0, 3.0),
+}
+
+
+def _lonlat_to_xy(coord: list) -> tuple[float, float]:
+    x_east, z_south = latlon_to_local_xz(float(coord[1]), float(coord[0]))
+    return (x_east, -z_south)
+
+
+def _xy_to_lonlat(x: float, y: float) -> list[float]:
+    origin_lat, origin_lon = ORIGIN
+    lat = origin_lat + math.degrees(y / EARTH_RADIUS_M)
+    lon = origin_lon + math.degrees(x / (EARTH_RADIUS_M * math.cos(math.radians(origin_lat))))
+    return [lon, lat]
+
+
+def _fillet_replace(coords: list, spec: tuple[int, int, int, int, float, float]) -> tuple[list, tuple[int, int]]:
+    """Apply a PATH_FILLET spec. Returns (new coords, (first, last) indices of the rebuilt span)."""
+    a0, a1, b0, b1, radius, step = spec
+    pa0, pa1 = _lonlat_to_xy(coords[a0]), _lonlat_to_xy(coords[a1])
+    pb0, pb1 = _lonlat_to_xy(coords[b0]), _lonlat_to_xy(coords[b1])
+    da = (pa1[0] - pa0[0], pa1[1] - pa0[1])
+    db = (pb1[0] - pb0[0], pb1[1] - pb0[1])
+    la, lb = math.hypot(*da), math.hypot(*db)
+    da, db = (da[0] / la, da[1] / la), (db[0] / lb, db[1] / lb)
+    # corner = pa1 + s * da = pb0 + t * db
+    det = da[0] * (-db[1]) - da[1] * (-db[0])
+    if abs(det) < 1e-9:
+        return coords, (a1, a1)
+    rx, ry = pb0[0] - pa1[0], pb0[1] - pa1[1]
+    s = (rx * (-db[1]) - ry * (-db[0])) / det
+    corner = (pa1[0] + s * da[0], pa1[1] + s * da[1])
+    turn = math.atan2(da[0] * db[1] - da[1] * db[0], da[0] * db[0] + da[1] * db[1])  # signed, + = left
+    tan_len = radius * math.tan(abs(turn) / 2.0)
+    t_in = (corner[0] - da[0] * tan_len, corner[1] - da[1] * tan_len)
+    # arc centre sits on the inside of the bend, `radius` from both tangent points
+    side = 1.0 if turn > 0.0 else -1.0
+    centre = (t_in[0] - da[1] * side * radius, t_in[1] + da[0] * side * radius)
+    ang0 = math.atan2(t_in[1] - centre[1], t_in[0] - centre[0])
+    n_arc = max(2, int(math.ceil(radius * abs(turn) / step)))
+    arc = []
+    for k in range(n_arc + 1):
+        ang = ang0 + turn * (k / n_arc)
+        arc.append(_xy_to_lonlat(centre[0] + radius * math.cos(ang), centre[1] + radius * math.sin(ang)))
+    out = list(coords[: a1 + 1]) + arc + list(coords[b1:])
+    return out, (a0, a1 + len(arc) + 1)
+
+
+def reshaped_path(feature: dict) -> tuple[list, tuple[int, int] | None]:
+    """Trimmed/re-drawn coordinates of a path plus the (first, last) index of any PATH_FILLET span."""
+    coords = list((feature.get("geometry") or {}).get("coordinates") or [])
     fid = str(feature.get("id", ""))
+    span = None
+    spec = PATH_FILLET.get(fid)
+    if spec and len(coords) > max(spec[:4]):
+        coords, span = _fillet_replace(coords, spec)
     head = PATH_HEAD_TRIM.get(fid, 0)
     tail = PATH_TAIL_TRIM.get(fid, 0)
     end = len(coords) - tail if tail > 0 else len(coords)
-    return coords[head:end]
+    if span is not None:
+        span = (max(span[0] - head, 0), span[1] - head)
+    return coords[head:end], span
+
+
+def path_coords(feature: dict) -> list:
+    """GeoJSON line coordinates of a path feature with the campus-specific trims / re-draws applied."""
+    return reshaped_path(feature)[0]
 
 
 def overpass_bbox_str() -> str:

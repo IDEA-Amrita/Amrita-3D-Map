@@ -62,8 +62,7 @@ AB3_ROAD_XY: tuple[tuple[float, float], ...] = (
     (-245.0, 258.3),
     (-219.7, 294.7),
     (-234.7, 357.4),
-    (-254.3, 379.7),
-)
+)  # north of here the road is the re-drawn straight run of `config.PATH_FILLET` (black/yellow dashed curbs)
 
 
 class _SiteBuilder:
