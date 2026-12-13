@@ -37,6 +37,7 @@ from .geom_helpers import (
     add_cylinder_vc,
     add_gabled_roof_vc,
     add_hipped_roof_vc,
+    add_quad_vc,
     local_to_world_2d,
     srgb_hex_to_linear_rgba,
 )
@@ -86,7 +87,7 @@ ROOF_HEX = {
     WORKSHOP_N: "#D9D2C3",
     WORKSHOP_MID: "#D6D0C4",
     WORKSHOP_S: "#DCD8CF",
-    AUTOMOTIVE: "#5F7267",
+    AUTOMOTIVE: "#2F6B57",  # dark green profiled metal sheet (ground photo)
     RED_TILE_YARD: "#C4593B",
     **{k: v[0] for k, v in SMALL_SHEDS.items()},
 }
@@ -304,12 +305,7 @@ def build_west_building(
         return verts
 
     if fid == AUTOMOTIVE:
-        verts = industrial_shed(bm, col, terrain, offset_xyz, cx, cy, hx, hy - 2.6, rot, ROOF_HEX[fid], 7.6, 2.6,
-                                doors_face=1, n_doors=3, win_lit_bm=win_lit_bm, win_dark_bm=win_dark_bm, windows=True)
-        lx, ly = local_to_world_2d(cx, cy, 0.0, -(hy - 1.3), rot)
-        verts += industrial_shed(bm, col, terrain, offset_xyz, lx, ly, hx, 1.3, rot, "#D8D5CE", 4.2, 0.0,
-                                 style="flat", doors_face=-1, n_doors=4)
-        return verts
+        return automotive_hall(bm, col, terrain, offset_xyz, cx, cy, hx, hy, rot, win_lit_bm, win_dark_bm)
 
     if fid == RED_TILE_YARD:
         verts = industrial_shed(bm, col, terrain, offset_xyz, cx, cy, hx, hy, rot, ROOF_HEX[fid], 3.8, 2.0,
@@ -333,6 +329,198 @@ def build_west_building(
     style = {"gable": "gable", "hip": "hip", "lean": "lean", "carport": "carport"}[kind]
     return industrial_shed(bm, col, terrain, offset_xyz, cx, cy, hx, hy, rot, roof_hex, eave_h, rise,
                            style=style, doors_face=-1, n_doors=1 if kind in ("gable", "lean") else 0)
+
+
+# --- Amrita Automotive Research & Testing Centre (way/380829419) -----------------------------------------
+# From a ground photo of its long south face (Google Maps, Sep 2019): a tall two-level hall in salmon-pink
+# render, divided into bays by darker peach pilasters and a floor band; two grey roller shutters and a timber
+# door at the west end of the ground floor; upper-level windows under concrete sunshades with small clerestory
+# windows above; the institute's name board on the floor band; a dark green profiled-metal gable roof; a grey
+# paver forecourt in front.
+AUTO_WALL = "#EBCBB9"
+AUTO_TRIM = "#D9A288"
+AUTO_SHUTTER = "#A7A9A6"
+AUTO_DOOR = "#8A5A35"
+AUTO_GLASS = "#2E3B46"
+AUTO_SIGN = "#DCE6EC"
+AUTO_PAVERS = "#9E9B94"
+AUTO_EAVE = 11.0
+AUTO_RISE = 2.6
+AUTO_BAY = 4.6
+AUTO_FLOOR_BAND = (4.6, 5.0)
+AUTO_FORECOURT_D = 8.0
+# Entrance from Fabrication Workshop Rd (Street View, Aug 2026): a paver access road leaves the road and runs
+# up to the forecourt between low grey stone compound walls; on the west corner a post carries a red "AARTC"
+# board with an up arrow and a red "PROJECT OFFICE ->" board under it.
+AUTO_ACCESS_X = 6.0  # access road centre, along the hall's long axis
+AUTO_ACCESS_HW = 2.8
+AUTO_ROAD_Y = -54.6  # local y of the road's north kerb on the access line
+AUTO_WALL_LEN = 11.0
+AUTO_WALL_H = 1.25
+AUTO_STONE = "#8C8A84"
+AUTO_STONE_CAP = "#A9A7A0"
+AUTO_SIGN_RED = "#A3202A"
+AUTO_SIGN_WHITE = "#F4F1EA"
+_SIGN_FONT = {
+    "R": ("11110", "10001", "10001", "11110", "10100", "10010", "10001"),
+    "C": ("01111", "10000", "10000", "10000", "10000", "10000", "01111"),
+    "P": ("11110", "10001", "10001", "11110", "10000", "10000", "10000"),
+    "O": ("01110", "10001", "10001", "10001", "10001", "10001", "01110"),
+    "J": ("00111", "00010", "00010", "00010", "00010", "10010", "01100"),
+    "E": ("11111", "10000", "10000", "11110", "10000", "10000", "11111"),
+    "F": ("11111", "10000", "10000", "11110", "10000", "10000", "10000"),
+    "^": ("00100", "01110", "10101", "00100", "00100", "00100", "00100"),
+    ">": ("00000", "00100", "00010", "11111", "00010", "00100", "00000"),
+}
+
+
+def automotive_hall(
+    bm: bmesh.types.BMesh,
+    col: Any,
+    terrain: Any,
+    offset_xyz: tuple[float, float, float],
+    cx: float, cy: float, hx: float, hy: float, rot: float,
+    win_lit_bm: bmesh.types.BMesh | None,
+    win_dark_bm: bmesh.types.BMesh | None,
+) -> list[tuple[float, float, float]]:
+    """The Automotive hall with its photographed south (-y) facade; the back face repeats the window rows."""
+    ox, oy, oz = offset_xyz
+    z_bot, z_gnd = ground_levels(terrain, cx, cy, hx, hy, rot)
+    verts = industrial_shed(bm, col, terrain, offset_xyz, cx, cy, hx, hy, rot, ROOF_HEX[AUTOMOTIVE], AUTO_EAVE,
+                            AUTO_RISE, wall_hex=AUTO_WALL, z_levels=(z_bot, z_gnd))
+    trim, glass = _rgba(AUTO_TRIM), _rgba(AUTO_GLASS)
+
+    def box(u: float, v: float, z0: float, z1: float, bhx: float, bhy: float, c: Any, top: Any = None) -> None:
+        bx, by = local_to_world_2d(cx, cy, u, v, rot)
+        add_box_vc(bm, col, bx, by, z0, z1, bhx, bhy, c, top or c, rot_rad=rot, offset_xyz=offset_xyz)
+
+    def face_quad(u0: float, u1: float, z0: float, z1: float, c: Any, proud: float = 0.03, side: int = -1) -> None:
+        """Quad on the south (side -1) or north (+1) long face, wound to face outwards."""
+        v = side * (hy + proud)
+        pts = [(u0, z0), (u1, z0), (u1, z1), (u0, z1)] if side < 0 else [(u1, z0), (u0, z0), (u0, z1), (u1, z1)]
+        vs = [bm.verts.new((*(a - b for a, b in zip(local_to_world_2d(cx, cy, u, v, rot), (ox, oy))), z - oz)) for u, z in pts]
+        add_quad_vc(bm, col, vs[0], vs[1], vs[2], vs[3], c)
+
+    zg = z_gnd
+    n_bays = max(4, round(2 * hx / AUTO_BAY))
+    bay = 2 * hx / n_bays
+    # pilasters and the floor band / cornice in the darker peach
+    for i in range(n_bays + 1):
+        box(-hx + i * bay, -hy - 0.12, zg + 0.35, zg + AUTO_EAVE, 0.22, 0.12, trim)
+    box(0.0, -hy - 0.1, zg + AUTO_FLOOR_BAND[0], zg + AUTO_FLOOR_BAND[1], hx + 0.12, 0.1, trim)
+    box(0.0, -hy - 0.12, zg + AUTO_EAVE - 0.45, zg + AUTO_EAVE, hx + 0.15, 0.14, trim)
+    for i in range(n_bays):
+        u0, u1 = -hx + i * bay + 0.3, -hx + (i + 1) * bay - 0.3
+        um = 0.5 * (u0 + u1)
+        # upper level: window under a concrete sunshade, small clerestory window above
+        face_quad(um - 1.0, um + 1.0, zg + 6.2, zg + 8.0, glass)
+        box(um, -hy - 0.35, zg + 8.15, zg + 8.3, 1.25, 0.35, _rgba(AUTO_WALL))
+        face_quad(um - 0.8, um + 0.8, zg + 9.3, zg + 10.0, glass)
+        face_quad(um - 1.0, um + 1.0, zg + 6.2, zg + 8.0, glass, side=1)  # plain back face: same window rows
+        face_quad(um - 0.8, um + 0.8, zg + 9.3, zg + 10.0, glass, side=1)
+        # ground floor at the west end: two roller shutters, then the timber door
+        if i < 2:
+            face_quad(u0 + 0.2, u1 - 0.2, zg + 0.1, zg + 3.9, _rgba(AUTO_SHUTTER))
+            box(um, -hy - 0.12, zg + 3.9, zg + 4.2, 0.5 * (u1 - u0), 0.12, _rgba(AUTO_SHUTTER))
+        elif i == 2:
+            face_quad(um - 0.6, um + 0.6, zg + 0.1, zg + 2.5, _rgba(AUTO_DOOR))
+    # name board on the floor band, a bay east of the door
+    sign_bay = min(3, n_bays - 1)
+    sm = -hx + (sign_bay + 0.5) * bay
+    face_quad(sm - 1.7, sm + 1.7, zg + 5.15, zg + 5.95, _rgba(AUTO_SIGN), proud=0.13)
+    # grey paver forecourt along the facade
+    box(0.0, -hy - 0.5 * AUTO_FORECOURT_D, z_bot + 0.6, zg + 0.06, hx + 1.5, 0.5 * AUTO_FORECOURT_D, _rgba(AUTO_PAVERS))
+    _automotive_entrance(bm, col, terrain, offset_xyz, cx, cy, hy, rot, zg)
+    return verts
+
+
+def _automotive_entrance(bm: bmesh.types.BMesh, col: Any, terrain: Any, offset_xyz: tuple[float, float, float],
+                         cx: float, cy: float, hy: float, rot: float, z_court: float) -> None:
+    """Paver access road from Fabrication Workshop Rd to the forecourt, stone walls and the AARTC sign."""
+    from .vasishta_hero import _FONT
+
+    ox, oy, oz = offset_xyz
+    font = {**_FONT, **_SIGN_FONT}
+
+    def w(u: float, v: float) -> tuple[float, float]:
+        return local_to_world_2d(cx, cy, u, v, rot)
+
+    def vert(u: float, v: float, z: float) -> Any:
+        x, y = w(u, v)
+        return bm.verts.new((x - ox, y - oy, z - oz))
+
+    def ground(u: float, v: float) -> float:
+        return terrain.sample(*w(u, v))
+
+    def box(u: float, v: float, z0: float, z1: float, bhx: float, bhy: float, c: Any, top: Any = None) -> None:
+        bx, by = w(u, v)
+        add_box_vc(bm, col, bx, by, z0, z1, bhx, bhy, c, top or c, rot_rad=rot, offset_xyz=offset_xyz)
+
+    # paver access road, draped in strips (lifted clear of the terrain), meeting the forecourt level at the top
+    pav, edge = _rgba(AUTO_PAVERS), _rgba("#7E7B75")
+    u0, u1 = AUTO_ACCESS_X - AUTO_ACCESS_HW, AUTO_ACCESS_X + AUTO_ACCESS_HW
+    v_top = -hy - AUTO_FORECOURT_D + 0.3
+    n = max(2, round((v_top - AUTO_ROAD_Y) / 5.0))
+    vs = [AUTO_ROAD_Y + (v_top - AUTO_ROAD_Y) * i / n for i in range(n + 1)]
+    zl = [ground(u0, v) + 0.25 for v in vs]
+    zr = [ground(u1, v) + 0.25 for v in vs]
+    zl[-1] = zr[-1] = max(z_court + 0.07, zl[-1], zr[-1])
+    for i in range(n):
+        a, b, c, d = vert(u0, vs[i], zl[i]), vert(u1, vs[i], zr[i]), vert(u1, vs[i + 1], zr[i + 1]), vert(u0, vs[i + 1], zl[i + 1])
+        add_quad_vc(bm, col, a, b, c, d, pav)
+        for uu, zz, flip in ((u0, zl, True), (u1, zr, False)):
+            p0, p1 = vert(uu, vs[i], zz[i] - 0.7), vert(uu, vs[i + 1], zz[i + 1] - 0.7)
+            q0, q1 = vert(uu, vs[i], zz[i]), vert(uu, vs[i + 1], zz[i + 1])
+            if flip:
+                add_quad_vc(bm, col, p1, p0, q0, q1, edge)
+            else:
+                add_quad_vc(bm, col, p0, p1, q1, q0, edge)
+
+    # low grey stone compound walls either side of the mouth, along the road, with short returns up the drive
+    stone, cap = _rgba(AUTO_STONE), _rgba(AUTO_STONE_CAP)
+    vw = AUTO_ROAD_Y + 1.6
+    for sgn in (-1.0, 1.0):
+        ue = AUTO_ACCESS_X + sgn * (AUTO_ACCESS_HW + 0.5)
+        um = ue + sgn * AUTO_WALL_LEN / 2
+        zg = min(ground(ue, vw), ground(ue + sgn * AUTO_WALL_LEN, vw))
+        box(um, vw, zg - 0.5, zg + AUTO_WALL_H, AUTO_WALL_LEN / 2, 0.22, stone, cap)
+        zr2 = min(ground(ue, vw), ground(ue, vw + 5.0))
+        box(ue, vw + 2.5, zr2 - 0.5, zr2 + AUTO_WALL_H, 0.22, 2.5, stone, cap)
+
+    # sign post on the west corner: red AARTC board with an up arrow, PROJECT OFFICE board under it
+    su, sv = AUTO_ACCESS_X - AUTO_ACCESS_HW - 1.6, AUTO_ROAD_Y + 0.9
+    zs = ground(su, sv)
+    post = _rgba("#2B2D30")
+    for du in (-0.7, 0.7):
+        box(su + du, sv, zs - 0.3, zs + 2.75, 0.04, 0.04, post)
+    red, white = _rgba(AUTO_SIGN_RED), _rgba(AUTO_SIGN_WHITE)
+    box(su, sv - 0.06, zs + 2.0, zs + 2.75, 1.05, 0.03, red)
+    box(su, sv - 0.06, zs + 1.42, zs + 1.92, 0.88, 0.03, red)
+
+    def text(t: str, z0: float, z1: float, u_mid: float) -> None:
+        px = (z1 - z0) / 7.0
+        cols = len(t) * 6 - 1
+        ustart = u_mid - cols * px / 2.0
+        v = sv - 0.1
+        for i, ch in enumerate(t):
+            for r, row in enumerate(font[ch]):
+                c = 0
+                while c < 5:
+                    if row[c] != "1":
+                        c += 1
+                        continue
+                    e = c
+                    while e < 5 and row[e] == "1":
+                        e += 1
+                    ua, ub = ustart + (i * 6 + c) * px, ustart + (i * 6 + e) * px
+                    zt = z1 - r * px
+                    q = [vert(ua, v, zt - px), vert(ub, v, zt - px), vert(ub, v, zt), vert(ua, v, zt)]
+                    add_quad_vc(bm, col, q[0], q[1], q[2], q[3], white)  # faces the road (-y)
+                    c = e
+
+    text("AARTC^", zs + 2.2, zs + 2.56, su)
+    text("PROJECT OFFICE", zs + 1.66, zs + 1.79, su)
+    text(">", zs + 1.48, zs + 1.6, su)
 
 
 def append_water_tank(bm: Any, col: Any, x: float, y: float, z: float, offset_xyz: tuple[float, float, float]) -> None:
