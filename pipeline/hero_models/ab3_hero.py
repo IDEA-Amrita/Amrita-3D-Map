@@ -152,20 +152,21 @@ def append_ab3_hero_details(
     del win_lit_bm, win_dark_bm
     rot = AB3_EAST_ROT
     ox, oy, oz = offset_xyz
-    c_cream = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_cream"])
+    c_cream = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_salmon"])  # Jul 2026 Maps photo: walls repainted salmon-pink
     c_white = srgb_hex_to_linear_rgba(HERO_PALETTE["stucco_white"])
     c_orange = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_orange"])
     c_tile = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_roof_tile"])
     c_panel = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_rust_panel"])
     c_glass = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_glass_blue"])
     c_recess = srgb_hex_to_linear_rgba(HERO_PALETTE["portico_dark"])
-    c_baluster = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_baluster_shadow"])
+    c_baluster = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_jali_dark"])
     c_step = srgb_hex_to_linear_rgba(HERO_PALETTE["sandstone_plinth"])
     c_stone = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_garden_stone"])
     c_lawn = srgb_hex_to_linear_rgba(HERO_PALETTE["lawn_green"])
     c_hedge = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_hedge_green"])
     c_maroon = srgb_hex_to_linear_rgba(HERO_PALETTE["amrita_maroon"])
     c_solar = srgb_hex_to_linear_rgba(HERO_PALETTE["solar_panel"])
+    c_solar_line = srgb_hex_to_linear_rgba("#7F8A98")
 
     n_floors = 4
     step_h = max(2.6, (z_eave - z_plinth) / n_floors)
@@ -204,8 +205,13 @@ def append_ab3_hero_details(
     z_tower = z_eave + step_h + 0.3
     _box(0.0, tly, _ground(0.0, tf) - 2.2, z_tower, AB3_TOWER_HX, thy, c_cream)
     for side in (-1.0, 1.0):
-        _box(side * (AB3_TOWER_HX - 0.55), tly - 0.12, _ground(side * 5.0, tf) - 2.2, z_tower + 0.25, 0.6, thy + 0.12, c_orange)
-    _box(0.0, tly, z_tower - 0.35, z_tower, AB3_TOWER_HX + 0.3, thy + 0.3, c_orange)
+        _box(side * (AB3_TOWER_HX - 0.55), tly - 0.12, _ground(side * 5.0, tf) - 2.2, z_tower + 0.25, 0.6, thy + 0.12, c_white)
+        # fluted pilaster: shaded grooves down the white pier (photo: fluted pilasters flank the tower)
+        for k in (-0.3, 0.0, 0.3):
+            _box(side * (AB3_TOWER_HX - 0.55) + k, tf - 0.2, _ground(side * 5.0, tf) - 1.0, z_tower, 0.04, 0.03, c_baluster)
+    # projecting white hip cornice under the jali parapet, with the small pediment over the arch
+    _box(0.0, tly - 0.3, z_tower - 0.6, z_tower - 0.1, AB3_TOWER_HX + 0.9, thy + 0.9, c_white)
+    _box(0.0, tly, z_tower - 0.35, z_tower, AB3_TOWER_HX + 0.3, thy + 0.3, c_white)
     _balustrade(0.0, tly, z_tower, AB3_TOWER_HX + 0.05, thy + 0.05, 0.9)
     # Small square blue windows flanking the glass on every floor
     for side in (-1.0, 1.0):
@@ -217,8 +223,8 @@ def append_ab3_hero_details(
     g_z0 = z_plinth + step_h * 1.05
     g_spring = z_eave + 0.2
     for side in (-1.0, 1.0):
-        _box(side * (g_hx + 0.3), tf - 0.06, g_z0 - 0.3, g_spring, 0.3, 0.08, c_orange)
-    _box(0.0, tf - 0.06, g_z0 - 0.35, g_z0, g_hx + 0.6, 0.08, c_orange)
+        _box(side * (g_hx + 0.3), tf - 0.06, g_z0 - 0.3, g_spring, 0.3, 0.08, c_white)
+    _box(0.0, tf - 0.06, g_z0 - 0.35, g_z0, g_hx + 0.6, 0.08, c_white)
     _box(0.0, tf - 0.05, g_z0, g_spring, g_hx, 0.06, c_glass)
     # Smooth semicircular glass head (triangle fan) + orange arch ring, both facing outward East (-ly)
     arch_segs = 12
@@ -239,8 +245,11 @@ def append_ab3_hero_details(
             _v(r_out * math.cos(a0), ring_face, g_spring + r_out * math.sin(a0)),
             _v(r_out * math.cos(a1), ring_face, g_spring + r_out * math.sin(a1)),
             _v(r_in * math.cos(a1), ring_face, g_spring + r_in * math.sin(a1)),
-            c_orange,
+            c_white,
         )
+    # small triangular pediment capping the arch ring
+    ped_z = g_spring + r_out + 0.1
+    add_tri_vc(bm, col_layer, (_v(-1.5, ring_face - 0.02, ped_z), _v(1.5, ring_face - 0.02, ped_z), _v(0.0, ring_face - 0.02, ped_z + 1.1)), c_white)
     for fl in range(2, 5):
         zf = z_plinth + fl * step_h
         if zf < g_spring - 0.3:
@@ -255,6 +264,16 @@ def append_ab3_hero_details(
             _lean_to(lx0, lx1, 0.0, 1.3, z_plinth + fl * step_h + 0.15, 0.6)
         _lean_to(lx0, lx1, 0.0, 1.35, z_top + 0.15, 0.62)
         _balustrade(side * (AB3_TOWER_HX + AB3_END_LX0) * 0.5, 0.15, z_top + 0.1, (AB3_END_LX0 - AB3_TOWER_HX) * 0.5, 0.14)
+        # Stepped terraces (Maps photo, front elevation): the lower floors push out in cantilevered balconies with a
+        # white jali parapet, so the wings climb in steps towards the tower instead of a flat wall
+        t_cx, t_hx = side * (AB3_TOWER_HX + AB3_END_LX0) * 0.5, (AB3_END_LX0 - AB3_TOWER_HX) * 0.5 - 0.15
+        for fl, dep in ((2, 2.6), (3, 1.4)):
+            z0 = z_plinth + fl * step_h
+            _box(t_cx, -dep * 0.5, z0 - 0.34, z0 + 0.03, t_hx, dep * 0.5, c_white, emit_bottom=True)
+            _box(t_cx, -dep + 0.12, z0 + 0.03, z0 + 1.05, t_hx, 0.12, c_white)
+            _box(t_cx, -dep - 0.01, z0 + 0.3, z0 + 0.85, t_hx - 0.3, 0.03, c_baluster)
+            for sx in (-1.0, 1.0):
+                _box(t_cx + sx * (t_hx - 0.12), -dep * 0.5, z0 + 0.03, z0 + 1.05, 0.12, dep * 0.5, c_white)
         # Recessed upper-floor setback pavilion beside the tower (stepped silhouette in the photos)
         px = side * 9.8
         _box(px, 4.6, z_top - 0.1, z_top + 3.0, 3.6, 2.6, c_cream, c_white)
@@ -373,13 +392,25 @@ def append_ab3_hero_details(
         _parapet((lx0, ly0), (lx0, d), (1.0, 0.0), z_top + 0.15)
         _parapet((lx1, ly0), (lx1, d), (-1.0, 0.0), z_top + 0.15)
 
-    # Light wells: orange tile rims around each opening (seen as orange frames from above)
+    # Light wells: the real roof shows a broad terracotta Mangalore-tile funnel (mitred hip, ~2 m per side) sloping
+    # down into each dark opening (z-up from Google z20 top view: tile band ~2-3.5 m wide, opening only ~2 m).
+    def _tile_funnel(x0: float, x1: float, y0: float, y1: float, dx: float, dy: float, z_hi: float, drop: float) -> None:
+        z_lo = z_hi - drop
+        dx = min(dx, (x1 - x0) * 0.5 - 0.9)
+        dy = min(dy, (y1 - y0) * 0.5 - 0.9)
+        outer = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        inner = [(x0 + dx, y0 + dy), (x1 - dx, y0 + dy), (x1 - dx, y1 - dy), (x0 + dx, y1 - dy)]
+        for k in range(4):
+            k2 = (k + 1) % 4
+            add_quad_vc(bm, col_layer, _v(*inner[k2], z_lo), _v(*inner[k], z_lo), _v(*outer[k], z_hi), _v(*outer[k2], z_hi), c_tile)
+        # thin white coping on the roof-level rim so the tile band reads against the grey slab
+        for k in range(4):
+            k2 = (k + 1) % 4
+            (ax, ay), (bx, by) = outer[k], outer[k2]
+            _box((ax + bx) * 0.5, (ay + by) * 0.5, z_hi - 0.02, z_hi + 0.12, max(0.1, abs(bx - ax) * 0.5), max(0.1, abs(by - ay) * 0.5), c_white)
+
     for x0, x1, y0, y1 in AB3_LIGHT_WELLS:
-        for a_, b_, n_ in (
-            ((x0, y0), (x1, y0), (0.0, 1.0)), ((x0, y1), (x1, y1), (0.0, -1.0)),
-            ((x0, y0), (x0, y1), (1.0, 0.0)), ((x1, y0), (x1, y1), (-1.0, 0.0)),
-        ):
-            _lean_edge(a_, b_, n_, 0.75, z_top + 0.2, 0.42)
+        _tile_funnel(x0, x1, y0, y1, 2.15, 2.3, z_top + 0.2, 1.15)
 
     # Central court: broad tile roofs along both long edges, narrow tile rims elsewhere
     court = AB3_CENTRAL_COURT
@@ -388,7 +419,7 @@ def append_ab3_hero_details(
         ln = math.hypot(bx - ax, by - ay)
         n_in = (-(by - ay) / ln, (bx - ax) / ln)
         is_long = abs(ay - by) < 1e-6 and ln > 20.0
-        _lean_edge((ax, ay), (bx, by), n_in, 3.0 if is_long else 0.75, z_top + 0.25, 1.1 if is_long else 0.42)
+        _lean_edge((ax, ay), (bx, by), n_in, 3.8 if is_long else 1.6, z_top + 0.25, 1.4 if is_long else 0.75, c_tile)
 
     # Solar arrays in columns
     for x0, x1, y0, y1, cols in AB3_SOLAR_ARRAYS:
@@ -397,6 +428,13 @@ def append_ab3_hero_details(
         for c in range(cols):
             cx_ = x0 + w * 0.5 + c * (w + gap)
             _box(cx_, (y0 + y1) * 0.5, z_top - 0.05, z_top + 0.5, w * 0.5, (y1 - y0) * 0.5, c_solar)
+            # pale frame lines between the rows of panel tables (Google z20 shows a ~1.7 m row pitch)
+            n_rows = max(2, int((y1 - y0) / 1.7))
+            pitch = (y1 - y0) / n_rows
+            for r in range(1, n_rows):
+                yy = y0 + r * pitch
+                add_quad_vc(bm, col_layer, _v(cx_ - w * 0.5, yy - 0.07, z_top + 0.515), _v(cx_ + w * 0.5, yy - 0.07, z_top + 0.515),
+                            _v(cx_ + w * 0.5, yy + 0.07, z_top + 0.515), _v(cx_ - w * 0.5, yy + 0.07, z_top + 0.515), c_solar_line)
 
     # Raised skylight box on the West block
     sx0, sx1, sy0, sy1 = AB3_WEST_SKYLIGHT

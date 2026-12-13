@@ -45,6 +45,10 @@ PORCH: Rect = (-31.5, -22.5, -35.0, -24.5)
 PORCH_EAVE_M = 5.0
 PORCH_RISE_M = 2.7
 PORCH_OVERHANG_M = 0.9
+# Main entrance: glazed double doors in the south wall under the porch (official tour + Maps photos)
+ENTRANCE_D = 39.6  # door centre, metres along the south wall from its west end
+ENTRANCE_BAYS: tuple[float, float] = (36.0, 43.2)  # window bays removed from the ground floor
+ENTRANCE_STEP_RISE_M = 0.17
 WINDOW_PITCH_M = 3.4
 WINDOW_W_M = 1.8
 CORNER_PILASTER_M = 0.75
@@ -106,9 +110,12 @@ def build_asb(
     z_roof = z_floor + FLOORS * FLOOR_STEP_M
 
     outer = _outline()
+    south_wall = ((OUTER[0], OUTER[2]), (OUTER[1], OUTER[2]))
     for a, b in zip(outer, outer[1:] + outer[:1]):
-        _outer_wall(kit, a, b, z_bottom, z_floor, z_roof)
+        _outer_wall(kit, a, b, z_bottom, z_floor, z_roof, ENTRANCE_BAYS if (a, b) == south_wall else None)
+    _entrance(kit, terrain, z_floor)
     _west_sign(kit, z_floor)
+    _south_sign(kit, z_floor)
     court = _ring(COURT, clockwise=True)
     for a, b in zip(court, court[1:] + court[:1]):
         _verandah_wall(kit, a, b, z_floor, z_roof)
@@ -142,7 +149,8 @@ def _chajja(kit: Kit, a, b, d0: float, d1: float, z_wall: float, depth: float = 
     kit.strip(a, b, d0, d1, z_low - 0.12, z_low, color("asb_chajja_edge"), proud=depth)
 
 
-def _outer_wall(kit: Kit, a, b, z_bottom: float, z_floor: float, z_roof: float) -> None:
+def _outer_wall(kit: Kit, a, b, z_bottom: float, z_floor: float, z_roof: float,
+                door_bays: tuple[float, float] | None = None) -> None:
     """White wall: grey plinth, orange corner pilasters and coping, an orange chajja over every floor's
     windows, thin orange floor lines and slim orange pilasters every two bays on the long runs."""
     length = math.dist(a, b)
@@ -167,9 +175,15 @@ def _outer_wall(kit: Kit, a, b, z_bottom: float, z_floor: float, z_roof: float) 
             kit.strip(a, b, mid - 0.16, mid + 0.16, z_base, z_top - 0.28, color("asb_pilaster"), proud=0.08)
     for level in range(FLOORS):
         za = z_floor + level * FLOOR_STEP_M
+        gap = door_bays if level == 0 else None
         for d in bays:
+            if gap and gap[0] <= d <= gap[1]:
+                continue  # the entrance replaces these ground-floor windows
             kit.strip_window(a, b, d - WINDOW_W_M / 2.0, d + WINDOW_W_M / 2.0, za + 1.0, za + 2.4, proud=0.08)
-        if bays:
+        if bays and gap:
+            _chajja(kit, a, b, cp + 0.05, gap[0] - 0.9, za + 2.78)
+            _chajja(kit, a, b, gap[1] + 0.9, length - cp - 0.05, za + 2.78)
+        elif bays:
             _chajja(kit, a, b, cp + 0.05, length - cp - 0.05, za + 2.78)
 
 
@@ -181,6 +195,19 @@ def _west_sign(kit: Kit, z_floor: float) -> None:
     kit.strip(a, b, d0, d1, z0, z0 + 1.05, color("asb_sign"), proud=0.18)
     kit.strip(a, b, d0 + 0.35, d0 + 1.0, z0 + 0.2, z0 + 0.85, color("asb_cream"), proud=0.2)  # crest
     kit.strip(a, b, d0 + 1.3, d1 - 0.4, z0 + 0.55, z0 + 0.8, color("asb_cream"), proud=0.2)  # lettering
+
+
+def _south_sign(kit: Kit, z_floor: float) -> None:
+    """Red "AMRITA School of Business" board with the green accreditation tile on the south (ASB Road) face,
+    first-floor band beside the stair tower, as in the official campus tour and the Maps photos."""
+    a, b = (OUTER[0], OUTER[2]), (OUTER[1], OUTER[2])
+    d0, d1 = 15.5, 24.5
+    z0 = z_floor + FLOOR_STEP_M + 0.15
+    kit.strip(a, b, d0, d1, z0, z0 + 1.35, color("asb_sign"), proud=0.2)
+    kit.strip(a, b, d0 + 0.4, d0 + 1.4, z0 + 0.25, z0 + 1.1, color("asb_cream"), proud=0.22)      # crest
+    kit.strip(a, b, d0 + 1.8, d1 - 2.4, z0 + 0.75, z0 + 1.05, color("asb_cream"), proud=0.22)     # AMRITA
+    kit.strip(a, b, d0 + 1.8, d1 - 3.4, z0 + 0.3, z0 + 0.55, color("asb_cream", 0.9), proud=0.22)  # School of Business
+    kit.strip(a, b, d1 - 1.7, d1 - 0.5, z0 + 0.25, z0 + 1.1, color("asb_hedge"), proud=0.22)      # green tile
 
 
 def _verandah_wall(kit: Kit, a, b, z_floor: float, z_roof: float) -> None:
@@ -214,11 +241,66 @@ def _roofs(kit: Kit, z: float) -> None:
     kit.flat((EAST_RECESS_U, u1, EAST_RECESS_V_N, cv1), z, color("ab4_concrete"))
     for rect in CORNER_ROOFS:
         kit.flat(rect, z + 0.02, color("asb_cream", 0.92))
-    for rect in SOLAR:
-        kit.solar_rows(rect, z, pitch=2.6, depth=1.5)
+    # Google z20: the east wing carries ~16 tight rows of two panel columns split by a walkway; the south block four
+    # longer rows. (Rows were 2.6 m apart before.)
+    east = SOLAR[0]
+    mid_u = (east[0] + east[1]) / 2.0
+    for rect in ((east[0], mid_u - 0.4, east[2], east[3]), (mid_u + 0.4, east[1], east[2], east[3])):
+        kit.solar_rows(rect, z, pitch=1.75, depth=1.15)
+    kit.solar_rows(SOLAR[1], z, pitch=2.3, depth=1.4)
+    # NE stair-tower roof: its own small panel group inside the parapet
+    tu0, tu1, tv0, tv1 = ROOF_BOX
+    kit.solar_rows((tu0 + 1.0, tu1 - 1.0, tv0 + 1.2, tv1 - 1.2), z + 2.85, pitch=1.5, depth=1.0)
+    # SW corner block: long rectangular roof skylight with a pale rim, and a grey roof tank on the west wing
+    kit.box((-65.0, -57.5, -19.6, -18.2), z, z + 0.4, color("asb_cream"), color("asb_cream", 0.95))
+    kit.flat((-64.6, -57.9, -19.3, -18.5), z + 0.41, color("asb_sky"))
+    kit.box((-64.2, -61.4, -4.6, -2.2), z, z + 0.95, color("pandal_metal"), color("pandal_metal", 1.08))
     kit.box(ROOF_BOX, z, z + 2.6, color("asb_wall"), color("asb_cream"))
     kit.box((ROOF_BOX[0] - 0.1, ROOF_BOX[1] + 0.1, ROOF_BOX[2] - 0.1, ROOF_BOX[3] + 0.1), z + 2.6, z + 2.85,
             color("asb_coping"), color("asb_cream"))
+
+
+def _entrance(kit: Kit, terrain: Any, z_floor: float) -> None:
+    """Main entrance on the south face under the porch: cream portal, glazed double doors with side-lights and
+    a transom, a landing and stone steps down to the drive."""
+    a, b = (OUTER[0], OUTER[2]), (OUTER[1], OUTER[2])
+    dc = ENTRANCE_D
+    frame, glass = color("asb_cream"), color("asb_sky")
+    # portal: two fluted pilasters, deep lintel and a coping cap
+    for sign in (-1.0, 1.0):
+        d = dc + sign * 2.55
+        _pilaster(kit, a, b, d - 0.3, d + 0.3, z_floor, z_floor + 3.5, 0.34, frame)
+    kit.strip(a, b, dc - 2.85, dc + 2.85, z_floor + 3.1, z_floor + 3.6, frame, proud=0.46)
+    kit.strip(a, b, dc - 2.95, dc + 2.95, z_floor + 3.6, z_floor + 3.72, color("asb_coping"), proud=0.56)
+    # dark recess behind the leaves, then the glass: two door leaves flanked by side-lights, transom above
+    kit.strip(a, b, dc - 2.25, dc + 2.25, z_floor, z_floor + 3.1, color("asb_column"), proud=0.04)
+    for lo, hi in ((-2.15, -0.06), (0.06, 2.15)):
+        kit.strip(a, b, dc + lo, dc + hi, z_floor + 0.12, z_floor + 2.55, glass, proud=0.1)
+    kit.strip(a, b, dc - 2.15, dc + 2.15, z_floor + 2.7, z_floor + 3.0, glass, proud=0.1)
+    # white frame: outer stiles, centre meeting stile, rails and the two leaf dividers
+    for d0, d1 in ((-2.25, -2.1), (-0.06, 0.06), (2.1, 2.25)):
+        kit.strip(a, b, dc + d0, dc + d1, z_floor, z_floor + 3.1, frame, proud=0.14)
+    for z0, z1 in ((z_floor, z_floor + 0.12), (z_floor + 2.55, z_floor + 2.7), (z_floor + 3.0, z_floor + 3.1)):
+        kit.strip(a, b, dc - 2.25, dc + 2.25, z0, z1, frame, proud=0.14)
+    for d in (-1.05, 1.05):
+        kit.strip(a, b, dc + d - 0.04, dc + d + 0.04, z_floor + 2.7, z_floor + 3.0, frame, proud=0.14)
+    for d in (-0.4, 0.4):  # door pulls
+        kit.strip(a, b, dc + d - 0.03, dc + d + 0.03, z_floor + 0.95, z_floor + 1.3, color("asb_brass"), proud=0.2)
+    # landing + steps from the road surface up to the finished floor
+    u_c, v_wall = a[0] + dc, a[1]
+    half = 2.9
+    ground = terrain.sample(*south_to_xy(u_c, v_wall - 3.2)) + 0.23
+    n = max(1, int(math.ceil((z_floor - ground) / ENTRANCE_STEP_RISE_M)))
+    riser = (z_floor - ground) / n
+    for k in range(n):
+        depth = 1.3 + 0.42 * k
+        kit.box((u_c - half, u_c + half, v_wall - depth, v_wall), ground - 0.3, z_floor - k * riser,
+                color("asb_plinth"), color("asb_cream", 0.88))
+    # low cheek walls either side of the steps
+    for sign in (-1.0, 1.0):
+        u = u_c + sign * (half + 0.2)
+        kit.box((u - 0.2, u + 0.2, v_wall - (1.3 + 0.42 * (n - 1)) - 0.2, v_wall), ground - 0.3, z_floor + 0.75,
+                color("asb_plinth"), color("asb_coping"))
 
 
 def _porch(kit: Kit, z_bottom: float, z_floor: float) -> None:
@@ -246,11 +328,14 @@ def _court_garden(kit: Kit, terrain: Any) -> None:
     z = terrain.sample(*south_to_xy((cu0 + cu1) / 2.0, (cv0 + cv1) / 2.0)) + 0.06
     kit.flat(COURT, z, color("lawn_green"))
     cu, cv = -46.8, 5.7
-    kit.flat((cu - 0.9, cu + 0.9, cv0, cv1), z + 0.02, color("sandstone_plinth"))
-    kit.flat((cu0, cu1, cv - 0.9, cv + 0.9), z + 0.02, color("sandstone_plinth"))
+    kit.flat((cu - 1.1, cu + 1.1, cv0, cv1), z + 0.02, color("asb_paving"))
+    kit.flat((cu0, cu1, cv - 1.1, cv + 1.1), z + 0.02, color("asb_paving"))
     bed = [(cu + COURT_BED_RADIUS_M * math.cos(i * math.pi / 4.0), cv + COURT_BED_RADIUS_M * math.sin(i * math.pi / 4.0))
            for i in range(8)]
     kit.polygon(bed, [], z + 0.05, color("asb_hedge"))
+    kit.frustum_roof((cu - 1.0, cu + 1.0, cv - 0.8, cv + 0.8), (cu - 0.5, cu + 0.5, cv - 0.4, cv + 0.4), z + 0.05, z + 0.95,
+                     color("asb_boulder"))
+    kit.flat((cu - 0.5, cu + 0.5, cv - 0.4, cv + 0.4), z + 0.95, color("asb_boulder", 1.1))
 
 
 def append_asb_driveway_planter(
