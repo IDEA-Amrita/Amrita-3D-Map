@@ -33,6 +33,7 @@ import MapNavigationControls, {
   type ContinuousNavField,
 } from "./MapNavigationControls";
 import OnboardingHints from "./OnboardingHints";
+import PointerEffects from "./PointerEffects";
 import Presence from "./Presence";
 import SearchBar from "./SearchBar";
 import SettingsMenu, { type TextScale } from "./SettingsMenu";
@@ -991,6 +992,8 @@ export default function CampusMapShell() {
         </Presence>
 
         <Toast toast={toast} isNight={isNight} onDone={clearToast} />
+
+        <PointerEffects />
 
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
           {announcement}

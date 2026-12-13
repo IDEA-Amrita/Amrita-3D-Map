@@ -654,7 +654,7 @@ export default function CameraRig({
       ref={controlsRef}
       makeDefault
       enableDamping
-      dampingFactor={0.12}
+      dampingFactor={0.09}
       rotateSpeed={0.62}
       zoomSpeed={1.05}
       panSpeed={1.0}

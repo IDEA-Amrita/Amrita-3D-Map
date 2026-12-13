@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { PANEL_CAP, PANEL_SHADOW, panelCls, useIsMobile } from "@/lib/ui";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { PANEL_CAP, PANEL_SHADOW, panelCls, useIsMobile, useReducedMotion } from "@/lib/ui";
+import { SPRINGS, VelocityTracker, animateSpring, projectMomentum, rubberband } from "@/lib/spring";
 
 export type SheetSnap = "peek" | "half" | "full";
 
@@ -19,6 +20,8 @@ interface BottomSheetProps {
 }
 
 const SNAP_ORDER: SheetSnap[] = ["peek", "half", "full"];
+/** Extra height kept below the screen while moving, so overshoot is pure translation (no relayout). */
+const MOTION_SLACK = 140;
 
 function snapHeight(snap: SheetSnap, vh: number): number {
   if (snap === "peek") {
@@ -31,9 +34,32 @@ function snapHeight(snap: SheetSnap, vh: number): number {
   return Math.max(vh * 0.52, vh - 176);
 }
 
+/** Fastest release speed we honour (px/s): roughly a hard thumb flick. Keeps synthetic/glitchy input sane. */
+const MAX_FLICK = 2600;
+
+/** 1:1 between peek and full; increasingly resisted past either end (drag and spring overshoot alike). */
+function resist(value: number, vh: number): number {
+  const min = snapHeight("peek", vh);
+  const max = snapHeight("full", vh);
+  if (value > max) {
+    return max + rubberband(value - max, vh * 0.18);
+  }
+  if (value < min) {
+    return min - rubberband(min - value, min);
+  }
+  return value;
+}
+
+function nextSnap(s: SheetSnap): SheetSnap {
+  return SNAP_ORDER[(SNAP_ORDER.indexOf(s) + 1) % SNAP_ORDER.length];
+}
+
 /**
- * Mobile: a swipeable bottom sheet with peek / half / full snap points (drag the handle, or tap it to
- * cycle). Desktop: the same content in a floating card. The sheet never traps focus; the map stays usable.
+ * Mobile: a swipeable bottom sheet with peek / half / full snap points (drag the handle, or tap it to cycle).
+ * Motion is physical: the sheet follows the finger 1:1, rubber-bands past its limits, and on release projects
+ * the flick's momentum to pick a snap, then springs there starting from the finger's velocity. While moving,
+ * only `transform` changes (compositor-only); the real height is committed once the spring comes to rest.
+ * Desktop: the same content in a floating card. The sheet never traps focus; the map stays usable.
  */
 export default function BottomSheet({
   label,
@@ -45,83 +71,199 @@ export default function BottomSheet({
   children,
 }: BottomSheetProps) {
   const isMobile = useIsMobile();
+  const reducedMotion = useReducedMotion();
   const [snap, setSnap] = useState<SheetSnap>(initialSnap);
-  const [dragDy, setDragDy] = useState<number | null>(null);
+  const sheetRef = useRef<HTMLElement | null>(null);
+  const snapRef = useRef<SheetSnap>(initialSnap);
+  /** Visible height while moving; null when resting at `snapRef`. */
+  const visibleRef = useRef<number | null>(null);
+  const stopSpringRef = useRef<(() => void) | null>(null);
+  const dragRef = useRef<{ startY: number; startVisible: number; moved: boolean } | null>(null);
+  const trackerRef = useRef(new VelocityTracker());
   const [lastKey, setLastKey] = useState(resetKey);
-  const startY = useRef(0);
-  const [vh, setVh] = useState(800);
 
+  // A different building re-opens the sheet at its initial snap (derived during render, no effect needed).
   if (resetKey !== lastKey) {
     setLastKey(resetKey);
     setSnap(initialSnap);
   }
 
-  useEffect(() => {
-    const update = () => setVh(window.innerHeight);
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
+  /** Show `visible` px of sheet using translation only. */
+  const paint = useCallback((visible: number) => {
+    const el = sheetRef.current;
+    if (!el) {
+      return;
+    }
+    const total = snapHeight("full", window.innerHeight) + MOTION_SLACK;
+    el.style.height = `${total}px`;
+    el.style.transform = `translate3d(0, ${Math.max(0, total - Math.max(0, visible))}px, 0)`;
   }, []);
 
+  /** Commit the resting height and drop the transform (one layout, after motion ends). */
+  const settle = useCallback((target: SheetSnap) => {
+    visibleRef.current = null;
+    const el = sheetRef.current;
+    if (!el) {
+      return;
+    }
+    el.style.height = `${snapHeight(target, window.innerHeight)}px`;
+    el.style.transform = "";
+  }, []);
+
+  /** Spring the sheet to `target` from where it is now (or `from`), carrying the gesture's velocity. */
+  const springTo = useCallback(
+    (target: SheetSnap, velocity = 0, from?: number) => {
+      stopSpringRef.current?.();
+      // Read the starting point *before* retargeting: at rest the sheet sits at the previous snap.
+      const start = from ?? visibleRef.current ?? snapHeight(snapRef.current, window.innerHeight);
+      const to = snapHeight(target, window.innerHeight);
+      snapRef.current = target;
+      if (reducedMotion) {
+        settle(target);
+        return;
+      }
+      visibleRef.current = start;
+      paint(start);
+      stopSpringRef.current = animateSpring({
+        from: start,
+        to,
+        velocity,
+        spring: Math.abs(velocity) > 200 ? SPRINGS.flick : SPRINGS.sheet,
+        onUpdate: (v) => {
+          // Overshoot past the first/last snap meets the same rubber-band as a drag would.
+          const shown = resist(v, window.innerHeight);
+          visibleRef.current = shown;
+          paint(shown);
+        },
+        onRest: () => {
+          stopSpringRef.current = null;
+          settle(target);
+        },
+      });
+    },
+    [paint, settle, reducedMotion],
+  );
+
+  const animateTo = useCallback(
+    (target: SheetSnap, velocity = 0) => {
+      springTo(target, velocity);
+      setSnap(target);
+    },
+    [springTo],
+  );
+
+  // Entrance: rise from the bottom edge on the sheet spring (mobile only).
+  useLayoutEffect(() => {
+    if (!isMobile) {
+      return;
+    }
+    springTo(snapRef.current, 0, 0);
+    return () => stopSpringRef.current?.();
+    // Mount / switch-to-mobile only: later snap changes are started by the gesture handlers or the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMobile]);
+
+  // Snap changed from outside a gesture (new building selected): spring there from the current position.
+  useLayoutEffect(() => {
+    if (isMobile && snap !== snapRef.current) {
+      springTo(snap);
+    }
+  }, [snap, isMobile, springTo]);
+
+  // Keep the resting height right when the viewport changes (rotation, browser chrome).
+  useEffect(() => {
+    if (!isMobile) {
+      return;
+    }
+    const onResize = () => {
+      if (visibleRef.current === null && !dragRef.current) {
+        settle(snapRef.current);
+      }
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [isMobile, settle]);
+
+  // Hand over to the CSS exit animation.
+  useEffect(() => {
+    if (leaving) {
+      stopSpringRef.current?.();
+    }
+  }, [leaving]);
+
   const onPointerDown = useCallback((e: React.PointerEvent) => {
-    startY.current = e.clientY;
-    setDragDy(0);
+    stopSpringRef.current?.();
+    stopSpringRef.current = null;
+    const startVisible = visibleRef.current ?? snapHeight(snapRef.current, window.innerHeight);
+    dragRef.current = { startY: e.clientY, startVisible, moved: false };
+    trackerRef.current.reset();
+    trackerRef.current.add(startVisible);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }, []);
 
   const onPointerMove = useCallback(
     (e: React.PointerEvent) => {
-      if (dragDy === null) {
+      const drag = dragRef.current;
+      if (!drag) {
         return;
       }
-      setDragDy(e.clientY - startY.current);
+      const dy = e.clientY - drag.startY;
+      if (Math.abs(dy) > 6) {
+        drag.moved = true;
+      }
+      const raw = drag.startVisible - dy;
+      const visible = resist(raw, window.innerHeight);
+      trackerRef.current.add(raw);
+      visibleRef.current = visible;
+      paint(visible);
     },
-    [dragDy],
+    [paint],
   );
 
   const onPointerUp = useCallback(() => {
-    if (dragDy === null) {
+    const drag = dragRef.current;
+    if (!drag) {
       return;
     }
-    const current = snapHeight(snap, vh) - dragDy;
-    if (Math.abs(dragDy) < 6) {
-      // Treat as a tap: cycle peek -> half -> full -> peek
-      setSnap((s) => SNAP_ORDER[(SNAP_ORDER.indexOf(s) + 1) % SNAP_ORDER.length]);
-    } else {
-      let best: SheetSnap = snap;
-      let bestD = Infinity;
-      for (const s of SNAP_ORDER) {
-        const d = Math.abs(snapHeight(s, vh) - current);
-        if (d < bestD) {
-          bestD = d;
-          best = s;
-        }
-      }
-      setSnap(best);
+    dragRef.current = null;
+    if (!drag.moved) {
+      // A tap cycles peek -> half -> full -> peek.
+      animateTo(nextSnap(snapRef.current));
+      return;
     }
-    setDragDy(null);
-  }, [dragDy, snap, vh]);
+    const vh = window.innerHeight;
+    const velocity = Math.max(-MAX_FLICK, Math.min(MAX_FLICK, trackerRef.current.velocity()));
+    const current = visibleRef.current ?? drag.startVisible;
+    // Where the flick would naturally coast to; the nearest snap to *that* wins (iOS behaviour).
+    const projected = current + projectMomentum(velocity, 0.99);
+    let best: SheetSnap = snapRef.current;
+    let bestD = Infinity;
+    for (const s of SNAP_ORDER) {
+      const d = Math.abs(snapHeight(s, vh) - projected);
+      if (d < bestD) {
+        bestD = d;
+        best = s;
+      }
+    }
+    animateTo(best, velocity);
+  }, [animateTo]);
 
   if (!isMobile) {
     return (
       <aside
         aria-label={label}
-        className={`${leaving ? "animate-panel-out" : "animate-panel-in"} fixed z-20 flex max-h-[calc(100dvh-7rem)] flex-col overflow-hidden rounded-2xl border ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP} ${desktopClassName}`}
+        className={`${leaving ? "animate-panel-out" : "animate-panel-in"} glass-tilt fixed z-20 flex max-h-[calc(100dvh-7rem)] flex-col overflow-hidden rounded-2xl border ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP} ${desktopClassName}`}
       >
         <div className="overflow-y-auto overscroll-contain p-4">{children}</div>
       </aside>
     );
   }
 
-  const height = Math.max(120, Math.min(vh * 0.92, snapHeight(snap, vh) - (dragDy ?? 0)));
-
   return (
     <aside
+      ref={sheetRef}
       aria-label={label}
-      className={`${leaving ? "animate-sheet-down" : "animate-sheet-up"} fixed inset-x-0 bottom-0 z-20 flex flex-col rounded-t-[1.75rem] border-x pb-[env(safe-area-inset-bottom)] ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP} ${
-        dragDy === null ? "transition-[height] duration-[520ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none" : ""
-      }`}
-      style={{ height }}
+      className={`${leaving ? "animate-sheet-down" : ""} fixed inset-x-0 bottom-0 z-20 flex flex-col rounded-t-[1.75rem] border-x pb-[env(safe-area-inset-bottom)] will-change-transform ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
     >
       <button
         type="button"
@@ -134,7 +276,7 @@ export default function BottomSheet({
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            setSnap((s) => SNAP_ORDER[(SNAP_ORDER.indexOf(s) + 1) % SNAP_ORDER.length]);
+            animateTo(nextSnap(snapRef.current));
           }
         }}
         className="group flex h-7 w-full shrink-0 touch-none cursor-grab items-center justify-center active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-brand"

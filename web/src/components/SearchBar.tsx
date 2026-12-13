@@ -217,7 +217,7 @@ export default function SearchBar({
                 setHighlightedIdx(0);
                 inputRef.current?.focus();
               }}
-              className={`hover-red mr-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${FOCUS_RING} ${
+              className={`hover-glow mr-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${FOCUS_RING} ${
                 isNight ? "text-slate-300" : "text-slate-600"
               }`}
             >
@@ -237,7 +237,7 @@ export default function SearchBar({
             setIsOpen(false);
             onOpenDirections();
           }}
-          className={`inline-flex h-12 shrink-0 items-center gap-1.5 rounded-2xl border px-3.5 text-[0.9375rem] font-semibold lift hover-red sm:h-11 ${FOCUS_RING} ${PANEL_SHADOW} ${BRAND_BAR}`}
+          className={`inline-flex h-12 shrink-0 items-center gap-1.5 rounded-2xl border px-3.5 text-[0.9375rem] font-semibold lift magnetic hover-glow sm:h-11 ${FOCUS_RING} ${PANEL_SHADOW} ${BRAND_BAR}`}
         >
           <Navigation className="h-4 w-4" />
           <span className="hidden sm:inline">Directions</span>
@@ -258,8 +258,8 @@ export default function SearchBar({
                 onCategoryChange(pill.value);
                 setHighlightedIdx(0);
               }}
-              className={`lift inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[0.875rem] font-medium ${PANEL_SHADOW} ${FOCUS_RING} ${
-                active ? "brand-fill border-white/20 text-white" : `hover-red ${panelCls(isNight)}`
+              className={`lift magnetic inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[0.875rem] font-medium ${PANEL_SHADOW} ${FOCUS_RING} ${
+                active ? "brand-fill border-white/20 text-white" : `hover-glow ${panelCls(isNight)}`
               }`}
             >
               {dot && <span className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10" style={{ backgroundColor: dot }} aria-hidden="true" />}
@@ -334,7 +334,7 @@ export default function SearchBar({
                   aria-selected={isHighlighted}
                   onMouseEnter={() => setHighlightedIdx(idx)}
                   onClick={() => commitSelection(b)}
-                  className={`hover-red-soft flex min-h-12 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left sm:min-h-11 ${
+                  className={`hover-glow-soft flex min-h-12 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left sm:min-h-11 ${
                     isHighlighted
                       ? isNight
                         ? "bg-brand-soft/15 text-white"

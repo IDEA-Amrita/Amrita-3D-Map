@@ -54,7 +54,7 @@ export default function OnboardingHints({ isNight, leaving, onDismiss }: Onboard
         role="dialog"
         aria-modal="true"
         aria-labelledby="onboarding-title"
-        className={`${leaving ? "animate-panel-out" : "animate-panel-in"} w-full max-w-sm rounded-3xl border p-5 ${PANEL_SHADOW} ${panelCls(isNight)}`}
+        className={`${leaving ? "animate-panel-out" : "animate-panel-in"} glass-tilt w-full max-w-sm rounded-3xl border p-5 ${PANEL_SHADOW} ${panelCls(isNight)}`}
       >
         <h2 id="onboarding-title" className="text-lg font-semibold tracking-tight">
           Welcome to the 3D campus

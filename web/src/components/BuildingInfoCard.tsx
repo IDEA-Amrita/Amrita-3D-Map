@@ -61,7 +61,7 @@ export default function BuildingInfoCard({
   ).slice(0, 8);
   const places = (building.places ?? []).filter((p) => p.name !== building.name);
   const sectionTitle = `mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] ${muted}`;
-  const actionBtn = `inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium transition-all duration-150 active:scale-[0.97] sm:h-10 ${FOCUS_RING}`;
+  const actionBtn = `inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium sm:h-10 ${FOCUS_RING}`;
 
   return (
     <BottomSheet
@@ -89,7 +89,7 @@ export default function BuildingInfoCard({
           type="button"
           onClick={onClose}
           aria-label="Close building details"
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-all duration-150 active:scale-[0.97] sm:h-10 sm:w-10 ${outlineBtn(isNight)} ${FOCUS_RING}`}
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border sm:h-10 sm:w-10 ${outlineBtn(isNight)} ${FOCUS_RING}`}
         >
           <X className="h-4 w-4" />
         </button>
@@ -231,7 +231,7 @@ export default function BuildingInfoCard({
         <button
           type="button"
           onClick={onFocus}
-          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium transition-all duration-150 active:scale-[0.97] sm:h-9 ${outlineBtn(isNight)} ${FOCUS_RING}`}
+          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium sm:h-9 ${outlineBtn(isNight)} ${FOCUS_RING}`}
         >
           <Crosshair className="h-4 w-4" />
           Focus

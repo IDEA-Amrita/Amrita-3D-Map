@@ -75,8 +75,8 @@ export default function MapNavigationControls({
 
   const btnCls = `flex h-10 w-10 touch-none sm:h-8 sm:w-8 items-center justify-center rounded-lg select-none focus-visible:outline-2 focus-visible:outline-brand ${
     isNight
-      ? "hover-red text-slate-200"
-      : "hover-red text-slate-700"
+      ? "magnetic hover-glow text-slate-200"
+      : "magnetic hover-glow text-slate-700"
   }`;
 
   return (
@@ -130,8 +130,8 @@ export default function MapNavigationControls({
           onClick={onAlignNorth}
           className={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-brand md:h-7 md:w-7 ${
             isNight
-              ? "hover-red bg-white/10 text-brand-soft"
-              : "hover-red bg-brand/8 text-brand"
+              ? "hover-glow bg-white/10 text-brand-soft"
+              : "hover-glow bg-brand/8 text-brand"
           }`}
         >
           <div
@@ -182,7 +182,7 @@ export default function MapNavigationControls({
           aria-label="Reset view to the whole campus"
           title="Reset view"
           onClick={onResetView}
-          className={`hover-red flex h-10 items-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium ${PANEL_SHADOW} focus-visible:outline-2 focus-visible:outline-brand sm:h-9 ${shellCls}`}
+          className={`magnetic hover-glow flex h-10 items-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium ${PANEL_SHADOW} focus-visible:outline-2 focus-visible:outline-brand sm:h-9 ${shellCls}`}
         >
           <Home className="h-4 w-4" />
           <span className="max-md:sr-only">Reset view</span>

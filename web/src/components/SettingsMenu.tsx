@@ -40,7 +40,7 @@ function Switch({
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className={`hover-red-soft flex min-h-11 w-full items-center justify-between rounded-xl px-2 text-sm font-medium ${FOCUS_RING}`}
+      className={`hover-glow-soft flex min-h-11 w-full items-center justify-between rounded-xl px-2 text-sm font-medium ${FOCUS_RING}`}
     >
       <span>{label}</span>
       <span
@@ -102,7 +102,7 @@ export default function SettingsMenu({
                 className={`min-h-10 rounded-xl border px-3 text-[0.8125rem] font-medium ${FOCUS_RING} ${
                   active
                     ? "brand-fill border-transparent text-white"
-                    : `hover-red ${border}`
+                    : `hover-glow ${border}`
                 }`}
               >
                 {item.label}
@@ -148,7 +148,7 @@ export default function SettingsMenu({
               aria-checked={textScale === s}
               onClick={() => onTextScale(s)}
               className={`min-h-10 rounded-lg font-medium ${FOCUS_RING} ${s === "large" ? "text-base" : "text-sm"} ${
-                textScale === s ? "brand-fill text-white" : "hover-red"
+                textScale === s ? "brand-fill text-white" : "hover-glow"
               }`}
             >
               {s === "normal" ? "Normal" : "Large"}
@@ -161,7 +161,7 @@ export default function SettingsMenu({
         <button
           type="button"
           onClick={onShowHelp}
-          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[0.8125rem] font-medium ${border} ${FOCUS_RING} hover-red`}
+          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[0.8125rem] font-medium ${border} ${FOCUS_RING} hover-glow`}
         >
           <HelpCircle className="h-4 w-4" aria-hidden="true" />
           How to move
@@ -169,7 +169,7 @@ export default function SettingsMenu({
         <button
           type="button"
           onClick={onShowAbout}
-          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[0.8125rem] font-medium ${border} ${FOCUS_RING} hover-red`}
+          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[0.8125rem] font-medium ${border} ${FOCUS_RING} hover-glow`}
         >
           <Info className="h-4 w-4" aria-hidden="true" />
           About

@@ -124,7 +124,7 @@ export default function TourOverlay({
     <aside
       aria-label={tour.title}
       aria-roledescription="guided tour"
-      className={`${leaving ? "animate-panel-out" : "animate-panel-in"} fixed bottom-3 left-3 right-3 z-30 rounded-2xl border p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:bottom-4 md:left-1/2 md:right-auto md:w-[480px] md:-translate-x-1/2 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
+      className={`${leaving ? "animate-panel-out" : "animate-panel-in"} glass-tilt fixed bottom-3 left-3 right-3 z-30 rounded-2xl border p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:bottom-4 md:left-1/2 md:right-auto md:w-[480px] md:-translate-x-1/2 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -202,7 +202,7 @@ export default function TourOverlay({
           type="button"
           disabled={isFirst}
           onClick={() => go(currentIndex - 1)}
-          className={`inline-flex h-11 items-center gap-1 rounded-xl border px-3 text-[0.8125rem] font-medium transition-all duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 sm:h-10 ${outlineBtn(isNight)} ${FOCUS_RING}`}
+          className={`inline-flex h-11 items-center gap-1 rounded-xl border px-3 text-[0.8125rem] font-medium disabled:pointer-events-none disabled:opacity-40 sm:h-10 ${outlineBtn(isNight)} ${FOCUS_RING}`}
         >
           <ChevronLeft className="h-4 w-4" />
           Previous
@@ -210,7 +210,7 @@ export default function TourOverlay({
         <button
           type="button"
           onClick={() => (isLast ? onExit() : go(currentIndex + 1))}
-          className={`inline-flex h-11 items-center gap-1 rounded-xl px-4 text-[0.8125rem] font-semibold transition-all duration-150 active:scale-[0.97] sm:h-10 ${PRIMARY_BTN}`}
+          className={`inline-flex h-11 items-center gap-1 rounded-xl px-4 text-[0.8125rem] font-semibold sm:h-10 ${PRIMARY_BTN}`}
         >
           {isLast ? "Finish tour" : "Next stop"}
           {!isLast && <ChevronRight className="h-4 w-4" />}

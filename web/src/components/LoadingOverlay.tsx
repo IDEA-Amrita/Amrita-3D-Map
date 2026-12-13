@@ -98,6 +98,7 @@ export default function LoadingOverlay({
     <div
       aria-live="polite"
       aria-hidden={isExiting}
+      data-parallax-root
       className={`fixed inset-0 z-50 flex flex-col items-center justify-center px-4 ${
         isExiting ? "pointer-events-none" : ""
       }`}
@@ -122,6 +123,9 @@ export default function LoadingOverlay({
           style={{
             background:
               "radial-gradient(circle, rgba(212, 38, 92, 0.36) 0%, rgba(163, 19, 63, 0.10) 52%, transparent 72%)",
+            // Far layer: drifts with the pointer (set by PointerEffects; 0 on touch / reduced motion).
+            translate: "calc(var(--plx, 0) * 28px) calc(var(--ply, 0) * 22px)",
+            transition: "translate 900ms var(--ease-smooth)",
           }}
         />
         <div
@@ -129,6 +133,9 @@ export default function LoadingOverlay({
           style={{
             background:
               "radial-gradient(circle, rgba(234, 180, 92, 0.24) 0%, rgba(208, 114, 58, 0.08) 54%, transparent 74%)",
+            // Opposite drift reads as depth between the two glows.
+            translate: "calc(var(--plx, 0) * -22px) calc(var(--ply, 0) * -18px)",
+            transition: "translate 900ms var(--ease-smooth)",
           }}
         />
       </div>
@@ -148,8 +155,10 @@ export default function LoadingOverlay({
           transform: isExiting
             ? "translate3d(0, -12px, 0) scale(0.985)"
             : "translate3d(0, 0, 0) scale(1)",
+          // Near layer: a slight counter-shift against the glows.
+          translate: "calc(var(--plx, 0) * -7px) calc(var(--ply, 0) * -5px)",
           transition:
-            "opacity 380ms cubic-bezier(0.23, 1, 0.32, 1), transform 380ms cubic-bezier(0.23, 1, 0.32, 1)",
+            "opacity 380ms cubic-bezier(0.23, 1, 0.32, 1), transform 380ms cubic-bezier(0.23, 1, 0.32, 1), translate 700ms var(--ease-smooth)",
         }}
       >
         {/* Official Amrita Vishwa Vidyapeetham vector logotype (white reverse variant) */}

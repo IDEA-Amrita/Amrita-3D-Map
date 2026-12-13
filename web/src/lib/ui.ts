@@ -15,20 +15,14 @@ export function subtleBorder(isNight: boolean): string {
   return isNight ? "border-white/10" : "border-slate-900/8";
 }
 
-export function ghostBtn(isNight: boolean): string {
-  return isNight
-    ? "hover-red-soft text-slate-100"
-    : "hover-red-soft text-slate-800";
-}
-
 export function outlineBtn(isNight: boolean): string {
   return isNight
-    ? "lift hover-red border-white/15 bg-white/6 text-slate-100"
-    : "lift hover-red border-slate-900/10 bg-white/60 text-slate-800 shadow-[0_1px_2px_rgba(30,0,10,0.06)]";
+    ? "lift hover-glow border-white/15 bg-white/6 text-slate-100"
+    : "lift hover-glow border-slate-900/10 bg-white/60 text-slate-800 shadow-[0_1px_2px_rgba(30,0,10,0.06)]";
 }
 
 export const PRIMARY_BTN =
-  "lift brand-fill text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+  "lift magnetic brand-fill text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 export const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 /** Layered depth: lit top edge, a tight contact shadow and a wide soft one. */
 export const PANEL_SHADOW =
@@ -38,7 +32,7 @@ export const PANEL_CAP = "border-t-[3px] border-t-brand";
 /** Maroon glass for the toolbar and the Directions button (same by day and night). */
 export const BRAND_BAR = "brand-glass border text-white";
 export const BRAND_BAR_BTN =
-  "lift hover-red text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white";
+  "lift magnetic hover-glow text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white";
 
 function subscribeMedia(query: string) {
   return (cb: () => void) => {
