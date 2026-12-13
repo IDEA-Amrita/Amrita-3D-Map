@@ -29,9 +29,9 @@
     "namedBuildings": 56,
     "bridges": 2,
     "inspectables": 139,
-    "trees": 4383,
-    "palms": 627,
-    "canopy": 3756,
+    "trees": 4384,
+    "palms": 629,
+    "canopy": 3755,
     "overtureBuildings": 41,
     "overturePlaces": 17,
     "unmatchedPois": 2
@@ -72,7 +72,8 @@
           "category": "academic",
           "rawCategory": "campus_building"
         }
-      ]
+      ],
+      "nearestNodeId": 849
     },
     {
       "id": "way/380702789",
@@ -110,7 +111,8 @@
           "category": "academic",
           "rawCategory": "college_university"
         }
-      ]
+      ],
+      "nearestNodeId": 63
     },
     {
       "id": "way/380829415",
@@ -138,10 +140,10 @@
       "heightM": 14.4,
       "center": [
         -335.611,
-        24.091,
+        24.096,
         -398.365
       ],
-      "boundingRadius": 69.56,
+      "boundingRadius": 69.57,
       "latLon": [
         10.906279,
         76.89753
@@ -152,7 +154,8 @@
         "building": "university",
         "name": "Academic Block 3 - International school of Law"
       },
-      "subtitle": "School of Computing & International School of Law"
+      "subtitle": "School of Computing & International School of Law",
+      "nearestNodeId": 157
     },
     {
       "id": "custom/academic-block-4",
@@ -185,7 +188,8 @@
         76.904261
       ],
       "rawTags": {},
-      "subtitle": "Amrita School of Artificial Intelligence"
+      "subtitle": "Amrita School of Artificial Intelligence",
+      "nearestNodeId": 784
     },
     {
       "id": "way/1256941484",
@@ -217,7 +221,8 @@
         "building": "yes",
         "name": "Adithi Bhavanam",
         "tourism": "hostel"
-      }
+      },
+      "nearestNodeId": 142
     },
     {
       "id": "custom/aerospace-labs-south",
@@ -251,7 +256,8 @@
         76.904378
       ],
       "rawTags": {},
-      "subtitle": "Department of Aerospace & Mechanical Engineering"
+      "subtitle": "Department of Aerospace & Mechanical Engineering",
+      "nearestNodeId": 438
     },
     {
       "id": "way/380925379",
@@ -287,7 +293,8 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Department of Aerospace Engineering — Aircraft Training Hangar (MiG-23 & Kamov-25)"
+      "subtitle": "Department of Aerospace Engineering — Aircraft Training Hangar (MiG-23 & Kamov-25)",
+      "nearestNodeId": 767
     },
     {
       "id": "way/380829421",
@@ -316,7 +323,8 @@
         "building": "yes",
         "name": "Agasthya Bhavanam",
         "tourism": "hostel"
-      }
+      },
+      "nearestNodeId": 120
     },
     {
       "id": "way/380829422",
@@ -348,7 +356,8 @@
         "building": "university",
         "fast_food": "cafeteria",
         "name": "Agastya/Gautama Bhavanam Mess"
-      }
+      },
+      "nearestNodeId": 309
     },
     {
       "id": "way/380702842",
@@ -387,7 +396,8 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "General Store, 24h Pharmacy, Medical Aid & Student Amenities"
+      "subtitle": "General Store, 24h Pharmacy, Medical Aid & Student Amenities",
+      "nearestNodeId": 718
     },
     {
       "id": "way/531394576",
@@ -425,7 +435,8 @@
         "name": "Shrine",
         "religion": "hindu"
       },
-      "subtitle": "Campus Temple Shrine & Prayer Courtyard"
+      "subtitle": "Campus Temple Shrine & Prayer Courtyard",
+      "nearestNodeId": 924
     },
     {
       "id": "way/380829419",
@@ -454,7 +465,8 @@
       "rawTags": {
         "building": "university",
         "name": "Amrita Automative Research & Testing Centre"
-      }
+      },
+      "nearestNodeId": 326
     },
     {
       "id": "way/380829427",
@@ -491,7 +503,8 @@
         "operator": "Amrita Vishwa Vidyapeetham University",
         "tourism": "guest_house"
       },
-      "subtitle": "University Guest House, Rotunda Lobby, Conference Suites & Terraced Garden"
+      "subtitle": "University Guest House, Rotunda Lobby, Conference Suites & Terraced Garden",
+      "nearestNodeId": 951
     },
     {
       "id": "overture/db73729f-7f9",
@@ -526,40 +539,8 @@
         "source": "Google Open Buildings",
         "overture_id": "db73729f-7f9d-42a6-8513-db2af17af452"
       },
-      "subtitle": "3-Storey Transit Rooms & Visiting Parents' Accommodation"
-    },
-    {
-      "id": "way/380829758",
-      "meshName": "BLDG_way_380829758",
-      "name": "Amrita Pandal",
-      "source": "osm",
-      "isNamed": true,
-      "category": "landmark",
-      "tags": [
-        "pandal",
-        "convocation hall",
-        "convocation",
-        "university",
-        "landmark"
-      ],
-      "departments": [],
-      "floors": 1,
-      "heightM": 8.2,
-      "center": [
-        219.987,
-        9.3,
-        -202.743
-      ],
-      "boundingRadius": 53.25,
-      "latLon": [
-        10.904521,
-        76.902613
-      ],
-      "rawTags": {
-        "building": "university",
-        "name": "Auditorium"
-      },
-      "subtitle": "Open-sided convocation and event hall"
+      "subtitle": "3-Storey Transit Rooms & Visiting Parents' Accommodation",
+      "nearestNodeId": 380
     },
     {
       "id": "way/380829759",
@@ -596,7 +577,8 @@
           "category": "academic",
           "rawCategory": "college_university"
         }
-      ]
+      ],
+      "nearestNodeId": 646
     },
     {
       "id": "way/380925370",
@@ -625,7 +607,8 @@
       "rawTags": {
         "building": "university",
         "name": "Amriteshwari Hall"
-      }
+      },
+      "nearestNodeId": 424
     },
     {
       "id": "way/380926301",
@@ -665,7 +648,8 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Student Activity Center, Parcel Pickup Zone & Car Park Precinct"
+      "subtitle": "Student Activity Center, Parcel Pickup Zone & Car Park Precinct",
+      "nearestNodeId": 946
     },
     {
       "id": "way/380829426",
@@ -694,7 +678,8 @@
         "building": "yes",
         "leisure": "fitness_centre",
         "name": "Aroyga Sadhanam - Boys Gym"
-      }
+      },
+      "nearestNodeId": 133
     },
     {
       "id": "overture/5d5587c9-1c1",
@@ -728,7 +713,8 @@
         "source": "Google Open Buildings",
         "overture_id": "5d5587c9-1c13-43d5-aa0d-bb46bfcdd6ac"
       },
-      "subtitle": "Ashram Store & Utility Cottage along Store Shortcut"
+      "subtitle": "Ashram Store & Utility Cottage along Store Shortcut",
+      "nearestNodeId": 933
     },
     {
       "id": "way/546394566",
@@ -761,7 +747,8 @@
       "rawTags": {
         "building": "residential"
       },
-      "subtitle": "Mata Amritanandamayi Math — Amrita Ashram Office & Quarters"
+      "subtitle": "Mata Amritanandamayi Math — Amrita Ashram Office & Quarters",
+      "nearestNodeId": 918
     },
     {
       "id": "way/546394567",
@@ -793,7 +780,8 @@
       "rawTags": {
         "building": "residential"
       },
-      "subtitle": "Amrita Ashram Staff Quarters & Two-Wheeler Shed"
+      "subtitle": "Amrita Ashram Staff Quarters & Two-Wheeler Shed",
+      "nearestNodeId": 920
     },
     {
       "id": "custom/bhrigu-bhavanam",
@@ -821,7 +809,8 @@
         76.905922
       ],
       "rawTags": {},
-      "subtitle": "Boys hostel north of Kashyapa Bhavanam"
+      "subtitle": "Boys hostel north of Kashyapa Bhavanam",
+      "nearestNodeId": 775
     },
     {
       "id": "way/380702809",
@@ -855,7 +844,8 @@
         "building": "university",
         "name": "Central Kitchen"
       },
-      "subtitle": "Campus Central Dining Kitchen & Stores"
+      "subtitle": "Campus Central Dining Kitchen & Stores",
+      "nearestNodeId": 721
     },
     {
       "id": "way/380702810",
@@ -887,7 +877,8 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Steam Cooking & Kitchen Service Wing"
+      "subtitle": "Steam Cooking & Kitchen Service Wing",
+      "nearestNodeId": 721
     },
     {
       "id": "way/380702790",
@@ -918,7 +909,8 @@
         "building": "yes",
         "name": "Central Library",
         "operator": "Amrita Vishwa Vidyapeetham University"
-      }
+      },
+      "nearestNodeId": 64
     },
     {
       "id": "way/380926299",
@@ -969,7 +961,8 @@
           "category": "admin",
           "rawCategory": "medical_supply_store"
         }
-      ]
+      ],
+      "nearestNodeId": 871
     },
     {
       "id": "way/380829757",
@@ -998,7 +991,8 @@
       "rawTags": {
         "building": "university",
         "name": "Corporate and Industry Relations"
-      }
+      },
+      "nearestNodeId": 208
     },
     {
       "id": "way/531088134",
@@ -1032,7 +1026,8 @@
         "leisure": "fitness_centre",
         "name": "Amrita Boys Gym"
       },
-      "subtitle": "Campus Gym & Physical Education Office"
+      "subtitle": "Campus Gym & Physical Education Office",
+      "nearestNodeId": 22
     },
     {
       "id": "way/380829418",
@@ -1061,7 +1056,8 @@
       "rawTags": {
         "building": "university",
         "name": "Fabrication workshop"
-      }
+      },
+      "nearestNodeId": 338
     },
     {
       "id": "way/380702791",
@@ -1091,7 +1087,8 @@
         "building": "yes",
         "name": "Gargi Bhavanam",
         "tourism": "hostel"
-      }
+      },
+      "nearestNodeId": 287
     },
     {
       "id": "way/380829420",
@@ -1129,7 +1126,8 @@
           "category": "academic",
           "rawCategory": "college_university"
         }
-      ]
+      ],
+      "nearestNodeId": 114
     },
     {
       "id": "overture/ad2c8b1e-452",
@@ -1163,7 +1161,8 @@
         "source": "Google Open Buildings",
         "overture_id": "ad2c8b1e-4529-400d-ac09-c3382889a713"
       },
-      "subtitle": "Guest House Dining Hall & Rear Service Wing (East Block)"
+      "subtitle": "Guest House Dining Hall & Rear Service Wing (East Block)",
+      "nearestNodeId": 608
     },
     {
       "id": "overture/5f45283a-f87",
@@ -1197,7 +1196,8 @@
         "source": "Google Open Buildings",
         "overture_id": "5f45283a-f873-47ee-981a-8081e0fe54fd"
       },
-      "subtitle": "Guest House Kitchen & Rear Service Wing"
+      "subtitle": "Guest House Kitchen & Rear Service Wing",
+      "nearestNodeId": 608
     },
     {
       "id": "way/380829429",
@@ -1226,7 +1226,8 @@
       "rawTags": {
         "building": "university",
         "name": "Hostel"
-      }
+      },
+      "nearestNodeId": 353
     },
     {
       "id": "way/1080744354",
@@ -1260,7 +1261,8 @@
         "building": "yes",
         "name": "IT Canteen"
       },
-      "subtitle": "AB-2 IT Canteen: single-storey dining hall with garden seating"
+      "subtitle": "AB-2 IT Canteen: single-storey dining hall with garden seating",
+      "nearestNodeId": 794
     },
     {
       "id": "way/380925373",
@@ -1292,7 +1294,8 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Yagnavalkya Bhavanam dining hall"
+      "subtitle": "Yagnavalkya Bhavanam dining hall",
+      "nearestNodeId": 477
     },
     {
       "id": "way/380926300",
@@ -1329,7 +1332,8 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "1-Floor Machine Shop & Production Sheds"
+      "subtitle": "1-Floor Machine Shop & Production Sheds",
+      "nearestNodeId": 876
     },
     {
       "id": "way/546394562",
@@ -1359,7 +1363,8 @@
         "amenity": "restaurant",
         "building": "yes",
         "name": "Main Canteen"
-      }
+      },
+      "nearestNodeId": 424
     },
     {
       "id": "way/380702807",
@@ -1401,7 +1406,8 @@
           "category": "hostel",
           "rawCategory": "hostel"
         }
-      ]
+      ],
+      "nearestNodeId": 838
     },
     {
       "id": "way/380829760",
@@ -1420,21 +1426,22 @@
       "floors": 1,
       "heightM": 5.0,
       "center": [
-        181.909,
+        183.779,
         7.7,
-        -216.865
+        -217.199
       ],
-      "boundingRadius": 20.51,
+      "boundingRadius": 19.72,
       "latLon": [
-        10.904648,
-        76.902264
+        10.904651,
+        76.902281
       ],
       "rawTags": {
         "amenity": "restaurant",
         "building": "yes",
         "name": "MBA Canteen"
       },
-      "subtitle": "ASB Canteen"
+      "subtitle": "ASB Canteen",
+      "nearestNodeId": 643
     },
     {
       "id": "way/380925380",
@@ -1473,7 +1480,8 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Robotics, Automation, Mechatronics & Instrumentation Labs"
+      "subtitle": "Robotics, Automation, Mechatronics & Instrumentation Labs",
+      "nearestNodeId": 262
     },
     {
       "id": "way/380925368",
@@ -1503,7 +1511,45 @@
         "building:levels": "3",
         "name": "Nachiketas Bhavanam",
         "tourism": "hostel"
-      }
+      },
+      "nearestNodeId": 431
+    },
+    {
+      "id": "way/380829758",
+      "meshName": "BLDG_way_380829758",
+      "name": "New Auditorium (Pandal)",
+      "source": "osm",
+      "isNamed": true,
+      "category": "landmark",
+      "tags": [
+        "pandal",
+        "pandhal",
+        "new auditorium",
+        "auditorium",
+        "convocation hall",
+        "convocation",
+        "university",
+        "landmark"
+      ],
+      "departments": [],
+      "floors": 1,
+      "heightM": 8.2,
+      "center": [
+        220.759,
+        9.3,
+        -202.864
+      ],
+      "boundingRadius": 53.52,
+      "latLon": [
+        10.904522,
+        76.90262
+      ],
+      "rawTags": {
+        "building": "university",
+        "name": "Auditorium"
+      },
+      "subtitle": "Open-sided steel-truss convocation and event hall",
+      "nearestNodeId": 643
     },
     {
       "id": "custom/hostel-south-of-nataraja",
@@ -1530,7 +1576,8 @@
         76.898967
       ],
       "rawTags": {},
-      "subtitle": "Five-floor courtyard hostel south-east of the Nataraja fountain"
+      "subtitle": "Five-floor courtyard hostel south-east of the Nataraja fountain",
+      "nearestNodeId": 88
     },
     {
       "id": "way/531088132",
@@ -1560,7 +1607,8 @@
       "rawTags": {
         "building": "yes"
       },
-      "subtitle": "Sports Room & Indoor Fitness Hall"
+      "subtitle": "Sports Room & Indoor Fitness Hall",
+      "nearestNodeId": 24
     },
     {
       "id": "way/380702798",
@@ -1593,7 +1641,8 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Senior Faculty Residence East of Link Road"
+      "subtitle": "Senior Faculty Residence East of Link Road",
+      "nearestNodeId": 290
     },
     {
       "id": "way/380702799",
@@ -1626,7 +1675,8 @@
       "rawTags": {
         "building": "university"
       },
-      "subtitle": "Senior Faculty Residence East of Link Road"
+      "subtitle": "Senior Faculty Residence East of Link Road",
+      "nearestNodeId": 725
     },
     {
       "id": "overture/92ed51bd-ee0",
@@ -1659,7 +1709,8 @@
         "source": "Google Open Buildings",
         "overture_id": "92ed51bd-ee03-4a55-bd37-155b9a647a92"
       },
-      "subtitle": "Campus Ambulance Yard & Stores Parking Shed"
+      "subtitle": "Campus Ambulance Yard & Stores Parking Shed",
+      "nearestNodeId": 935
     },
     {
       "id": "way/380829425",
@@ -1688,7 +1739,8 @@
         "building": "yes",
         "name": "Vasishta Bhavanam",
         "tourism": "hostel"
-      }
+      },
+      "nearestNodeId": 125
     },
     {
       "id": "way/380925375",
@@ -1718,7 +1770,8 @@
         "building:levels": "3",
         "name": "Vyasa Maharishi Bhavanam",
         "tourism": "hostel"
-      }
+      },
+      "nearestNodeId": 625
     },
     {
       "id": "way/380925366",
@@ -1756,7 +1809,8 @@
           "category": "academic",
           "rawCategory": "college_university"
         }
-      ]
+      ],
+      "nearestNodeId": 469
     },
     {
       "id": "hero/main-gate",
@@ -1790,7 +1844,8 @@
       "rawTags": {
         "hero": "hero/main-gate"
       },
-      "subtitle": "Kerala-style Timber Gatehouse & Campus Entrance"
+      "subtitle": "Kerala-style Timber Gatehouse & Campus Entrance",
+      "nearestNodeId": 71
     },
     {
       "id": "hero/south-entrance",
@@ -1822,7 +1877,8 @@
       ],
       "rawTags": {
         "hero": "hero/south-entrance"
-      }
+      },
+      "nearestNodeId": 65
     },
     {
       "id": "hero/security-office",
@@ -1856,7 +1912,8 @@
       "rawTags": {
         "hero": "hero/security-office"
       },
-      "subtitle": "Face-Scan Security Check & Visitor Shelter"
+      "subtitle": "Face-Scan Security Check & Visitor Shelter",
+      "nearestNodeId": 70
     },
     {
       "id": "hero/students-parking",
@@ -1884,7 +1941,8 @@
       ],
       "rawTags": {
         "hero": "hero/students-parking"
-      }
+      },
+      "nearestNodeId": 747
     },
     {
       "id": "way/531088187",
@@ -1922,7 +1980,8 @@
       "rawTags": {
         "hero": "way/531088187"
       },
-      "subtitle": "Amrita Nagar Post Office, Dhanlaxmi Bank (AIT Branch) & Campus Offices"
+      "subtitle": "Amrita Nagar Post Office, Dhanlaxmi Bank (AIT Branch) & Campus Offices",
+      "nearestNodeId": 750
     },
     {
       "id": "hero/visitor-parking",
@@ -1954,7 +2013,8 @@
       "rawTags": {
         "hero": "hero/visitor-parking"
       },
-      "subtitle": "Main Gate Courtyard beside Dhanlaxmi Bank & Post Office"
+      "subtitle": "Main Gate Courtyard beside Dhanlaxmi Bank & Post Office",
+      "nearestNodeId": 752
     }
   ],
   "inspectables": [
@@ -3747,10 +3807,10 @@
       "heightM": 14.4,
       "center": [
         -335.611,
-        24.091,
+        24.096,
         -398.365
       ],
-      "boundingRadius": 69.56,
+      "boundingRadius": 69.57,
       "latLon": [
         10.906279,
         76.89753
@@ -4919,12 +4979,15 @@
     {
       "id": "way/380829758",
       "meshName": "BLDG_way_380829758",
-      "name": "Amrita Pandal",
+      "name": "New Auditorium (Pandal)",
       "source": "osm",
       "isNamed": true,
       "category": "landmark",
       "tags": [
         "pandal",
+        "pandhal",
+        "new auditorium",
+        "auditorium",
         "convocation hall",
         "convocation",
         "university",
@@ -4934,25 +4997,25 @@
       "floors": 1,
       "heightM": 8.2,
       "center": [
-        219.987,
+        220.759,
         9.3,
-        -202.743
+        -202.864
       ],
-      "boundingRadius": 53.25,
+      "boundingRadius": 53.52,
       "latLon": [
-        10.904521,
-        76.902613
+        10.904522,
+        76.90262
       ],
       "rawTags": {
         "building": "university",
         "name": "Auditorium"
       },
-      "subtitle": "Open-sided convocation and event hall",
+      "subtitle": "Open-sided steel-truss convocation and event hall",
       "kind": "building",
       "boundsXZ": [
         198.6,
-        -250.2,
-        241.0,
+        -250.4,
+        242.6,
         -153.6
       ],
       "footprintXZ": [
@@ -4977,12 +5040,12 @@
           -159.9
         ],
         [
-          241.0,
-          -160.6
+          242.6,
+          -160.8
         ],
         [
-          232.5,
-          -250.2
+          234.1,
+          -250.4
         ],
         [
           198.6,
@@ -5069,14 +5132,14 @@
       "floors": 1,
       "heightM": 5.0,
       "center": [
-        181.909,
+        183.779,
         7.7,
-        -216.865
+        -217.199
       ],
-      "boundingRadius": 20.51,
+      "boundingRadius": 19.72,
       "latLon": [
-        10.904648,
-        76.902264
+        10.904651,
+        76.902281
       ],
       "rawTags": {
         "amenity": "restaurant",
@@ -5086,43 +5149,43 @@
       "subtitle": "ASB Canteen",
       "kind": "building",
       "boundsXZ": [
-        171.8,
-        -231.8,
-        192.6,
-        -203.4
+        173.5,
+        -231.7,
+        194.4,
+        -203.6
       ],
       "footprintXZ": [
         [
-          173.6,
-          -203.4
+          175.4,
+          -203.6
         ],
         [
-          192.6,
-          -205.2
+          194.4,
+          -205.4
         ],
         [
-          190.7,
-          -225.1
+          192.5,
+          -225.3
         ],
         [
-          187.7,
-          -224.8
+          191.0,
+          -225.2
         ],
         [
-          187.0,
-          -231.8
+          190.3,
+          -231.7
         ],
         [
-          174.1,
-          -230.6
+          175.3,
+          -230.3
         ],
         [
-          174.7,
-          -223.6
+          175.9,
+          -223.7
         ],
         [
-          171.8,
-          -223.3
+          173.5,
+          -223.5
         ]
       ]
     },
