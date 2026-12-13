@@ -16,10 +16,10 @@ import {
 const DRACO_PATH = "/draco/";
 const MODEL_PATH = "/models/campus.glb";
 
-const HOVER_EMISSIVE = new THREE.Color("#3B7A82");
-const SELECT_EMISSIVE = new THREE.Color("#1D5C63");
+const HOVER_EMISSIVE = new THREE.Color("#8A4356");
+const SELECT_EMISSIVE = new THREE.Color("#8E1238");
 const NIGHT_HOVER_EMISSIVE = new THREE.Color("#38BDF8");
-const NIGHT_SELECT_EMISSIVE = new THREE.Color("#2DD4BF");
+const NIGHT_SELECT_EMISSIVE = new THREE.Color("#E23B6B");
 const CATEGORY_LIFT_EMISSIVE = new THREE.Color("#334155");
 const WARM_FACADE_EMISSIVE = new THREE.Color("#D99148");
 const WARM_WINDOW_EMISSIVE = new THREE.Color("#FFC466");
@@ -586,10 +586,7 @@ export default function CampusModel({
           style={{ pointerEvents: "none" }}
         >
           <div
-            className={`pointer-events-none select-none whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-medium shadow-sm backdrop-blur-md ${isNight
-              ? "border-slate-300/20 bg-slate-900/90 text-slate-100"
-              : "border-slate-900/15 bg-[#FAFBF9]/92 text-slate-900"
-              }`}
+            className="pointer-events-none select-none whitespace-nowrap rounded-lg border border-white/80 bg-brand px-2.5 py-1 text-xs font-semibold text-white shadow-sm"
           >
             <span className="inline-flex items-center gap-1.5">
               <span

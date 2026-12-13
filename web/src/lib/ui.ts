@@ -5,8 +5,8 @@ import { useSyncExternalStore } from "react";
 /** Shared day/night surface styles so every panel reads the same (and passes contrast on the glass). */
 export function panelCls(isNight: boolean): string {
   return isNight
-    ? "border-slate-300/15 bg-slate-900/92 text-slate-100"
-    : "border-slate-900/12 bg-[#FAFBF9]/95 text-slate-900";
+    ? "border-slate-300/15 bg-slate-900 text-slate-100"
+    : "border-slate-900/10 bg-white text-slate-900";
 }
 
 export function mutedText(isNight: boolean): string {
@@ -29,11 +29,15 @@ export function outlineBtn(isNight: boolean): string {
     : "border-slate-900/12 bg-white/70 text-slate-800 hover:bg-white";
 }
 
-export const ACCENT = "#1D5C63";
 export const PRIMARY_BTN =
-  "bg-[#1D5C63] text-white hover:bg-[#174B51] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D5C63]";
-export const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D5C63]";
-export const PANEL_SHADOW = "shadow-[0_14px_38px_-10px_rgba(15,23,42,0.28)]";
+  "bg-brand text-white hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+export const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+export const PANEL_SHADOW = "shadow-[0_5px_16px_-3px_rgba(30,0,10,0.45)]";
+/** Maroon stripe across the top of the panels that open over the map. */
+export const PANEL_CAP = "border-t-4 border-t-brand";
+/** Solid maroon surface for the toolbar and the Directions button (same by day and night). */
+export const BRAND_BAR = "border-brand bg-brand text-white";
+export const BRAND_BAR_BTN = "text-white hover:bg-white/15 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white";
 
 function subscribeMedia(query: string) {
   return (cb: () => void) => {

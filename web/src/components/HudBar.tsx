@@ -8,23 +8,23 @@ import {
   LocateFixed,
   LocateOff,
   Settings,
-  Trophy,
-  Users,
-  UtensilsCrossed,
   X,
 } from "lucide-react";
-import type { Tour, TourIcon } from "@/data/tourStops";
-import { FOCUS_RING, PANEL_SHADOW, ghostBtn, mutedText, panelCls, subtleBorder } from "@/lib/ui";
+import type { Tour } from "@/data/tourStops";
+import Presence from "./Presence";
+import {
+  BRAND_BAR,
+  BRAND_BAR_BTN,
+  FOCUS_RING,
+  PANEL_CAP,
+  PANEL_SHADOW,
+  mutedText,
+  panelCls,
+  subtleBorder,
+} from "@/lib/ui";
 
 export type LocateStatus = "idle" | "locating" | "active" | "outside" | "denied" | "unavailable";
 export type HudMenu = "tours" | "settings" | null;
-
-const TOUR_ICONS: Record<TourIcon, typeof Compass> = {
-  compass: Compass,
-  users: Users,
-  trophy: Trophy,
-  utensils: UtensilsCrossed,
-};
 
 interface HudBarProps {
   isNight: boolean;
@@ -71,8 +71,8 @@ export default function HudBar({
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [openMenu, onSetMenu]);
 
-  const btn = `inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[0.8125rem] font-medium transition-all duration-150 active:scale-[0.97] sm:h-10 ${FOCUS_RING}`;
-  const active = "bg-[#1D5C63] text-white shadow-sm";
+  const btn = `inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-3 text-[0.9375rem] font-semibold transition-all duration-150 active:scale-[0.97] sm:h-10 ${BRAND_BAR_BTN}`;
+  const active = "bg-white/20";
 
   const locateLabel: Record<LocateStatus, string> = {
     idle: "Show my location",
@@ -89,16 +89,16 @@ export default function HudBar({
     <div ref={rootRef} className={`fixed top-3 right-3 z-30 flex flex-col items-end gap-2 ${tourActive ? "" : "max-md:top-[7.25rem]"}`}>
       <nav
         aria-label="Map tools"
-        className={`flex items-center gap-1 rounded-2xl border p-1 backdrop-blur-md ${PANEL_SHADOW} ${panelCls(isNight)}`}
+        className={`flex items-center gap-1 rounded-2xl border p-1 ${PANEL_SHADOW} ${BRAND_BAR}`}
       >
         <button
           type="button"
           onClick={onLocate}
           aria-label={locateLabel[locateStatus]}
           title={locateLabel[locateStatus]}
-          className={`${btn} ${locateStatus === "active" ? (isNight ? "text-sky-300" : "text-sky-700") : ""} ${ghostBtn(isNight)}`}
+          className={`${btn} ${locateStatus === "active" ? active : ""}`}
         >
-          <LocateIcon className={`h-4 w-4 ${locateStatus === "locating" ? "animate-spin motion-reduce:animate-none" : ""}`} />
+          <LocateIcon className={`h-4 w-4 ${locateStatus === "locating" ? "animate-spin motion-reduce:animate-none" : ""} ${locateStatus === "idle" ? "lg:hidden" : ""}`} />
           <span className="hidden lg:inline">Locate</span>
         </button>
         <button
@@ -106,9 +106,9 @@ export default function HudBar({
           onClick={onToggleList}
           aria-pressed={listOpen}
           aria-label="All places"
-          className={`${btn} ${listOpen ? active : ghostBtn(isNight)}`}
+          className={`${btn} ${listOpen ? active : ""}`}
         >
-          <List className="h-4 w-4" />
+          <List className="h-4 w-4 lg:hidden" />
           <span className="hidden sm:inline">Places</span>
         </button>
         <button
@@ -117,9 +117,9 @@ export default function HudBar({
           aria-haspopup="menu"
           aria-expanded={openMenu === "tours"}
           aria-label={tourActive ? "Exit tour" : "Guided tours"}
-          className={`${btn} ${tourActive || openMenu === "tours" ? active : ghostBtn(isNight)}`}
+          className={`${btn} ${tourActive || openMenu === "tours" ? active : ""}`}
         >
-          {tourActive ? <X className="h-4 w-4" /> : <Compass className="h-4 w-4" />}
+          {tourActive ? <X className="h-4 w-4 lg:hidden" /> : <Compass className="h-4 w-4 lg:hidden" />}
           <span className="hidden sm:inline">{tourActive ? "Exit tour" : "Tours"}</span>
         </button>
         <button
@@ -128,23 +128,22 @@ export default function HudBar({
           aria-haspopup="dialog"
           aria-expanded={openMenu === "settings"}
           aria-label="Settings"
-          className={`${btn} ${openMenu === "settings" ? active : ghostBtn(isNight)}`}
+          className={`${btn} ${openMenu === "settings" ? active : ""}`}
         >
-          <Settings className="h-4 w-4" />
+          <Settings className="h-4 w-4 lg:hidden" />
           <span className="hidden lg:inline">Settings</span>
         </button>
       </nav>
 
-      {openMenu === "tours" && (
+      <Presence show={openMenu === "tours"}>
+        {(leaving) => (
         <div
           role="menu"
           aria-label="Choose a guided tour"
-          className={`animate-panel-in w-[min(340px,calc(100vw-1.5rem))] rounded-2xl border p-2 backdrop-blur-md ${PANEL_SHADOW} ${panelCls(isNight)}`}
+          className={`${leaving ? "animate-panel-out" : "animate-panel-in"} w-[min(340px,calc(100vw-1.5rem))] rounded-2xl border p-2 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
         >
-          <p className={`px-2 pt-1 pb-2 text-xs font-semibold uppercase tracking-wide ${muted}`}>Guided tours</p>
-          {tours.map((t) => {
-            const Icon = TOUR_ICONS[t.icon];
-            return (
+          <p className={`px-2 pt-1 pb-2 text-sm font-semibold ${muted}`}>Guided tours</p>
+          {tours.map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -154,9 +153,6 @@ export default function HudBar({
                   isNight ? "hover:bg-slate-800" : "hover:bg-slate-900/5"
                 }`}
               >
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1D5C63]/12 text-[#1D5C63]">
-                  <Icon className={`h-4 w-4 ${isNight ? "text-teal-300" : ""}`} aria-hidden="true" />
-                </span>
                 <span className="min-w-0">
                   <span className="flex items-center gap-2 text-sm font-semibold">
                     {t.title}
@@ -167,20 +163,22 @@ export default function HudBar({
                   <span className={`mt-0.5 block text-[0.8125rem] leading-snug ${muted}`}>{t.description}</span>
                 </span>
               </button>
-            );
-          })}
+          ))}
         </div>
-      )}
+        )}
+      </Presence>
 
-      {openMenu === "settings" && (
+      <Presence show={openMenu === "settings"}>
+        {(leaving) => (
         <div
           role="dialog"
           aria-label="Map settings"
-          className={`animate-panel-in max-h-[calc(100dvh-9rem)] w-[min(340px,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border p-3 backdrop-blur-md ${PANEL_SHADOW} ${panelCls(isNight)}`}
+          className={`${leaving ? "animate-panel-out" : "animate-panel-in"} max-h-[calc(100dvh-9rem)] w-[min(340px,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border p-3 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
         >
           {settingsContent}
         </div>
-      )}
+        )}
+      </Presence>
     </div>
   );
 }

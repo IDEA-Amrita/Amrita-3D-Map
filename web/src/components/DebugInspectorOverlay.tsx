@@ -195,7 +195,7 @@ export default function DebugInspectorOverlay({
     ? "border-slate-300/15 bg-slate-900/85 text-slate-200 hover:bg-slate-800"
     : "border-slate-900/12 bg-[#FAFBF9]/92 text-slate-700 hover:bg-white";
   const toolActive =
-    "border-[#1D5C63] bg-[#1D5C63] text-white shadow-sm";
+    "border-brand bg-brand text-white shadow-sm";
 
   return (
     <aside
@@ -304,7 +304,7 @@ export default function DebugInspectorOverlay({
               onChange={(e) =>
                 onSatelliteOpacityChange(Number(e.target.value) / 100)
               }
-              className="h-1.5 w-32 accent-[#1D5C63]"
+              className="h-1.5 w-32 accent-brand"
             />
           </div>
         )}
@@ -476,7 +476,7 @@ export default function DebugInspectorOverlay({
             type="button"
             disabled={tracedPoints.length < 3}
             onClick={() => handleCopy("trace", tracedSnippet)}
-            className="mt-2 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-[#1D5C63] px-3 text-xs font-medium text-white transition-colors hover:bg-[#174B51] disabled:cursor-not-allowed disabled:opacity-45"
+            className="mt-2 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-45"
           >
             {copiedAction === "trace" ? (
               <>
@@ -506,11 +506,11 @@ export default function DebugInspectorOverlay({
                   {selected.kind}
                 </span>
                 {selected.source && (
-                  <span className="rounded bg-teal-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-teal-700 dark:text-teal-300">
+                  <span className="rounded bg-teal-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-teal-700 dark:text-brand-soft">
                     {selected.source}
                   </span>
                 )}
-                <span className="font-mono text-xs font-semibold text-[#1D5C63] dark:text-teal-300">
+                <span className="font-mono text-xs font-semibold text-brand dark:text-brand-soft">
                   {selected.id}
                 </span>
               </div>
@@ -642,7 +642,7 @@ export default function DebugInspectorOverlay({
               onClick={() =>
                 handleCopy("override", buildOverrideSnippet(selected))
               }
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-[#1D5C63] px-3 text-xs font-medium text-white transition-colors hover:bg-[#174B51]"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white transition-colors hover:bg-brand-hover"
             >
               {copiedAction === "override" ? (
                 <>

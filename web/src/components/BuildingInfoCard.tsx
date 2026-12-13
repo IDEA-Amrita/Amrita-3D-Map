@@ -29,6 +29,7 @@ interface BuildingInfoCardProps {
   walkInfo: WalkInfo | null;
   isSaved: boolean;
   isNight: boolean;
+  leaving?: boolean;
   onClose: () => void;
   onFocus: () => void;
   onRouteHere: () => void;
@@ -44,6 +45,7 @@ export default function BuildingInfoCard({
   walkInfo,
   isSaved,
   isNight,
+  leaving,
   onClose,
   onFocus,
   onRouteHere,
@@ -58,7 +60,7 @@ export default function BuildingInfoCard({
     new Set(building.tags.filter((t) => !GENERIC_TAGS.has(t.toLowerCase()))),
   ).slice(0, 8);
   const places = (building.places ?? []).filter((p) => p.name !== building.name);
-  const sectionTitle = `mb-1.5 text-xs font-semibold uppercase tracking-wide ${muted}`;
+  const sectionTitle = `mb-1.5 text-sm font-semibold ${muted}`;
   const actionBtn = `inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium transition-all duration-150 active:scale-[0.97] sm:h-10 ${FOCUS_RING}`;
 
   return (
@@ -68,11 +70,12 @@ export default function BuildingInfoCard({
       desktopClassName="bottom-4 left-3 w-[392px]"
       initialSnap="half"
       resetKey={building.id}
+      leaving={leaving}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-xs font-medium ${
               isNight ? "border-slate-300/20 bg-slate-800 text-slate-100" : cat.badgeClass
             }`}
           >
@@ -109,14 +112,14 @@ export default function BuildingInfoCard({
           aria-label={isSaved ? `Remove ${building.name} from saved places` : `Save ${building.name}`}
           className={`${actionBtn} ${outlineBtn(isNight)}`}
         >
-          <Star className={`h-4 w-4 ${isSaved ? "fill-amber-400 text-amber-500" : ""}`} />
+          <Star key={String(isSaved)} className={`h-4 w-4 ${isSaved ? "animate-pop-in fill-amber-400 text-amber-500" : ""}`} />
           <span className="sr-only sm:not-sr-only">{isSaved ? "Saved" : "Save"}</span>
         </button>
       </div>
 
       {walkInfo && (
         <p className={`mt-3 flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${border}`}>
-          <Footprints className={`h-4 w-4 shrink-0 ${isNight ? "text-teal-300" : "text-[#1D5C63]"}`} aria-hidden="true" />
+          <Footprints className={`h-4 w-4 shrink-0 ${isNight ? "text-brand-soft" : "text-brand"}`} aria-hidden="true" />
           <span>
             <strong className="font-semibold">{formatWalkMinutes(walkInfo.seconds)} walk</strong>
             <span className={muted}> · {formatMeters(walkInfo.distanceM)} from {walkInfo.fromLabel}</span>
@@ -155,7 +158,7 @@ export default function BuildingInfoCard({
           <ul className="space-y-1 text-sm">
             {building.departments.map((d) => (
               <li key={`d-${d}`} className="flex items-start gap-2">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#1D5C63]" aria-hidden="true" />
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />
                 {d}
               </li>
             ))}

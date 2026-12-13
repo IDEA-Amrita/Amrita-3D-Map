@@ -154,6 +154,7 @@ BUILTIN_ALIASES: dict[str, str] = {
     "workshops": "way/380926299",
     "workshopswest": "way/380926299",
     "workshopseast": "way/380926300",
+    "guesthouse": "way/380829427",
 }
 
 
@@ -231,6 +232,12 @@ def _resolve_target(target: str) -> tuple[str, tuple[float, float, float, float,
         return (
             "Amrita Ashram, Gargi East & Store Shortcut Precinct",
             (-45.0, 165.0, -125.0, 140.0, -4.0, 16.0),
+        )
+
+    if q_norm in {"southentrance", "southofrail"}:
+        return (
+            "Amrita South Main Entrance & Bus Parking Corridor",
+            (-88.0, 42.0, -578.0, -418.0, -12.0, 12.0),
         )
 
     canonical_id = BUILTIN_ALIASES.get(q_norm)
@@ -407,6 +414,11 @@ def main() -> None:
         front_loc = (cx - d * 0.38, cy - d * 0.96, max_z + d * 0.44)
         front_target = (cx + 6.0, cy + 8.0, min_z + span_z * 0.32)
         front_lens = 34.0
+    elif _norm(args.target) in {"guesthouse", "amritaguesthouse", "way380829427"}:
+        # SE 3/4 view matching official Amrita exterior angle (hbipDcIC-11_2.jpg)
+        front_loc = (-138.0, -184.0, 12.0)
+        front_target = (-190.0, -134.0, -1.5)
+        front_lens = 32.0
     else:
         d = max(48.0, radius * 2.15)
         front_loc = (cx + d * 0.16, cy - d * 1.05, max_z + d * 0.44)
@@ -471,6 +483,44 @@ def main() -> None:
             (f"{slug}_pergola.png", (-198.0, 355.0, 18.2), (-222.0, 366.5, 15.6), 26.0),
         )
         for fname, cloc, ctgt, clens in pool_views:
+            crot = (mathutils.Vector(ctgt) - mathutils.Vector(cloc)).to_track_quat("-Z", "Y").to_euler()
+            _render_with_cam(
+                scene,
+                f"QA_Cam_{fname}",
+                "PERSP",
+                cloc,
+                (crot.x, crot.y, crot.z),
+                out_dir / fname,
+                lens=clens,
+            )
+
+    if _norm(args.target) == "maingate":
+        mg_obj = bpy.data.objects.get("BLDG_hero_main_gate")
+        z_ref = float(mg_obj.location.z) if mg_obj is not None else min_z + 5.0
+        mg_views = (
+            (f"{slug}_wall_crossing.png", (-72.0, -424.0, z_ref + 5.8), (-48.0, -392.0, z_ref + 2.0), 28.0),
+            (f"{slug}_wall_east.png", (16.0, -422.0, z_ref + 10.5), (-32.0, -388.0, z_ref + 2.2), 30.0),
+        )
+        for fname, cloc, ctgt, clens in mg_views:
+            crot = (mathutils.Vector(ctgt) - mathutils.Vector(cloc)).to_track_quat("-Z", "Y").to_euler()
+            _render_with_cam(
+                scene,
+                f"QA_Cam_{fname}",
+                "PERSP",
+                cloc,
+                (crot.x, crot.y, crot.z),
+                out_dir / fname,
+                lens=clens,
+            )
+
+    if _norm(args.target) in {"southentrance", "southofrail"}:
+        se_obj = bpy.data.objects.get("BLDG_hero_south_entrance")
+        z_ref = float(se_obj.location.z) if se_obj is not None else min_z + 4.0
+        se_views = (
+            (f"{slug}_gate.png", (-50.5, -583.0, z_ref + 4.8), (-54.3, -554.5, z_ref + 2.0), 28.0),
+            (f"{slug}_junction.png", (-92.0, -600.0, z_ref + 28.0), (-36.0, -525.0, z_ref + 1.5), 32.0),
+        )
+        for fname, cloc, ctgt, clens in se_views:
             crot = (mathutils.Vector(ctgt) - mathutils.Vector(cloc)).to_track_quat("-Z", "Y").to_euler()
             _render_with_cam(
                 scene,

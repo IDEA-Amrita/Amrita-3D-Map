@@ -21,7 +21,7 @@ import {
 import type { DirectionStep, StepKind } from "@/lib/directions";
 import { formatMeters, formatWalkMinutes } from "@/lib/geo";
 import { searchBuildings } from "@/lib/search";
-import { FOCUS_RING, PANEL_SHADOW, PRIMARY_BTN, mutedText, outlineBtn, panelCls, subtleBorder } from "@/lib/ui";
+import { FOCUS_RING, PANEL_CAP, PANEL_SHADOW, PRIMARY_BTN, mutedText, outlineBtn, panelCls, subtleBorder } from "@/lib/ui";
 import { MY_LOCATION_TOKEN } from "@/lib/urlState";
 import { CATEGORY_META, type BuildingMeta, type RouteResult } from "@/types/campus";
 
@@ -32,6 +32,7 @@ interface DirectionsPanelProps {
   route: RouteResult | null;
   steps: DirectionStep[];
   isNight: boolean;
+  leaving?: boolean;
   geolocationSupported: boolean;
   onSelectFrom: (building: BuildingMeta | null) => void;
   onSelectTo: (building: BuildingMeta | null) => void;
@@ -64,6 +65,7 @@ export default function DirectionsPanel({
   route,
   steps,
   isNight,
+  leaving,
   geolocationSupported,
   onSelectFrom,
   onSelectTo,
@@ -160,14 +162,14 @@ export default function DirectionsPanel({
       <div
         className={`${fieldShell} ${
           field === "from"
-            ? "focus-within:border-[#0F766E]/60 focus-within:ring-2 focus-within:ring-[#0F766E]/20"
+            ? "focus-within:border-[#A3133F]/60 focus-within:ring-2 focus-within:ring-[#A3133F]/20"
             : "focus-within:border-[#D97706]/60 focus-within:ring-2 focus-within:ring-[#D97706]/20"
         }`}
       >
         {isMe ? (
           <LocateFixed className="ml-3 h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
         ) : (
-          <span className={`ml-3.5 h-3 w-3 shrink-0 rounded-full ${field === "from" ? "bg-[#0F766E]" : "bg-[#D97706]"}`} aria-hidden="true" />
+          <span className={`ml-3.5 h-3 w-3 shrink-0 rounded-full ${field === "from" ? "bg-[#A3133F]" : "bg-[#D97706]"}`} aria-hidden="true" />
         )}
         <input
           type="text"
@@ -212,11 +214,11 @@ export default function DirectionsPanel({
   return (
     <div
       ref={containerRef}
-      className="animate-panel-in fixed top-3 left-3 right-3 z-30 flex flex-col gap-2 md:right-auto md:w-[400px]"
+      className={`${leaving ? "animate-panel-out" : "animate-panel-in"} fixed top-3 left-3 right-3 z-30 flex flex-col gap-2 md:right-auto md:w-[400px]`}
     >
       <section
         aria-label="Walking directions"
-        className={`flex max-h-[calc(100dvh-1.5rem)] flex-col rounded-2xl border p-3.5 backdrop-blur-md ${PANEL_SHADOW} ${panelCls(isNight)}`}
+        className={`flex max-h-[calc(100dvh-1.5rem)] flex-col rounded-2xl border p-3.5 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold tracking-tight">Walking directions</h2>
@@ -260,7 +262,7 @@ export default function DirectionsPanel({
                   aria-expanded={stepsOpen}
                   aria-controls="direction-steps"
                   onClick={() => setStepsOpen((v) => !v)}
-                  className={`flex min-h-10 items-center justify-between rounded-lg px-1 text-xs font-semibold uppercase tracking-wide ${muted} ${FOCUS_RING}`}
+                  className={`flex min-h-10 items-center justify-between rounded-lg px-1 text-sm font-semibold ${muted} ${FOCUS_RING}`}
                 >
                   <span>Step by step ({steps.length})</span>
                   <span aria-hidden="true">{stepsOpen ? "Hide" : "Show"}</span>
@@ -276,10 +278,10 @@ export default function DirectionsPanel({
                               s.kind === "arrive"
                                 ? "bg-[#D97706] text-white"
                                 : s.kind === "start"
-                                  ? "bg-[#0F766E] text-white"
+                                  ? "bg-[#A3133F] text-white"
                                   : isNight
-                                    ? "bg-slate-800 text-teal-300"
-                                    : "bg-[#1D5C63]/10 text-[#1D5C63]"
+                                    ? "bg-slate-800 text-brand-soft"
+                                    : "bg-brand/10 text-brand"
                             }`}
                             aria-hidden="true"
                           >
@@ -334,7 +336,7 @@ export default function DirectionsPanel({
           id="directions-picker"
           role="listbox"
           aria-label={activeField === "from" ? "Starting point options" : "Destination options"}
-          className={`animate-panel-in max-h-[min(320px,46dvh)] overflow-y-auto overscroll-contain rounded-2xl border p-1.5 backdrop-blur-md ${PANEL_SHADOW} ${panelCls(isNight)}`}
+          className={`animate-panel-in max-h-[min(320px,46dvh)] overflow-y-auto overscroll-contain rounded-2xl border p-1.5 ${PANEL_SHADOW} ${panelCls(isNight)}`}
         >
           {showMyLocation && (
             <button
@@ -344,7 +346,7 @@ export default function DirectionsPanel({
               onMouseEnter={() => setHighlightedIdx(0)}
               onClick={() => commitIndex(0)}
               className={`flex min-h-12 w-full items-center gap-2.5 rounded-xl px-2.5 text-left sm:min-h-11 ${
-                activeIdx === 0 ? (isNight ? "bg-teal-400/15" : "bg-[#1D5C63]/10") : isNight ? "hover:bg-slate-800" : "hover:bg-slate-900/5"
+                activeIdx === 0 ? (isNight ? "bg-brand-soft/15" : "bg-brand/10") : isNight ? "hover:bg-slate-800" : "hover:bg-slate-900/5"
               }`}
             >
               <LocateFixed className="h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
@@ -369,8 +371,8 @@ export default function DirectionsPanel({
                   className={`flex min-h-12 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors sm:min-h-11 ${
                     isHighlighted
                       ? isNight
-                        ? "bg-teal-400/15 text-white"
-                        : "bg-[#1D5C63]/10 text-slate-950"
+                        ? "bg-brand-soft/15 text-white"
+                        : "bg-brand/10 text-slate-950"
                       : isNight
                         ? "text-slate-100 hover:bg-slate-800"
                         : "text-slate-900 hover:bg-slate-900/5"

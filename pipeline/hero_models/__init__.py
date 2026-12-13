@@ -20,6 +20,7 @@ HERO_MAIN_CANTEEN_ID = "way/546394562"
 HERO_IT_CANTEEN_ID = "way/1080744354"
 HERO_NEW_HOSTEL_ID = "custom/hostel-south-of-nataraja"
 HERO_AB4_ID = "custom/academic-block-4"
+HERO_BHRIGU_ID = "custom/bhrigu-bhavanam"
 HERO_PANDAL_ID = "way/380829758"
 HERO_MBA_CANTEEN_ID = "way/380829760"
 HERO_CIR_ID = "way/380829757"
@@ -68,6 +69,7 @@ __all__ = [
     "HERO_IT_CANTEEN_ID",
     "HERO_NEW_HOSTEL_ID",
     "HERO_AB4_ID",
+    "HERO_BHRIGU_ID",
     "HERO_YAGNAVALKYA_ID",
     "HERO_NACHIKETAS_ID",
     "HERO_COURT_HALL_ID",

@@ -49,9 +49,23 @@ CIR_PAD_UV: list[tuple[float, float]] = [(-37.0, -31.0), (44.0, -31.0), (44.0, 3
 CIR_LEVEL_M = 10.55
 
 
+# Bhrigu Bhavanam (79.2 x 69 m ring traced from the satellite): frame, level pad and the pad's flat rectangle.
+# The coarse terrain grid (~25 m) cannot hold a pad this size, so terrain_utils grades it analytically.
+BHRIGU_ORIGIN_XY: tuple[float, float] = (546.31, 191.05)  # south-west outer corner
+BHRIGU_ROT_RAD: float = 0.11257  # 6.45 deg
+BHRIGU_LEVEL_M = 7.0
+BHRIGU_FLAT_UV: tuple[float, float, float, float] = (-5.0, 84.2, -26.0, 74.0)  # u0, u1, v0, v1 (front plaza side is v < 0)
+BHRIGU_BLEND_M = 18.0
+
+
 def _turned(origin: tuple[float, float], rot: float, u: float, v: float) -> tuple[float, float]:
     ca, sa = math.cos(rot), math.sin(rot)
     return (origin[0] + u * ca - v * sa, origin[1] + u * sa + v * ca)
+
+
+def bhrigu_to_xy(u: float, v: float) -> tuple[float, float]:
+    """Bhrigu Bhavanam frame to world Blender XY."""
+    return _turned(BHRIGU_ORIGIN_XY, BHRIGU_ROT_RAD, u, v)
 
 
 def south_to_xy(u: float, v: float) -> tuple[float, float]:

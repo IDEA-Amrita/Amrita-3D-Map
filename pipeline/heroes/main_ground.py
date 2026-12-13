@@ -68,6 +68,17 @@ CRICKET_PITCH_V = -50.0
 
 APRON_EAST_U = TRACK_OUTER_RADIUS + 2.0
 
+# Flat markings sit on a 5 cm ladder above the turf. Draco quantises GROUND_MainSports (~275 m across) to a
+# ~3.3 cm grid, and layers closer than one grid step collapse onto the same height and z-fight ("blink")
+# while the camera moves; they also need a few cm of depth-buffer separation at overview distances.
+# Keep the ladder steps above the grid step (object extent / 8191) if this object grows.
+#   LAYER_1: wear patches, cricket run-up, practice-net strips, sprint chute
+#   LAYER_2: track, football lines, cricket pitch, long-jump runway (all over LAYER_1 or turf)
+#   LAYER_3: track lanes, cricket creases, sand pit (over LAYER_2)
+LAYER_1 = 0.05
+LAYER_2 = 0.10
+LAYER_3 = 0.15
+
 
 def _local_to_world(u: float, v: float) -> tuple[float, float]:
     ca, sa = math.cos(TRACK_ROT_RAD), math.sin(TRACK_ROT_RAD)
@@ -273,14 +284,14 @@ def _add_goalpost(
         px, py = _gp_world(u_sign * goal_hw, 0.0)
         add_box_vc(bm, col_layer, px, py, z0, z_top, r_post, r_post, c_goal, c_goal, rot_rad=tot_rot)
         bx, by = _gp_world(u_sign * goal_hw, -facing_sign * (net_d * 0.5))
-        add_box_vc(bm, col_layer, bx, by, z_ground, z_ground + 0.09, 0.055, net_d * 0.5, c_goal, c_goal, rot_rad=tot_rot)
+        add_box_vc(bm, col_layer, bx, by, z_ground, z_ground + 0.15, 0.055, net_d * 0.5, c_goal, c_goal, rot_rad=tot_rot)
         rx, ry = _gp_world(u_sign * goal_hw, -facing_sign * net_d)
         add_box_vc(bm, col_layer, rx, ry, z0, z_top - 0.25, 0.05, 0.05, c_goal, c_goal, rot_rad=tot_rot)
 
     cx, cy = _gp_world(0.0, 0.0)
     add_box_vc(bm, col_layer, cx, cy, z_top - 0.075, z_top + 0.075, goal_hw + r_post, r_post, c_goal, c_goal, rot_rad=tot_rot, emit_bottom=True)
     rx_m, ry_m = _gp_world(0.0, -facing_sign * net_d)
-    add_box_vc(bm, col_layer, rx_m, ry_m, z_ground, z_ground + 0.09, goal_hw + 0.04, 0.055, c_goal, c_goal, rot_rad=tot_rot)
+    add_box_vc(bm, col_layer, rx_m, ry_m, z_ground, z_ground + 0.15, goal_hw + 0.04, 0.055, c_goal, c_goal, rot_rad=tot_rot)
 
 
 def _add_patch_local(
@@ -412,9 +423,9 @@ def _build_cricket_and_nets(
     c_post = srgb_hex_to_linear_rgba("#2B5536")
 
     cu, cv = CRICKET_PITCH_U, CRICKET_PITCH_V
-    _add_rect_local(bm, col_layer, cu, cv, 2.0, 16.0, z_top + 0.015, c_runup)
-    _add_rect_local(bm, col_layer, cu, cv, 1.53, 10.06, z_top + 0.025, c_pitch)
-    zc = z_top + 0.032
+    _add_rect_local(bm, col_layer, cu, cv, 2.0, 16.0, z_top + LAYER_1, c_runup)
+    _add_rect_local(bm, col_layer, cu, cv, 1.53, 10.06, z_top + LAYER_2, c_pitch)
+    zc = z_top + LAYER_3
     for sgn in (-1.0, 1.0):
         bowl_v = cv + sgn * 10.06
         pop_v = cv + sgn * (10.06 - 1.22)
@@ -425,8 +436,8 @@ def _build_cricket_and_nets(
 
     # 2 enclosed cricket practice net bays along NW margin (~18 m x 6 m, 3.2 m high green mesh)
     nu0, nv0, nhw, nhl = -98.0, 10.0, 3.2, 8.8
-    _add_rect_local(bm, col_layer, nu0 - 1.5, nv0, 0.85, 7.6, z_top + 0.022, c_net_strip)
-    _add_rect_local(bm, col_layer, nu0 + 1.5, nv0, 0.85, 7.6, z_top + 0.022, c_net_strip)
+    _add_rect_local(bm, col_layer, nu0 - 1.5, nv0, 0.85, 7.6, z_top + LAYER_1, c_net_strip)
+    _add_rect_local(bm, col_layer, nu0 + 1.5, nv0, 0.85, 7.6, z_top + LAYER_1, c_net_strip)
     z0_n, z1_n = z_top, z_top + 3.1
     wall_pts = [
         ((nu0 - nhw, nv0 - nhl), (nu0 - nhw, nv0 + nhl)),
@@ -683,8 +694,8 @@ def _build_south_pavilion_and_west_structures(
     add_box_vc(bm, col_layer, dux, duy, z_top + 2.05, z_top + 2.25, 4.4, 1.1, c_podium, c_steel, rot_rad=TRACK_ROT_RAD)
     add_box_vc(bm, col_layer, dux, duy, z_top, z_top + 0.45, 3.8, 0.45, c_col, c_col, rot_rad=TRACK_ROT_RAD)
 
-    _add_rect_local(bm, col_layer, -58.5, -18.0, 0.7, 13.5, z_top + 0.025, c_runway)
-    _add_rect_local(bm, col_layer, -58.5, -34.5, 1.65, 3.8, z_top + 0.028, c_sand)
+    _add_rect_local(bm, col_layer, -58.5, -18.0, 0.7, 13.5, z_top + LAYER_2, c_runway)
+    _add_rect_local(bm, col_layer, -58.5, -34.5, 1.65, 3.8, z_top + LAYER_3, c_sand)  # pit overlaps the runway end
 
     awx, awy = 232.0, 38.0
     add_box_vc(bm, col_layer, awx, awy, z_top - 0.1, z_top + 0.55, 2.3, 2.3, c_podium, c_col, rot_rad=TRACK_ROT_RAD)
@@ -924,21 +935,21 @@ def build_hero(context: dict[str, Any]) -> None:
         add_quad_vc(bm, col_layer, perim_bot[i], perim_bot[j], perim_top[j], perim_top[i], c_skirt)
 
     # 2. Bare red-earth wear + red-earth 400 m track + NW 100 m sprint chute + chalk lanes
-    z_wear = z_top + 0.012
+    z_wear = z_top + LAYER_1
     _add_patch_local(bm, col_layer, -76.0, -18.0, 18.0, 26.0, z_wear, c_wear_light, segs=12)
     for end_s in (-1.0, 1.0):
         _add_patch_local(bm, col_layer, 0.0, end_s * (PITCH_HALF_L - 6.0), 8.5, 7.0, z_wear, c_wear, segs=8)
     _add_patch_local(bm, col_layer, 0.0, -6.0, 13.0, 18.0, z_wear, c_wear_light, segs=12)
 
-    z_track = z_top + 0.042
+    z_track = z_top + LAYER_2
     _add_stadium_strip(bm, col_layer, TRACK_INNER_RADIUS, TRACK_OUTER_RADIUS, z_track, c_track, skirt_z=z_top + 0.005, skirt_rgba=c_track_edge, arc_segs=14)
-    _add_rect_local(bm, col_layer, -0.5 * (TRACK_INNER_RADIUS + TRACK_OUTER_RADIUS), 62.25, 0.5 * TRACK_WIDTH, 23.75, z_track - 0.004, c_track)
-    z_lane = z_track + 0.016
+    _add_rect_local(bm, col_layer, -0.5 * (TRACK_INNER_RADIUS + TRACK_OUTER_RADIUS), 62.25, 0.5 * TRACK_WIDTH, 23.75, z_top + LAYER_1, c_track)  # chute runs under the bend
+    z_lane = z_top + LAYER_3
     for lane_r in (TRACK_INNER_RADIUS + 0.35, TRACK_INNER_RADIUS + TRACK_WIDTH * 0.50, TRACK_OUTER_RADIUS - 0.35):
         _add_stadium_strip(bm, col_layer, lane_r - 0.08, lane_r + 0.08, z_lane, c_lane, arc_segs=14)
 
     # 3. Football pitch markings + twin main goals + 2 compact cross-pitch training goals (`gmaps26_fb_photo_0.jpg`)
-    z_pitch = z_top + 0.028
+    z_pitch = z_top + LAYER_2
     _add_thin_line_local(bm, col_layer, -PITCH_HALF_W, -PITCH_HALF_L, PITCH_HALF_W, -PITCH_HALF_L, 0.24, z_pitch, c_pitch_line)
     _add_thin_line_local(bm, col_layer, -PITCH_HALF_W, PITCH_HALF_L, PITCH_HALF_W, PITCH_HALF_L, 0.24, z_pitch, c_pitch_line)
     _add_thin_line_local(bm, col_layer, -PITCH_HALF_W, -PITCH_HALF_L, -PITCH_HALF_W, PITCH_HALF_L, 0.24, z_pitch, c_pitch_line)

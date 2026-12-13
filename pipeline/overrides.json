@@ -122,7 +122,9 @@
     "overture/aff9d5b9-a85",
     "overture/3bb1272a-3ac",
     "overture/9f77c37c-c6e",
-    "way/546394565"
+    "way/546394565",
+    "overture/3267b8e2-dbd",
+    "way/555808663"
   ],
   "bridges": [
     {
@@ -486,6 +488,61 @@
         "link road",
         "quarters"
       ]
+    },
+    "way/380829427": {
+      "name": "Amrita Guest House",
+      "subtitle": "University Guest House, Rotunda Lobby, Conference Suites & Terraced Garden",
+      "category": "hostel",
+      "floors": 2,
+      "height_m": 7.4,
+      "tags": [
+        "guest house",
+        "amrita guest house",
+        "visitors",
+        "suites",
+        "conference hall",
+        "dining hall"
+      ]
+    },
+    "overture/db73729f-7f9": {
+      "name": "Amrita Guest House Annexe",
+      "subtitle": "3-Storey Transit Rooms & Visiting Parents' Accommodation",
+      "category": "hostel",
+      "floors": 3,
+      "height_m": 10.2,
+      "tags": [
+        "guest house annexe",
+        "guest house",
+        "transit rooms",
+        "parents accommodation",
+        "annexe"
+      ]
+    },
+    "overture/ad2c8b1e-452": {
+      "name": "Guest House Dining Hall & Kitchen",
+      "subtitle": "Guest House Dining Hall & Rear Service Wing (East Block)",
+      "category": "food",
+      "floors": 1,
+      "height_m": 4.2,
+      "tags": [
+        "guest house dining",
+        "dining hall",
+        "guest house",
+        "kitchen"
+      ]
+    },
+    "overture/5f45283a-f87": {
+      "name": "Guest House Dining Hall & Kitchen (West Wing)",
+      "subtitle": "Guest House Kitchen & Rear Service Wing",
+      "category": "food",
+      "floors": 1,
+      "height_m": 4.0,
+      "tags": [
+        "guest house dining",
+        "dining hall",
+        "guest house",
+        "kitchen"
+      ]
     }
   },
   "shift_footprints": {
@@ -620,24 +677,9 @@
       "footprint": [[10.9024554, 76.9051576], [10.9028010, 76.9071461], [10.9026319, 76.9071756], [10.9022863, 76.9051871], [10.9024554, 76.9051576]]
     },
     {
-      "id": "custom/bhrigu-bhavanam-north", "name": "Bhrigu Bhavanam", "subtitle": "Boys hostel north of Kashyapa Bhavanam", "category": "hostel", "floors": 4, "height_m": 14.4, "roofColor": "#B7B5AE",
+      "id": "custom/bhrigu-bhavanam", "name": "Bhrigu Bhavanam", "subtitle": "Boys hostel north of Kashyapa Bhavanam", "category": "hostel", "floors": 4, "height_m": 13.1, "roofColor": "#CFCBC2",
       "tags": ["Bhrigu Bhavanam", "Bhrigu", "hostel"], "departments": [],
-      "footprint": [[10.90491, 76.90545], [10.90515, 76.90545], [10.90515, 76.90645], [10.90491, 76.90645], [10.90491, 76.90545]]
-    },
-    {
-      "id": "custom/bhrigu-bhavanam-south", "name": "Bhrigu Bhavanam", "category": "hostel", "floors": 4, "height_m": 14.4, "roofColor": "#B7B5AE",
-      "tags": ["Bhrigu Bhavanam", "Bhrigu", "hostel"], "departments": [],
-      "footprint": [[10.90435, 76.90545], [10.90459, 76.90545], [10.90459, 76.90645], [10.90435, 76.90645], [10.90435, 76.90545]]
-    },
-    {
-      "id": "custom/bhrigu-bhavanam-west", "name": "Bhrigu Bhavanam", "category": "hostel", "floors": 4, "height_m": 14.4, "roofColor": "#B7B5AE",
-      "tags": ["Bhrigu Bhavanam", "Bhrigu", "hostel"], "departments": [],
-      "footprint": [[10.90435, 76.90545], [10.90515, 76.90545], [10.90515, 76.90578], [10.90435, 76.90578], [10.90435, 76.90545]]
-    },
-    {
-      "id": "custom/bhrigu-bhavanam-east", "name": "Bhrigu Bhavanam", "category": "hostel", "floors": 4, "height_m": 14.4, "roofColor": "#B7B5AE",
-      "tags": ["Bhrigu Bhavanam", "Bhrigu", "hostel"], "departments": [],
-      "footprint": [[10.90435, 76.90615], [10.90515, 76.90615], [10.90515, 76.90645], [10.90435, 76.90645], [10.90435, 76.90615]]
+      "footprint": [[10.9044162, 76.9055978], [10.9044162, 76.9062590], [10.9050400, 76.9062590], [10.9050400, 76.9055978], [10.9044162, 76.9055978]]
     }
   ],
   "custom_roads": [
@@ -647,11 +689,22 @@
       "subtype": "service",
       "render": true,
       "points": [
-        [10.902475, 76.905449],
-        [10.902700, 76.905430],
-        [10.902969, 76.905421],
-        [10.903239, 76.905412],
-        [10.903464, 76.905394]
+        [10.903508, 76.904735],
+        [10.903059, 76.904726],
+        [10.902610, 76.904717],
+        [10.902296, 76.904735],
+        [10.902026, 76.904698]
+      ]
+    },
+    {
+      "id": "road/yb-annex-road",
+      "name": "Y.B. Annex Road",
+      "subtype": "service",
+      "render": true,
+      "points": [
+        [10.903059, 76.904031],
+        [10.903059, 76.904351],
+        [10.903059, 76.904726]
       ]
     },
     {
@@ -1083,6 +1136,16 @@
         [10.90302, 76.90736],
         [10.90254, 76.90730],
         [10.90222, 76.90702]
+      ]
+    },
+    {
+      "id": "road/guest-house-axial-walk",
+      "name": "Guest House Garden Stepped Walkway",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.901457, 76.899368],
+        [10.901457, 76.899004]
       ]
     }
   ],

@@ -35,6 +35,7 @@ from hero_models import (  # noqa: E402
     HERO_AB2_SKYBRIDGE_ID,
     HERO_AB3_ID,
     HERO_AB4_ID,
+    HERO_BHRIGU_ID,
     HERO_AMRITESHWARI_ID,
     HERO_ASB_ID,
     HERO_CIR_ID,
@@ -60,6 +61,7 @@ from hero_models import (  # noqa: E402
     ab2_hero,
     ab3_hero,
     ab4_hero,
+    bhrigu_hero,
     amriteshwari_hero,
     asb_hero,
     cir_hero,
@@ -77,8 +79,10 @@ from hero_models import (  # noqa: E402
     workshops_hero,
     yagnavalkya_area_hero,
     gargi_area_hero,
+    guest_house_hero,
     amenity_area_hero,
     aerospace_labs_hero,
+    west_zone_hero,
 )
 
 FOUNDATION_SINK_M = 3.0
@@ -92,7 +96,7 @@ EXTEND_MOUNTAIN_M = (60.0, 140.0, 240.0, 380.0, 540.0, 740.0, 980.0, 1250.0)
 GARDEN_PALM_SHADE, GARDEN_TREE_SHADE = 5, 4  # light greens in the web viewer's tree palettes
 TARGET_TREE_COUNT = 2800
 MIN_TREE_COUNT = 2520
-MAX_TREE_COUNT = 3700  # headroom above the scatter target for hand-placed site trees and hero tree zones
+MAX_TREE_COUNT = 4500  # headroom above the scatter target for hand-placed site trees and hero tree zones
 
 # Amrita South Indian institutional maquette palette (sRGB hex, sampled from reference photos)
 PALETTE: dict[str, str] = {
@@ -417,7 +421,8 @@ class TerrainSurface:
         cy = min(max(y, self.min_y), self.max_y)
         z = terrain_utils.apply_ab1_grade(cx, cy, z, self._sample_graded_grid, self)
         z = terrain_utils.apply_main_ground_bowl_grade(cx, cy, z, self._sample_graded_grid, self)
-        return terrain_utils.apply_amriteshwari_canteen_grade(cx, cy, z)
+        z = terrain_utils.apply_amriteshwari_canteen_grade(cx, cy, z)
+        return terrain_utils.apply_bhrigu_grade(cx, cy, z)
 
     def _sample_graded_grid(self, x: float, y: float) -> float:
         """Grid height (triangle-interpolated) plus the campus_frame rise offsets."""
@@ -1119,6 +1124,28 @@ def _fine_terrain_cells(terrain: TerrainSurface) -> dict[tuple[int, int], float]
     mg_x0, mg_y0, mg_x1, mg_y1 = terrain_utils.MAIN_GROUND_GRADE_BBOX
     ac_x0, ac_y0, ac_x1, ac_y1 = terrain_utils.AMH_CANTEEN_GRADE_BBOX
     cells: dict[tuple[int, int], float] = {}
+    # CIR terrace: its 14 m blend reaches the west and south roads, so mesh it finely there (no road wrinkles)
+    from campus_frame import CIR_PAD_UV, cir_to_xy
+
+    cir_pts = [cir_to_xy(*p) for p in CIR_PAD_UV]
+    cx0, cx1 = min(p[0] for p in cir_pts) - 24.0, max(p[0] for p in cir_pts) + 24.0
+    cy0, cy1 = min(p[1] for p in cir_pts) - 24.0, max(p[1] for p in cir_pts) + 24.0
+    for r in range(len(terrain.ys) - 1):
+        for c in range(len(terrain.xs) - 1):
+            if not (float(terrain.ys[r + 1]) < cy0 or float(terrain.ys[r]) > cy1
+                    or float(terrain.xs[c + 1]) < cx0 or float(terrain.xs[c]) > cx1):
+                cells[(r, c)] = FINE_TERRAIN_STEP_M
+    # Bhrigu Bhavanam level pad: every coarse cell that any part of the pad's blend touches
+    for r in range(len(terrain.ys) - 1):
+        for c in range(len(terrain.xs) - 1):
+            x0, x1 = float(terrain.xs[c]), float(terrain.xs[c + 1])
+            y0, y1 = float(terrain.ys[r]), float(terrain.ys[r + 1])
+            if any(
+                terrain_utils.bhrigu_grade_weight(x0 + (x1 - x0) * (ix / 6.0), y0 + (y1 - y0) * (iy / 6.0)) > 0.0
+                for iy in range(7)
+                for ix in range(7)
+            ):
+                cells[(r, c)] = FINE_TERRAIN_STEP_M
     for r in range(len(terrain.ys) - 1):
         y0, y1 = float(terrain.ys[r]), float(terrain.ys[r + 1])
         in_ab1_y = not (y1 < gy0 or y0 > gy1)
@@ -1352,8 +1379,23 @@ def _tessellate_polygon_to_bm(
     max_subdiv_iters: int = 4,
     clearance_margin: float = 0.08,
     densify_ring_m: float | None = None,
+    fine_zone: tuple[float, float, float, float] | None = None,
+    fine_edge_m: float = 4.5,
 ) -> None:
-    """Subdivide, project, and terrain-clearance-lift a 2D polygon cleanly onto terrain inside bm."""
+    """Subdivide, project, and terrain-clearance-lift a 2D polygon cleanly onto terrain inside bm.
+
+    Inside `fine_zone` (x0, y0, x1, y1) edges are split down to `fine_edge_m` so the asphalt follows steep
+    terrain without folded triangles."""
+
+    def _edge_limit(e: bmesh.types.BMEdge) -> float:
+        if fine_zone is None:
+            return max_edge_m
+        mx = 0.5 * (e.verts[0].co.x + e.verts[1].co.x)
+        my = 0.5 * (e.verts[0].co.y + e.verts[1].co.y)
+        if fine_zone[0] <= mx <= fine_zone[2] and fine_zone[1] <= my <= fine_zone[3]:
+            return fine_edge_m
+        return max_edge_m
+
     work_rings = [_densify_ring_2d(r, densify_ring_m) for r in rings] if densify_ring_m else rings
     poly_vecs = [[mathutils.Vector((x, y, 0.0)) for x, y in r] for r in work_rings]
     tris = mathutils.geometry.tessellate_polygon(poly_vecs)
@@ -1379,7 +1421,7 @@ def _tessellate_polygon_to_bm(
         return
 
     for _ in range(max_subdiv_iters):
-        long_edges = [e for e in sub_bm.edges if e.calc_length() > max_edge_m]
+        long_edges = [e for e in sub_bm.edges if e.calc_length() > _edge_limit(e)]
         if not long_edges:
             break
         bmesh.ops.subdivide_edges(sub_bm, edges=long_edges, cuts=1, use_grid_fill=True)
@@ -1806,6 +1848,15 @@ def build_hero_accents_object(
     return create_mesh_object("STATIC_HeroAccents", bm, [mat_vertex_lit])
 
 
+def _cir_road_zone() -> tuple[float, float, float, float]:
+    """World bbox round the CIR terrace and the west / south roads that its terrain blend reaches."""
+    from campus_frame import CIR_PAD_UV, cir_to_xy
+
+    pts = [cir_to_xy(*p) for p in CIR_PAD_UV]
+    return (min(p[0] for p in pts) - 26.0, min(p[1] for p in pts) - 26.0,
+            max(p[0] for p in pts) + 8.0, max(p[1] for p in pts) + 26.0)
+
+
 def build_roads_object(
     path_features: list[dict[str, Any]],
     overrides: dict[str, Any],
@@ -1886,9 +1937,10 @@ def build_roads_object(
                 max_edge_m=11.0,
                 col_layer=col_layer,
                 rgba=c_asphalt,
-                max_subdiv_iters=4,
+                max_subdiv_iters=5,
                 clearance_margin=0.14,
                 densify_ring_m=11.0,
+                fine_zone=_cir_road_zone(),
             )
 
     # 2. Alternating Indian black/yellow curb dashes + grounded outer curb skirts
@@ -2564,6 +2616,8 @@ def _prepare_building_records(
             rec["rings"] = adithi_hero.normalize_adithi_footprint_rings()
         elif fid == HERO_AB4_ID:
             rec["rings"] = ab4_hero.normalize_ab4_footprint_rings()
+        elif fid == HERO_BHRIGU_ID:
+            rec["rings"] = bhrigu_hero.normalize_bhrigu_footprint_rings()
         elif fid == HERO_PANDAL_ID:
             rec["rings"] = pandal_hero.normalize_pandal_footprint_rings()
         elif fid == HERO_ASB_ID:
@@ -2583,6 +2637,9 @@ def _prepare_building_records(
         gargi_calib = gargi_area_hero.calibration(fid)
         if gargi_calib is not None and rec["floors"] is None and rec["height_m"] is None:
             rec["floors"], rec["height_m"] = gargi_calib
+        gh_calib = guest_house_hero.calibration(fid)
+        if gh_calib is not None and rec["floors"] is None and rec["height_m"] is None:
+            rec["floors"], rec["height_m"] = gh_calib
 
         # Attach Overture Places metadata and search aliases
         snapped_places = building_places.get(fid) or []
@@ -2779,10 +2836,18 @@ def _append_amrita_building(
         return adithi_hero.build_adithi(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if fid == HERO_AB4_ID:
         return ab4_hero.build_ab4(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
+    if fid == HERO_BHRIGU_ID:
+        return bhrigu_hero.build_bhrigu(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if gargi_area_hero.builds(fid):
         return gargi_area_hero.build(fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz)
+    if guest_house_hero.builds(fid):
+        return guest_house_hero.build(fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz)
     if amenity_area_hero.builds(fid):
         return amenity_area_hero.build_amenity_building(
+            fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz,
+        )
+    if west_zone_hero.builds(fid):
+        return west_zone_hero.build_west_building(
             fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz,
         )
     if aerospace_labs_hero.builds(fid):
@@ -3009,9 +3074,6 @@ def _append_amrita_building(
             bm=bm, col_layer=col_layer, win_lit_bm=win_lit_bm, win_dark_bm=win_dark_bm,
             terrain=terrain, offset_xyz=offset_xyz, z_plinth=z_plinth, z_eave=z_eave, z_top=z_top,
         )
-
-    elif fid == gargi_area_hero.HERO_GUEST_HOUSE_ID:
-        gargi_area_hero.append_details(fid, bm, col_layer, terrain, offset_xyz, z_top)
 
     elif fid in yagnavalkya_area_hero.HOSTEL_QUAD_IDS:
         yagnavalkya_area_hero.append_hostel_details(
@@ -3400,6 +3462,7 @@ def build_buildings(
             or gargi_area_hero.get_roof_hex(fid)
             or amenity_area_hero.get_roof_hex(fid)
             or aerospace_labs_hero.get_roof_hex(fid)
+            or west_zone_hero.get_roof_hex(fid)
             or cat_colors.get(category)
             or PALETTE[default_roof_key]
         )
@@ -3978,6 +4041,16 @@ def generate_trees_data(
         placed.append([round(gx, 1), round(gy, 1), round(gz, 1), fscale, round((ti * 1.91) % 6.28, 2), ftype, ti % 4])
         spatial_hash.setdefault((int(math.floor(fx / cell_size)), int(math.floor(fy / cell_size))), []).append((fx, fy))
 
+    # 4c. CIR front garden: clear scattered trees off the new paths, then hand-place palms and shade trees (no `rng`)
+    placed = [t for t in placed if not cir_hero.in_front_garden(t[0], -t[2])]
+    spatial_hash.clear()
+    for t in placed:
+        spatial_hash.setdefault((int(math.floor(t[0] / cell_size)), int(math.floor(-t[2] / cell_size))), []).append((t[0], -t[2]))
+    for ti, (fx, fy, ftype, fscale) in enumerate(cir_hero.cir_front_tree_spots()):
+        gx, gy, gz = blender_to_gltf_xyz(fx, fy, terrain.sample(fx, fy))
+        placed.append([round(gx, 1), round(gy, 1), round(gz, 1), fscale, round((ti * 1.63) % 6.28, 2), ftype, ti % 4])
+        spatial_hash.setdefault((int(math.floor(fx / cell_size)), int(math.floor(fy / cell_size))), []).append((fx, fy))
+
     # 5. Avenue trees on both verges of the lit Main Gate -> AB-1 -> Main Canteen road (heroes/avenue_roads.py)
     from heroes import avenue_roads as hero_avenue
 
@@ -4243,7 +4316,8 @@ def main() -> None:
         export_animations=False,
         export_draco_mesh_compression_enable=True,
         export_draco_mesh_compression_level=6,
-        export_draco_position_quantization=13,
+        # 16 bits: at 13, heights across the 3.2 km terrain rounded in ~39 cm steps and ground showed through roads
+        export_draco_position_quantization=16,
         export_draco_normal_quantization=10,
         export_draco_color_quantization=10,
     )

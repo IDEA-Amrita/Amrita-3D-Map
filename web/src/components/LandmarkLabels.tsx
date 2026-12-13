@@ -11,7 +11,6 @@ interface LandmarkLabelsProps {
   hoveredId: string | null;
   debugMode: boolean;
   isTourActive: boolean;
-  isNight: boolean;
   onSelect: (building: BuildingMeta) => void;
 }
 
@@ -50,7 +49,6 @@ export default function LandmarkLabels({
   hoveredId,
   debugMode,
   isTourActive,
-  isNight,
   onSelect,
 }: LandmarkLabelsProps) {
   const [zoomTier, setZoomTier] = useState<"close" | "overview" | "far">(
@@ -108,11 +106,7 @@ export default function LandmarkLabels({
                 e.stopPropagation();
                 onSelect(building);
               }}
-              className={`cursor-pointer select-none whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold tracking-tight shadow-sm backdrop-blur-sm transition-transform hover:scale-105 ${
-                isNight
-                  ? "border-slate-300/20 bg-slate-900/86 text-slate-100 hover:bg-slate-800"
-                  : "border-slate-900/12 bg-white/92 text-slate-900 hover:bg-white"
-              }`}
+              className={`animate-pop-in cursor-pointer select-none whitespace-nowrap rounded-lg border px-2.5 py-0.5 text-xs font-semibold shadow-sm transition-transform hover:scale-105 active:scale-95 border-white/80 bg-brand text-white hover:bg-brand-hover`}
             >
               {shortLabel}
             </button>

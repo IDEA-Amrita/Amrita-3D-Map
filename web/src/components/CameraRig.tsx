@@ -98,6 +98,14 @@ export default function CameraRig({
   const goalPosRef = useRef<THREE.Vector3 | null>(null);
   const goalTargetRef = useRef<THREE.Vector3 | null>(null);
   const isFlyingRef = useRef(false);
+  const flightRef = useRef<{
+    goalPos: THREE.Vector3;
+    startPos: THREE.Vector3;
+    startTarget: THREE.Vector3;
+    elapsed: number;
+    duration: number;
+    lift: number;
+  } | null>(null);
   const initializedRef = useRef(false);
   const keysRef = useRef<Set<string>>(new Set());
   const shiftHeldRef = useRef(false);
@@ -563,18 +571,39 @@ export default function CameraRig({
     }
 
     if (isFlyingRef.current && goalPosRef.current && goalTargetRef.current) {
-      const alpha = 1 - Math.exp(-5.5 * dt);
-      cam.position.lerp(goalPosRef.current, alpha);
-      controls.target.lerp(goalTargetRef.current, alpha);
+      // Timed, eased flight with a gentle arc. A new goal (identity change) starts a fresh flight whose
+      // duration grows with the distance, so short hops stay snappy and long jumps feel cinematic.
+      let flight = flightRef.current;
+      if (!flight || flight.goalPos !== goalPosRef.current) {
+        const startPos = cam.position.clone();
+        const startTarget = controls.target.clone();
+        const travel = startTarget.distanceTo(goalTargetRef.current);
+        const swing = startPos.distanceTo(goalPosRef.current);
+        flight = {
+          goalPos: goalPosRef.current,
+          startPos,
+          startTarget,
+          elapsed: 0,
+          duration: THREE.MathUtils.clamp(0.55 + travel / 650 + swing / 1600, 0.6, 2.1),
+          lift: travel > 140 ? Math.min(travel * 0.16, 130) : 0,
+        };
+        flightRef.current = flight;
+      }
+      flight.elapsed += dt;
+      const t = Math.min(1, flight.elapsed / flight.duration);
+      const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; // easeInOutCubic
+      cam.position.lerpVectors(flight.startPos, goalPosRef.current, e);
+      cam.position.y += flight.lift * Math.sin(Math.PI * e);
+      controls.target.lerpVectors(flight.startTarget, goalTargetRef.current, e);
 
-      if (
-        cam.position.distanceTo(goalPosRef.current) < 0.5 &&
-        controls.target.distanceTo(goalTargetRef.current) < 0.5
-      ) {
+      if (t >= 1) {
         cam.position.copy(goalPosRef.current);
         controls.target.copy(goalTargetRef.current);
         isFlyingRef.current = false;
+        flightRef.current = null;
       }
+    } else if (flightRef.current) {
+      flightRef.current = null;
     }
 
     // Keep pan target within campus bounds and above terrain datum

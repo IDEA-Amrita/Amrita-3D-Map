@@ -633,3 +633,19 @@ def apply_amriteshwari_canteen_grade(x: float, y: float, base_z: float) -> float
     if w > 0.0:
         return base_z + w * (target_z - base_z)
     return base_z
+
+
+def bhrigu_grade_weight(x: float, y: float) -> float:
+    """1 on Bhrigu Bhavanam's level pad (building, courtyards, front plaza), easing to 0 over the blend."""
+    ox, oy = campus_frame.BHRIGU_ORIGIN_XY
+    ca, sa = math.cos(campus_frame.BHRIGU_ROT_RAD), math.sin(campus_frame.BHRIGU_ROT_RAD)
+    dx, dy = x - ox, y - oy
+    u, v = dx * ca + dy * sa, -dx * sa + dy * ca
+    u0, u1, v0, v1 = campus_frame.BHRIGU_FLAT_UV
+    d = math.hypot(max(u0 - u, 0.0, u - u1), max(v0 - v, 0.0, v - v1))
+    return 1.0 - smoothstep(0.0, campus_frame.BHRIGU_BLEND_M, d)
+
+
+def apply_bhrigu_grade(x: float, y: float, base_z: float) -> float:
+    w = bhrigu_grade_weight(x, y)
+    return base_z if w <= 0.0 else base_z + w * (campus_frame.BHRIGU_LEVEL_M - base_z)

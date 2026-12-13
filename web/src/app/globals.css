@@ -4,14 +4,38 @@
   --background: #dce7f0;
   --foreground: #0f172a;
   --ease-out-quart: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-amrita: var(--font-amrita-sans), "Open Sans", system-ui, sans-serif;
+  --font-sans: var(--font-barlow), system-ui, sans-serif;
+
+  /* Amrita maroon. brand-soft is the same hue lifted for text on dark night panels. */
+  --color-brand: #8e1238;
+  --color-brand-hover: #740e2d;
+  --color-brand-soft: #ff9ab4;
+
+  /* Neutrals warmed towards the maroon, in place of Tailwind's blue-grey slate. */
+  --color-slate-50: #faf8f9;
+  --color-slate-100: #f5eef0;
+  --color-slate-200: #e9dfe2;
+  --color-slate-300: #d3c5c9;
+  --color-slate-400: #a8969c;
+  --color-slate-500: #806d73;
+  --color-slate-600: #6d5b61;
+  --color-slate-700: #4c3c42;
+  --color-slate-800: #33252a;
+  --color-slate-900: #22161a;
+  --color-slate-950: #150c0f;
+
+  /* Tighter corners than the defaults. */
+  --radius-md: 0.25rem;
+  --radius-lg: 0.3125rem;
+  --radius-xl: 0.3125rem;
+  --radius-2xl: 0.5rem;
+  --radius-3xl: 0.75rem;
 }
 
 html,
@@ -23,7 +47,7 @@ body {
   overscroll-behavior: none;
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-barlow), system-ui, -apple-system, sans-serif;
 }
 
 .scrollbar-none {
@@ -46,12 +70,131 @@ body {
   }
 }
 
+@keyframes panel-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@keyframes sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
 .animate-panel-in {
   animation: panel-in 210ms var(--ease-out-quart) both;
 }
 
+/* Exit animations: faster than the enter, and non-interactive while they play. */
+.animate-panel-out {
+  animation: panel-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+.animate-sheet-down {
+  animation: sheet-down 220ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+.animate-fade-in {
+  animation: fade-in 200ms ease-out both;
+}
+
+.animate-fade-out {
+  animation: fade-out 170ms ease-in both;
+  pointer-events: none;
+}
+
+/* Mobile bottom sheet: rises from the bottom edge with a soft settle. */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* Pins, labels and saved-star: small spring "pop" so they appear rather than blink in. */
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* List rows: fade and rise, delayed per row via --i (capped so long lists do not drag). */
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+.animate-panel-in {
+  animation: panel-in 210ms var(--ease-out-quart) both;
+}
+
+.animate-sheet-up {
+  animation: sheet-up 360ms var(--ease-out-quart) both;
+}
+
+.animate-pop-in {
+  animation: pop-in 320ms var(--ease-spring) both;
+}
+
+.animate-row-in {
+  animation: row-in 280ms var(--ease-out-quart) both;
+  animation-delay: calc(min(var(--i, 0), 10) * 22ms);
+}
+
+.animate-toast-out {
+  animation: toast-out 180ms ease-in both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-panel-in {
+  .animate-panel-in,
+  .animate-panel-out,
+  .animate-sheet-down,
+  .animate-fade-in,
+  .animate-fade-out,
+  .animate-sheet-up,
+  .animate-pop-in,
+  .animate-row-in,
+  .animate-toast-out {
     animation: none;
   }
 }
@@ -63,7 +206,7 @@ html[data-text-scale="large"] {
 
 /* Keyboard shortcut chips inside dialogs */
 kbd {
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.85em;
   padding: 0.05em 0.35em;
   border-radius: 0.3em;
