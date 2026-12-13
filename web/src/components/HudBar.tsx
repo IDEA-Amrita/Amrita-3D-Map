@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import type { Tour } from "@/data/tourStops";
+import Presence from "./Presence";
 import {
   BRAND_BAR,
   BRAND_BAR_BTN,
@@ -134,11 +135,12 @@ export default function HudBar({
         </button>
       </nav>
 
-      {openMenu === "tours" && (
+      <Presence show={openMenu === "tours"}>
+        {(leaving) => (
         <div
           role="menu"
           aria-label="Choose a guided tour"
-          className={`animate-panel-in w-[min(340px,calc(100vw-1.5rem))] rounded-2xl border p-2 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
+          className={`${leaving ? "animate-panel-out" : "animate-panel-in"} w-[min(340px,calc(100vw-1.5rem))] rounded-2xl border p-2 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
         >
           <p className={`px-2 pt-1 pb-2 text-sm font-semibold ${muted}`}>Guided tours</p>
           {tours.map((t) => (
@@ -163,17 +165,20 @@ export default function HudBar({
               </button>
           ))}
         </div>
-      )}
+        )}
+      </Presence>
 
-      {openMenu === "settings" && (
+      <Presence show={openMenu === "settings"}>
+        {(leaving) => (
         <div
           role="dialog"
           aria-label="Map settings"
-          className={`animate-panel-in max-h-[calc(100dvh-9rem)] w-[min(340px,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border p-3 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
+          className={`${leaving ? "animate-panel-out" : "animate-panel-in"} max-h-[calc(100dvh-9rem)] w-[min(340px,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border p-3 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
         >
           {settingsContent}
         </div>
-      )}
+        )}
+      </Presence>
     </div>
   );
 }

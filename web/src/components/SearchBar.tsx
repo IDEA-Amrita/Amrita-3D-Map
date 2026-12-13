@@ -17,6 +17,7 @@ interface SearchBarProps {
   query: string;
   activeCategory: FilterCategory;
   isNight: boolean;
+  leaving?: boolean;
   savedIds: string[];
   recentIds: string[];
   onQueryChange: (q: string) => void;
@@ -45,6 +46,7 @@ export default function SearchBar({
   query,
   activeCategory,
   isNight,
+  leaving,
   savedIds,
   recentIds,
   onQueryChange,
@@ -175,7 +177,7 @@ export default function SearchBar({
   return (
     <div
       ref={containerRef}
-      className="fixed top-3 left-3 right-3 z-30 flex flex-col gap-2 md:right-auto md:w-[440px]"
+      className={`${leaving ? "animate-panel-out" : "animate-panel-in"} fixed top-3 left-3 right-3 z-30 flex flex-col gap-2 md:right-auto md:w-[440px]`}
     >
       <div className="flex items-center gap-2">
         <div
@@ -307,7 +309,7 @@ export default function SearchBar({
             const header = !hasQuery && (idx === 0 || options[idx - 1].section !== opt.section) ? opt.section : null;
             const SectionIcon = header ? SECTION_META[header].Icon : null;
             return (
-              <div key={opt.key} role="presentation">
+              <div key={opt.key} role="presentation" className="animate-row-in" style={{ "--i": idx } as React.CSSProperties}>
                 {header && SectionIcon && (
                   <div className={`flex items-center justify-between px-2.5 pt-2 pb-1 text-sm font-semibold ${muted}`} role="presentation">
                     <span className="flex items-center gap-1.5">
