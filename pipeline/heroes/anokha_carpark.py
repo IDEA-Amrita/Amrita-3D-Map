@@ -33,7 +33,7 @@ from hero_models.geom_helpers import (
 
 # Ground & architectural palette (sRGB hex)
 EARTH_VERGE_HEX = "#A3795B"
-ASPHALT_LANE_HEX = "#595E66"
+ASPHALT_LANE_HEX = "#747A82"
 CONCRETE_PAD_HEX = "#8E8C86"
 CURB_CONCRETE_HEX = "#A29E96"
 WALKWAY_PAVER_HEX = "#B8B4AC"
@@ -202,31 +202,42 @@ class _AnokhaCarParkBuilder:
             for y in (-245.0, -234.0, -223.0, -212.0, -201.0, -189.0)
         ]
         self._ground_strip(verge_pts, half_w=2.9, lift=0.10, hex_col=EARTH_VERGE_HEX, step_m=5.0)
-        # Delivery / Cycle Repair dirt forecourt yard (y=-188.5..-174.5)
-        self._ground_box(144.2, -181.8, 10.6, 6.8, ROAD_ROT, 0.10, EARTH_VERGE_HEX, nx=4, ny=3, clear_pad=-1.0)
+        # Delivery / Cycle Repair dirt forecourt yard (y=-188.5..-174.5), reaching cleanly to west curb
+        self._ground_box(144.8, -181.8, 11.4, 6.8, ROAD_ROT, 0.10, EARTH_VERGE_HEX, nx=4, ny=3, clear_pad=-1.0)
 
         # 2. Concrete slab under the curved parking shed
         self._ground_box(136.8, -210.0, 2.35, 16.4, ROAD_ROT, 0.15, CONCRETE_PAD_HEX, nx=2, ny=6, clear_pad=2.0)
 
-        # 3. Southern flared asphalt Y-entry off Amrita Univ main Rd & Maitheyi loop -> dead-end Car Park lane
+        # 3. Continuous dead-end Car Park lane curving smoothly SSE into the Maitheyi loop / Main Rd junction
         #    Tucked at +0.18 m cleanly underneath the main road's +0.23 m asphalt layer.
+        lane_pts = [
+            (156.2, -262.6),
+            (152.2, -256.2),
+            (148.6, -249.8),
+            (146.3, -243.5),
+            (144.0, -216.0),
+            (141.8, -189.2),
+        ]
+        self._ground_strip(lane_pts, half_w=3.5, lift=0.18, hex_col=ASPHALT_LANE_HEX, step_m=3.2, clear_r=5.2)
+        # Smooth SE corner flare connecting the curved lane throat into the Main Rd / Maitheyi corner
         self._ground_bilinear_patch(
-            (148.5, -263.4),  # SW mouth along Maitheyi loop
-            (163.8, -261.2),  # SE mouth at main road / loop corner
-            (162.8, -248.5),  # NE flared merge into Amrita Univ main Rd
-            (142.8, -243.5),  # NW throat into Car Park lane
+            (155.2, -263.2),  # SW inside main lane
+            (164.8, -262.2),  # SE at Maitheyi loop / Main Rd corner
+            (164.3, -256.0),  # NE on Amrita Univ main Rd west edge
+            (151.6, -255.2),  # NW tucked cleanly inside lane_pts[1]
             lift=0.18,
             hex_col=ASPHALT_LANE_HEX,
-            nx=4,
-            ny=4,
+            nx=3,
+            ny=3,
         )
-        self.clear_lines.append(([(154.0, -262.0), (149.0, -252.0), (146.3, -243.5)], 5.5))
-
-        lane_pts = [(146.3, -243.5), (144.0, -216.0), (141.8, -189.2)]
-        self._ground_strip(lane_pts, half_w=3.5, lift=0.18, hex_col=ASPHALT_LANE_HEX, step_m=4.0, clear_r=5.2)
-        # Subtle light-grey east lane curb border
-        curb_pts = [(px + 3.55, py) for px, py in lane_pts]
-        self._ground_strip(curb_pts, half_w=0.22, lift=0.20, hex_col=CURB_CONCRETE_HEX, step_m=4.0)
+        # Subtle light-grey east lane curb border along the straight Car Park lane & curve shoulder
+        curb_pts = [
+            (151.5, -249.2),
+            (149.85, -243.5),
+            (147.55, -216.0),
+            (145.35, -189.2),
+        ]
+        self._ground_strip(curb_pts, half_w=0.22, lift=0.20, hex_col=CURB_CONCRETE_HEX, step_m=3.5)
 
         # 4. Mid-block concrete/stone pedestrian walkway from Amrita Univ main Rd west into lot
         self._ground_strip(
@@ -239,6 +250,9 @@ class _AnokhaCarParkBuilder:
         for lx in (-4.8, -1.6, 1.6, 4.8):
             jx, jy = local_to_world_2d(145.6, -155.0, lx, 0.0, ROAD_ROT)
             self._ground_box(jx, jy, 0.09, 9.0, ROAD_ROT, 0.19, GRANITE_JOINT_HEX, nx=1, ny=4, clear_pad=-1.0)
+        for ly in (-6.0, -2.0, 2.0, 6.0):
+            jx, jy = local_to_world_2d(145.6, -155.0, 0.0, ly, ROAD_ROT)
+            self._ground_box(jx, jy, 7.8, 0.08, ROAD_ROT, 0.19, GRANITE_JOINT_HEX, nx=4, ny=1, clear_pad=-1.0)
         # South alley between Anokha Hub south wall & raised gazebo terrace, plus E-W alley behind terrace
         self._ground_strip(
             [(138.8, -163.5), (138.8, -175.6), (121.0, -174.4)],
@@ -515,9 +529,9 @@ class _AnokhaCarParkBuilder:
             self._sbox(wx, wy, gz, gz + 0.28, 0.95, 0.30, c_tyre, c_tyre, rot)
 
     def _add_two_wheeler(self, cx: float, cy: float, rot: float, frame_rgba: Any, body_rgba: Any) -> None:
-        gz = self.terrain.sample(cx, cy) + 0.12
-        self._sbox(cx, cy, gz, gz + 0.45, 0.72, 0.14, frame_rgba, frame_rgba, rot)
-        self._sbox(cx, cy, gz + 0.45, gz + 0.82, 0.50, 0.16, body_rgba, body_rgba, rot)
+        gz = self.terrain.sample(cx, cy) + 0.11
+        self._sbox(cx, cy, gz, gz + 0.36, 0.68, 0.08, frame_rgba, frame_rgba, rot)
+        self._sbox(cx, cy, gz + 0.36, gz + 0.62, 0.42, 0.09, body_rgba, body_rgba, rot)
 
     def build_tree_zone(self, context: dict[str, Any]) -> None:
         """Curated Ettimadai shade & palm canopy replacing scatter inside this precinct (`0` GLB tris)."""
