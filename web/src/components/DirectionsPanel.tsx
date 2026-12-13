@@ -368,14 +368,14 @@ export default function DirectionsPanel({
                   aria-selected={isHighlighted}
                   onMouseEnter={() => setHighlightedIdx(idx)}
                   onClick={() => commitPick(b)}
-                  className={`flex min-h-12 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors sm:min-h-11 ${
+                  className={`hover-red-soft flex min-h-12 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left sm:min-h-11 ${
                     isHighlighted
                       ? isNight
                         ? "bg-brand-soft/15 text-white"
                         : "bg-brand/10 text-slate-950"
                       : isNight
-                        ? "text-slate-100 hover:bg-slate-800"
-                        : "text-slate-900 hover:bg-slate-900/5"
+                        ? "text-slate-100"
+                        : "text-slate-900"
                   }`}
                 >
                   <span className="flex min-w-0 items-center gap-2.5">

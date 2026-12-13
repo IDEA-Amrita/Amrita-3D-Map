@@ -740,7 +740,7 @@ export default function CampusMapShell() {
 
   return (
     <main
-      className="relative h-dvh w-screen overflow-hidden transition-colors duration-500"
+      className="map-scrim relative h-dvh w-screen overflow-hidden transition-colors duration-500"
       style={{ backgroundColor: lighting.skyColor }}
       data-theme={isNight ? "night" : "day"}
     >
@@ -886,7 +886,7 @@ export default function CampusMapShell() {
           )}
         </Presence>
 
-        <Presence show={Boolean(showInfoCard && selectedBuilding)} exitMs={230}>
+        <Presence show={Boolean(showInfoCard && selectedBuilding)} exitMs={380}>
           {(leaving) =>
             selectedBuilding && (
           <BuildingInfoCard

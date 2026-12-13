@@ -13,7 +13,7 @@ import {
   RotateCcw,
   RotateCw,
 } from "lucide-react";
-import { PANEL_SHADOW } from "@/lib/ui";
+import { PANEL_SHADOW, panelCls } from "@/lib/ui";
 
 export interface CameraNavInput {
   panForward: number;
@@ -71,14 +71,12 @@ export default function MapNavigationControls({
     };
   }, [onClearAll]);
 
-  const shellCls = isNight
-    ? "border-slate-300/15 bg-slate-900 text-slate-100"
-    : "border-slate-900/10 bg-white text-slate-800";
+  const shellCls = `${panelCls(isNight)} ${isNight ? "" : "text-slate-800"}`;
 
-  const btnCls = `flex h-10 w-10 touch-none sm:h-8 sm:w-8 items-center justify-center rounded-lg transition-all duration-100 select-none active:scale-95 active:bg-brand active:text-white focus-visible:outline-2 focus-visible:outline-brand ${
+  const btnCls = `flex h-10 w-10 touch-none sm:h-8 sm:w-8 items-center justify-center rounded-lg select-none focus-visible:outline-2 focus-visible:outline-brand ${
     isNight
-      ? "text-slate-200 hover:bg-slate-800 hover:text-white"
-      : "text-slate-700 hover:bg-slate-900/8 hover:text-slate-950"
+      ? "hover-red text-slate-200"
+      : "hover-red text-slate-700"
   }`;
 
   return (
@@ -132,8 +130,8 @@ export default function MapNavigationControls({
           onClick={onAlignNorth}
           className={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-brand md:h-7 md:w-7 ${
             isNight
-              ? "bg-slate-800/80 text-brand-soft hover:bg-slate-700"
-              : "bg-slate-900/5 text-brand hover:bg-slate-900/10"
+              ? "hover-red bg-white/10 text-brand-soft"
+              : "hover-red bg-brand/8 text-brand"
           }`}
         >
           <div
@@ -184,7 +182,7 @@ export default function MapNavigationControls({
           aria-label="Reset view to the whole campus"
           title="Reset view"
           onClick={onResetView}
-          className={`flex h-10 items-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium ${PANEL_SHADOW} transition-all duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-brand sm:h-9 ${shellCls}`}
+          className={`hover-red flex h-10 items-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium ${PANEL_SHADOW} focus-visible:outline-2 focus-visible:outline-brand sm:h-9 ${shellCls}`}
         >
           <Home className="h-4 w-4" />
           <span className="max-md:sr-only">Reset view</span>
@@ -227,7 +225,7 @@ export default function MapNavigationControls({
         </button>
         <div
           className={`mx-0.5 h-4 w-px max-md:hidden ${
-            isNight ? "bg-slate-300/15" : "bg-slate-900/12"
+            isNight ? "bg-white/15" : "bg-slate-900/12"
           }`}
         />
         <button

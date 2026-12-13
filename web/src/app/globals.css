@@ -4,7 +4,31 @@
   --background: #dce7f0;
   --foreground: #0f172a;
   --ease-out-quart: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* UIKit's sheet/navigation curve: fast out, long soft settle. */
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  /* The single colour grade every red hover uses (Directions, chips, toolbar...), so they all match exactly. */
+  --red-hover-filter: brightness(1.12) saturate(1.45) hue-rotate(-6deg);
+  /*
+   * Physical springs (fallbacks first). Each named spring is a damped harmonic oscillator; where the browser
+   * supports linear() easing the exact solution replaces the cubic approximation below (see @supports).
+   *   press:  response 0.40 s, damping 0.70 -> ~4.6 % overshoot, settles in 620 ms (button release)
+   *   smooth: response 0.50 s, damping 0.88 -> ~0.3 % overshoot, settles in 650 ms (panels, sheets, tilt)
+   *   snappy: response 0.30 s, damping 0.80 -> ~1.5 % overshoot, settles in 390 ms (magnetic return, hover)
+   */
+  --ease-press: cubic-bezier(0.3, 1.3, 0.5, 1);
+  --ease-smooth: cubic-bezier(0.25, 0.9, 0.3, 1);
+  --ease-snappy: cubic-bezier(0.25, 1.15, 0.45, 1);
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-press: linear(0, 0.038, 0.1314, 0.2549, 0.3894, 0.5218, 0.6432, 0.7489, 0.8365, 0.9061, 0.9588, 0.9965, 1.0217, 1.0368, 1.0442, 1.046, 1.0438, 1.0393, 1.0336, 1.0273, 1.0213, 1.0158, 1.011, 1.0071, 1.004, 1.0017, 1, 0.9989, 0.9982, 0.9979, 0.9979, 0.998, 0.9982, 1);
+    --ease-smooth: linear(0, 0.0265, 0.0917, 0.1788, 0.2757, 0.3742, 0.4688, 0.5563, 0.6348, 0.7036, 0.7628, 0.8127, 0.8543, 0.8884, 0.916, 0.938, 0.9553, 0.9687, 0.9789, 0.9865, 0.9921, 0.9962, 0.9989, 1.0008, 1.002, 1.0026, 1.0029, 1.003, 1.0028, 1.0026, 1.0024, 1.0021, 1.0018, 1);
+    --ease-snappy: linear(0, 0.0271, 0.0947, 0.1861, 0.2888, 0.3939, 0.4953, 0.5891, 0.6729, 0.7458, 0.8077, 0.859, 0.9007, 0.9337, 0.9592, 0.9784, 0.9924, 1.0022, 1.0087, 1.0126, 1.0146, 1.0152, 1.0148, 1.0138, 1.0124, 1.0109, 1.0093, 1.0077, 1.0063, 1.005, 1.0039, 1.003, 1.0022, 1);
+    /* The legacy name now points at the real press spring. */
+    --ease-spring: var(--ease-press);
+  }
 }
 
 @theme inline {
@@ -38,6 +62,161 @@
   --radius-3xl: 0.75rem;
 }
 
+@layer components {
+  /*
+   * Glass surfaces. Layered: a diagonal sheen (light catching the top-left corner), a faint brand-tinted bloom in
+   * the opposite corner, a translucent base, and a blur that also lifts saturation so the map reads as colour
+   * behind the panel. Base opacity stays >= 0.8 because the map behind is busy and text must keep contrast.
+   */
+  .glass-day,
+  .glass-night {
+    -webkit-backdrop-filter: blur(24px) saturate(1.5);
+    backdrop-filter: blur(24px) saturate(1.5);
+  }
+
+  .glass-day {
+    --glow: 176 24 74;
+    background-image:
+      radial-gradient(130% 85% at 0% 0%, rgb(255 255 255 / 0.6) 0%, rgb(255 255 255 / 0) 58%),
+      radial-gradient(95% 75% at 100% 100%, rgb(176 28 74 / 0.07) 0%, rgb(176 28 74 / 0) 62%),
+      linear-gradient(165deg, rgb(255 255 255 / 0.86) 0%, rgb(253 248 250 / 0.8) 55%, rgb(248 240 244 / 0.84) 100%);
+    border-color: rgb(255 255 255 / 0.75);
+  }
+
+  .glass-night {
+    --glow: 255 160 186;
+    background-image:
+      radial-gradient(130% 85% at 0% 0%, rgb(255 176 200 / 0.14) 0%, rgb(255 176 200 / 0) 58%),
+      radial-gradient(95% 75% at 100% 100%, rgb(176 28 74 / 0.2) 0%, rgb(176 28 74 / 0) 62%),
+      linear-gradient(165deg, rgb(52 32 41 / 0.86) 0%, rgb(32 18 24 / 0.82) 60%, rgb(22 12 16 / 0.88) 100%);
+    border-color: rgb(255 255 255 / 0.13);
+  }
+
+  /* Opaque fallback where backdrop-filter is unsupported. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass-day {
+      background-image: none;
+      background-color: #fff;
+    }
+    .glass-night {
+      background-image: none;
+      background-color: #22161a;
+    }
+  }
+
+  /* Maroon glass: toolbar, Directions button, landmark pills. Gloss on top, a warm bloom underneath. */
+  .brand-glass {
+    --glow: 255 222 232;
+    background-image:
+      radial-gradient(120% 90% at 50% -20%, rgb(255 255 255 / 0.28) 0%, rgb(255 255 255 / 0) 60%),
+      linear-gradient(180deg, rgb(184 30 78 / 0.96) 0%, rgb(144 19 58 / 0.97) 52%, rgb(112 13 44 / 0.98) 100%);
+    border-color: rgb(255 255 255 / 0.24);
+    -webkit-backdrop-filter: blur(16px) saturate(1.6);
+    backdrop-filter: blur(16px) saturate(1.6);
+    transition: filter 200ms ease, box-shadow 200ms ease;
+  }
+
+  /* Maroon fill for primary buttons and selected states (no blur, so it stays cheap on long lists). A soft sheen
+     rests off to the side and sweeps across on hover. */
+  .brand-fill {
+    --glow: 255 222 232;
+    background-image:
+      linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.24) 50%, transparent 62%),
+      linear-gradient(180deg, #ac194c 0%, #8e1238 55%, #780f2f 100%);
+    background-size: 260% 100%, 100% 100%;
+    background-position: 130% 0, 0 0;
+    background-repeat: no-repeat;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.26), 0 2px 6px -1px rgb(110 10 42 / 0.45);
+    transition: filter 200ms ease, transform 200ms ease, box-shadow 220ms ease, background-position 650ms var(--ease-out-quart);
+  }
+
+  /*
+   * Icon glow. Only icons inside interactive controls (buttons, links, menu items) ever glow, and only in response
+   * to a state: keyboard focus, press, or (on devices that can hover) hover. Static icons and text never glow.
+   * --glow is an "r g b" triple set by the surface the icon sits on, so the halo is always a lighter tint of that
+   * surface (rose on glass, soft white on maroon) rather than a neon colour.
+   */
+  :is(button, a[href], [role="menuitem"], [role="radio"], [role="option"]) svg {
+    transition: filter 300ms var(--ease-ios), transform 620ms var(--ease-press);
+  }
+
+  /* A barely-there resting halo on icons that sit on maroon, so they feel lit from within. */
+  :is(.brand-glass, .brand-fill) :is(button, a[href]) svg,
+  :is(button, a[href]):is(.brand-glass, .brand-fill) svg {
+    filter: drop-shadow(0 0 3px rgb(var(--glow) / 0.3));
+  }
+
+  /* Pressed / open toggles keep a calm steady glow. */
+  :is(button, a[href])[aria-pressed="true"] svg,
+  :is(button, a[href])[aria-expanded="true"] svg {
+    filter: drop-shadow(0 0 4px rgb(var(--glow) / 0.55)) drop-shadow(0 0 10px rgb(var(--glow) / 0.28));
+  }
+
+  :is(button, a[href], [role="menuitem"]):not(:disabled):focus-visible svg {
+    filter: drop-shadow(0 0 4px rgb(var(--glow) / 0.65)) drop-shadow(0 0 11px rgb(var(--glow) / 0.34));
+  }
+
+  /* The saved star glows amber, not rose. */
+  svg.fill-amber-400 {
+    --glow: 245 158 11;
+  }
+
+  @media (hover: hover) {
+    :is(button, a[href], [role="menuitem"]):not(:disabled):hover svg {
+      filter: drop-shadow(0 0 4px rgb(var(--glow) / 0.55)) drop-shadow(0 0 10px rgb(var(--glow) / 0.3));
+      transform: scale(1.07);
+    }
+
+    /* The whole toolbar must not brighten just because the pointer is over one of its buttons. */
+    .brand-glass:not(nav):hover,
+    .brand-fill:hover {
+      filter: brightness(1.08) saturate(1.05);
+    }
+    .brand-fill:hover {
+      background-position: -30% 0, 0 0;
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 6px 16px -4px rgb(142 18 56 / 0.6), 0 0 0 3px rgb(176 28 74 / 0.12);
+    }
+    .brand-glass:not(nav):hover {
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 8px 20px -6px rgb(142 18 56 / 0.55);
+    }
+
+    /* Gentle lift for tappable surfaces on devices that can hover. */
+    .lift {
+      transition-property: transform, box-shadow, background-color, border-color, filter, color;
+    }
+    .lift:hover {
+      transform: translateY(-1px);
+    }
+  }
+
+  /* Pressed state comes last so it beats hover on touch and mouse alike. */
+  :is(button, a[href], [role="menuitem"]):not(:disabled):active svg {
+    filter: drop-shadow(0 0 5px rgb(var(--glow) / 0.8)) drop-shadow(0 0 13px rgb(var(--glow) / 0.42));
+    transform: scale(0.94);
+  }
+
+  /* Pressed buttons settle back down and darken a touch (all devices). */
+  .lift:active {
+    transform: translateY(0);
+  }
+  .brand-fill:active {
+    filter: brightness(0.94);
+    box-shadow: inset 0 2px 5px rgb(60 0 20 / 0.4), 0 1px 2px rgb(110 10 42 / 0.4);
+  }
+
+  /* Soft top-to-transparent scrim so floating controls keep their contrast over bright terrain. */
+  .map-scrim::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    background:
+      linear-gradient(to bottom, rgb(20 4 10 / 0.26) 0%, rgb(20 4 10 / 0.08) 9rem, transparent 14rem),
+      radial-gradient(120% 90% at 50% 45%, transparent 62%, rgb(14 3 8 / 0.28) 100%);
+  }
+}
+
 html,
 body {
   height: 100%;
@@ -48,6 +227,22 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-barlow), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+/* Slim, quiet scrollbars inside panels instead of the chunky OS default. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(128 109 115 / 0.45) transparent;
 }
 
 .scrollbar-none {
@@ -62,7 +257,7 @@ body {
 @keyframes panel-in {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.98);
+    transform: translateY(14px) scale(0.94);
   }
   to {
     opacity: 1;
@@ -73,7 +268,7 @@ body {
 @keyframes panel-out {
   to {
     opacity: 0;
-    transform: translateY(6px) scale(0.98);
+    transform: translateY(8px) scale(0.96);
   }
 }
 
@@ -95,27 +290,23 @@ body {
   }
 }
 
-.animate-panel-in {
-  animation: panel-in 210ms var(--ease-out-quart) both;
-}
-
 /* Exit animations: faster than the enter, and non-interactive while they play. */
 .animate-panel-out {
-  animation: panel-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: panel-out 220ms cubic-bezier(0.4, 0, 0.9, 0.6) both;
   pointer-events: none;
 }
 
 .animate-sheet-down {
-  animation: sheet-down 220ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: sheet-down 360ms var(--ease-ios) both;
   pointer-events: none;
 }
 
 .animate-fade-in {
-  animation: fade-in 200ms ease-out both;
+  animation: fade-in 320ms var(--ease-ios) backwards;
 }
 
 .animate-fade-out {
-  animation: fade-out 170ms ease-in both;
+  animation: fade-out 220ms ease-in both;
   pointer-events: none;
 }
 
@@ -164,20 +355,25 @@ body {
   }
 }
 
+/*
+ * Enter animations use fill-mode "backwards", not "both": their end state equals the natural state, and a
+ * filling opacity/transform animation would keep the element a backdrop root, which breaks backdrop-filter
+ * on every glass child inside it (the search dropdown lost its blur that way).
+ */
 .animate-panel-in {
-  animation: panel-in 210ms var(--ease-out-quart) both;
+  animation: panel-in 650ms var(--ease-smooth) backwards;
 }
 
 .animate-sheet-up {
-  animation: sheet-up 360ms var(--ease-out-quart) both;
+  animation: sheet-up 560ms var(--ease-ios) backwards;
 }
 
 .animate-pop-in {
-  animation: pop-in 320ms var(--ease-spring) both;
+  animation: pop-in 620ms var(--ease-press) backwards;
 }
 
 .animate-row-in {
-  animation: row-in 280ms var(--ease-out-quart) both;
+  animation: row-in 650ms var(--ease-smooth) backwards;
   animation-delay: calc(min(var(--i, 0), 10) * 22ms);
 }
 
@@ -196,6 +392,149 @@ body {
   .animate-row-in,
   .animate-toast-out {
     animation: none;
+  }
+}
+
+
+/*
+ * ---- iOS-style motion + red hover (unlayered on purpose: must beat Tailwind's per-element transition utilities) ----
+ *
+ * Feel: a press lands fast (110 ms) and compresses the control; letting go releases it on a spring that overshoots
+ * slightly and settles, the way UIKit controls do. Colour changes use the long-tail "ios" curve so they feel
+ * fluid rather than snapped. Hover and press share one red so touch (press) and pointer (hover) read the same.
+ */
+:is(button:not(:disabled), a[href], [role="menuitem"], [role="radio"], [role="option"]) {
+  transition:
+    scale 620ms var(--ease-press),
+    transform 620ms var(--ease-press),
+    translate 390ms var(--ease-snappy),
+    background-color 280ms var(--ease-ios),
+    background-position 700ms var(--ease-ios),
+    border-color 280ms var(--ease-ios),
+    box-shadow 360ms var(--ease-ios),
+    color 280ms var(--ease-ios),
+    filter 280ms var(--ease-ios),
+    opacity 240ms var(--ease-ios);
+}
+
+:is(button:not(:disabled), a[href], [role="menuitem"], [role="radio"]):active {
+  scale: 0.93;
+  transition-duration: 110ms;
+  transition-timing-function: ease-out;
+}
+
+/* Wide rows barely compress; a 7 % squash would look wrong on a full-width list item. */
+:is(button.w-full, [role="option"]):active {
+  scale: 0.985;
+}
+
+/* Selecting a chip / segment / tab: a quick spring "pop" as it becomes selected. */
+button[aria-pressed="true"],
+[role="radio"][aria-checked="true"] {
+  animation: select-pop 620ms var(--ease-smooth);
+}
+
+@keyframes select-pop {
+  0% {
+    scale: 0.92;
+  }
+  55% {
+    scale: 1.045;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+/* Solid red hover/press: a red layer fades in *behind* the label so text and icon stay crisp. */
+.hover-red,
+.hover-red-soft {
+  position: relative;
+  isolation: isolate;
+}
+
+.hover-red::before,
+.hover-red-soft::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 320ms var(--ease-ios);
+}
+
+.hover-red::before {
+  /* -1px: paint over the 1px border as well, so every control shows the same edge-to-edge red. */
+  inset: -1px;
+  background:
+    radial-gradient(120% 90% at 50% -25%, rgb(255 255 255 / 0.3) 0%, rgb(255 255 255 / 0) 60%),
+    linear-gradient(180deg, #ec3258 0%, #d6204a 52%, #b8173c 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3);
+}
+
+.hover-red-soft::before {
+  background: linear-gradient(90deg, rgb(230 40 78 / 0.22) 0%, rgb(230 40 78 / 0.08) 100%);
+}
+
+.hover-red:not(:disabled):active::before,
+.hover-red-soft:not(:disabled):active::before {
+  opacity: 1;
+}
+
+.hover-red:not(:disabled):active {
+  color: #fff;
+  filter: var(--red-hover-filter);
+  --glow: 255 222 232;
+}
+
+@media (hover: hover) {
+  .hover-red:not(:disabled):hover::before,
+  .hover-red-soft:not(:disabled):hover::before {
+    opacity: 1;
+  }
+
+  .hover-red:not(:disabled):hover {
+    color: #fff;
+    filter: var(--red-hover-filter);
+    border-color: rgb(255 255 255 / 0.3);
+    box-shadow: 0 8px 20px -6px rgb(214 32 74 / 0.6), 0 0 0 3px rgb(236 50 88 / 0.14);
+    --glow: 255 222 232;
+  }
+
+  /* Soft rows: a red wash, red-tinted label and a tiny nudge toward the pointer. */
+  .hover-red-soft:not(:disabled):hover {
+    color: #be123c;
+    transform: translateX(2px);
+  }
+  .glass-night .hover-red-soft:not(:disabled):hover {
+    color: #ffb3c6;
+  }
+  .brand-fill.hover-red-soft:hover {
+    color: #fff;
+  }
+
+  /* Maroon surfaces turn vivid red rather than just brightening. */
+  .brand-fill:hover,
+  .brand-glass:not(nav):hover {
+    filter: var(--red-hover-filter);
+  }
+
+  /* Search field: red border and soft red halo while the pointer is over it. */
+  .search-shell:hover {
+    border-color: #e11d48 !important;
+    box-shadow: 0 8px 26px -8px rgb(225 29 72 / 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button[aria-pressed="true"],
+  [role="radio"][aria-checked="true"] {
+    animation: none;
+  }
+  :is(button:not(:disabled), a[href], [role="menuitem"], [role="radio"]):active {
+    scale: 1;
   }
 }
 

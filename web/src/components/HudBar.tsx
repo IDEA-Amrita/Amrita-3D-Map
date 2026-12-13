@@ -149,9 +149,7 @@ export default function HudBar({
                 type="button"
                 role="menuitem"
                 onClick={() => onStartTour(t.id)}
-                className={`flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left ${FOCUS_RING} ${
-                  isNight ? "hover:bg-slate-800" : "hover:bg-slate-900/5"
-                }`}
+                className={`hover-red-soft flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left ${FOCUS_RING}`}
               >
                 <span className="min-w-0">
                   <span className="flex items-center gap-2 text-sm font-semibold">

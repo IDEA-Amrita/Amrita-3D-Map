@@ -118,8 +118,8 @@ export default function BottomSheet({
   return (
     <aside
       aria-label={label}
-      className={`${leaving ? "animate-sheet-down" : "animate-sheet-up"} fixed inset-x-0 bottom-0 z-20 flex flex-col rounded-t-3xl border-x pb-[env(safe-area-inset-bottom)] ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP} ${
-        dragDy === null ? "transition-[height] duration-[320ms] ease-[var(--ease-out-quart)] motion-reduce:transition-none" : ""
+      className={`${leaving ? "animate-sheet-down" : "animate-sheet-up"} fixed inset-x-0 bottom-0 z-20 flex flex-col rounded-t-[1.75rem] border-x pb-[env(safe-area-inset-bottom)] ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP} ${
+        dragDy === null ? "transition-[height] duration-[520ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none" : ""
       }`}
       style={{ height }}
     >
@@ -137,9 +137,9 @@ export default function BottomSheet({
             setSnap((s) => SNAP_ORDER[(SNAP_ORDER.indexOf(s) + 1) % SNAP_ORDER.length]);
           }
         }}
-        className="flex h-7 w-full shrink-0 touch-none cursor-grab items-center justify-center active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-brand"
+        className="group flex h-7 w-full shrink-0 touch-none cursor-grab items-center justify-center active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-brand"
       >
-        <span className={`h-1.5 w-11 rounded-full ${isNight ? "bg-slate-500" : "bg-slate-400"}`} />
+        <span className={`h-1 w-10 rounded-full transition-all duration-200 group-hover:w-12 group-active:w-14 ${isNight ? "bg-white/30" : "bg-slate-900/20"}`} />
       </button>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">{children}</div>
     </aside>

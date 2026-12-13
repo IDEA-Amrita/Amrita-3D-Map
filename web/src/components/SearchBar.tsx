@@ -177,11 +177,11 @@ export default function SearchBar({
   return (
     <div
       ref={containerRef}
-      className={`${leaving ? "animate-panel-out" : "animate-panel-in"} fixed top-3 left-3 right-3 z-30 flex flex-col gap-2 md:right-auto md:w-[440px]`}
+      className={`${leaving ? "animate-panel-out" : "animate-panel-in"} fixed top-3 left-3 right-3 z-30 flex flex-col gap-2 md:right-auto md:w-[440px] lg:w-[500px]`}
     >
       <div className="flex items-center gap-2">
         <div
-          className={`relative flex min-w-0 flex-1 items-center rounded-2xl border-2 transition-shadow duration-150 focus-within:ring-2 focus-within:ring-brand/35 ${shell} !border-brand`}
+          className={`relative flex min-w-0 flex-1 items-center rounded-2xl border-[1.5px] transition-shadow duration-200 focus-within:ring-[3px] focus-within:ring-brand/30 focus-within:shadow-[0_8px_28px_-8px_rgba(142,18,56,0.5)] search-shell ${shell} !border-brand/70`}
         >
           <Search className={`pointer-events-none ml-3.5 h-5 w-5 shrink-0 ${muted}`} aria-hidden="true" />
           <input
@@ -217,8 +217,8 @@ export default function SearchBar({
                 setHighlightedIdx(0);
                 inputRef.current?.focus();
               }}
-              className={`mr-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${FOCUS_RING} ${
-                isNight ? "text-slate-300 hover:bg-slate-800" : "text-slate-600 hover:bg-slate-900/8"
+              className={`hover-red mr-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${FOCUS_RING} ${
+                isNight ? "text-slate-300" : "text-slate-600"
               }`}
             >
               <X className="h-4 w-4" />
@@ -237,7 +237,7 @@ export default function SearchBar({
             setIsOpen(false);
             onOpenDirections();
           }}
-          className={`inline-flex h-12 shrink-0 items-center gap-1.5 rounded-2xl border px-3.5 text-[0.9375rem] font-semibold transition-all duration-150 hover:bg-brand-hover active:scale-[0.97] sm:h-11 ${FOCUS_RING} ${PANEL_SHADOW} ${BRAND_BAR}`}
+          className={`inline-flex h-12 shrink-0 items-center gap-1.5 rounded-2xl border px-3.5 text-[0.9375rem] font-semibold lift hover-red sm:h-11 ${FOCUS_RING} ${PANEL_SHADOW} ${BRAND_BAR}`}
         >
           <Navigation className="h-4 w-4" />
           <span className="hidden sm:inline">Directions</span>
@@ -258,8 +258,8 @@ export default function SearchBar({
                 onCategoryChange(pill.value);
                 setHighlightedIdx(0);
               }}
-              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[0.875rem] font-medium transition-all duration-150 active:scale-[0.97] ${PANEL_SHADOW} ${FOCUS_RING} ${
-                active ? "bg-brand text-white" : panelCls(isNight)
+              className={`lift inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[0.875rem] font-medium ${PANEL_SHADOW} ${FOCUS_RING} ${
+                active ? "brand-fill border-white/20 text-white" : `hover-red ${panelCls(isNight)}`
               }`}
             >
               {dot && <span className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10" style={{ backgroundColor: dot }} aria-hidden="true" />}
@@ -334,14 +334,14 @@ export default function SearchBar({
                   aria-selected={isHighlighted}
                   onMouseEnter={() => setHighlightedIdx(idx)}
                   onClick={() => commitSelection(b)}
-                  className={`flex min-h-12 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors sm:min-h-11 ${
+                  className={`hover-red-soft flex min-h-12 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left sm:min-h-11 ${
                     isHighlighted
                       ? isNight
                         ? "bg-brand-soft/15 text-white"
                         : "bg-brand/10 text-slate-950"
                       : isNight
-                        ? "text-slate-100 hover:bg-slate-800"
-                        : "text-slate-900 hover:bg-slate-900/5"
+                        ? "text-slate-100"
+                        : "text-slate-900"
                   }`}
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
