@@ -413,6 +413,8 @@ class TerrainSurface:
         self.max_y = float(self.ys[-1])
         self.min_z = float(np.min(self.zs))
         self.max_z = float(np.max(self.zs))
+        # Level road beds under re-drawn roads (AB-3 East front): built on the ungraded grid, applied in sample()
+        self.road_beds = terrain_utils.build_reshaped_road_beds(raw_osm, self._sample_graded_grid)
 
     def sample(self, x: float, y: float) -> float:
         """Sample exact height on the triangulated terrain surface at Blender (x, y), with local grading."""
@@ -422,6 +424,8 @@ class TerrainSurface:
         z = terrain_utils.apply_ab1_grade(cx, cy, z, self._sample_graded_grid, self)
         z = terrain_utils.apply_main_ground_bowl_grade(cx, cy, z, self._sample_graded_grid, self)
         z = terrain_utils.apply_amriteshwari_canteen_grade(cx, cy, z)
+        for bed in self.road_beds:
+            z = bed.apply(cx, cy, z)
         return terrain_utils.apply_bhrigu_grade(cx, cy, z)
 
     def _sample_graded_grid(self, x: float, y: float) -> float:
@@ -1060,9 +1064,11 @@ def build_terrain_object(
     moat_cells = {(r, c) for r in moat_rs for c in moat_cs} if (moat_rs and moat_cs) else set()
 
     fine_cells = _fine_terrain_cells(terrain)
+    bed_cells = _road_bed_cells(terrain)
+    stitch_plan = _stitch_plan(terrain, bed_cells, set(fine_cells) | moat_cells)
     for r in range(ny - 1):
         for c in range(nx - 1):
-            if (r, c) in fine_cells or (r, c) in moat_cells:
+            if (r, c) in fine_cells or (r, c) in moat_cells or (r, c) in stitch_plan:
                 continue
             v00, v10 = top_verts[r][c], top_verts[r][c + 1]
             v01, v11 = top_verts[r + 1][c], top_verts[r + 1][c + 1]
@@ -1086,7 +1092,14 @@ def build_terrain_object(
     if moat_cells:
         _append_moat_collar(bm, col_layer, terrain, top_verts, vert_colors, moat_rs, moat_cs, moat_hole_xy)
     _append_rise_patch(bm, col_layer, terrain, vert_colors)
-    _append_fine_cells(bm, col_layer, terrain, vert_colors, fine_cells)
+    fine_vert_cache: dict[tuple[float, float], bmesh.types.BMVert] = {}
+    for (sr, sc) in stitch_plan:  # corners the fine patches share with the coarse neighbours are the coarse verts
+        for rr, cc_ in ((sr, sc), (sr, sc + 1), (sr + 1, sc), (sr + 1, sc + 1)):
+            fine_vert_cache.setdefault(
+                (round(float(terrain.xs[cc_]), 3), round(float(terrain.ys[rr]), 3)), top_verts[rr][cc_]
+            )
+    _append_fine_cells(bm, col_layer, terrain, vert_colors, fine_cells, fine_vert_cache)
+    _append_stitched_cells(bm, col_layer, terrain, top_verts, vert_colors, stitch_plan, fine_vert_cache)
 
     skirt_z = terrain.min_z - TERRAIN_SKIRT_DEPTH_M
 
@@ -1118,6 +1131,42 @@ FINE_TERRAIN_STEP_M = 5.0
 MAIN_GROUND_FINE_STEP_M = 6.0
 
 
+def _road_bed_cells(terrain: TerrainSurface) -> set[tuple[int, int]]:
+    """Coarse cells (row, col) that a level road bed (or its blend) can touch; they are meshed finely."""
+    cells: set[tuple[int, int]] = set()
+    for bed in terrain.road_beds:
+        for r in range(len(terrain.ys) - 1):
+            for c in range(len(terrain.xs) - 1):
+                if bed.touches_rect(float(terrain.xs[c]), float(terrain.xs[c + 1]),
+                                    float(terrain.ys[r]), float(terrain.ys[r + 1])):
+                    cells.add((r, c))
+    return cells
+
+
+def _stitch_plan(
+    terrain: TerrainSurface,
+    bed_cells: set[tuple[int, int]],
+    skip_cells: set[tuple[int, int]],
+) -> dict[tuple[int, int], dict[str, int]]:
+    """Coarse cells next to a road-bed cell -> {their side touching it: edge segments}.
+
+    The neighbour re-uses the bed cell's fine edge vertices, so the two meshes are welded (no T-junction slits).
+    """
+    ny, nx = len(terrain.ys) - 1, len(terrain.xs) - 1
+    plan: dict[tuple[int, int], dict[str, int]] = {}
+    for r, c in bed_cells:
+        x0, x1 = float(terrain.xs[c]), float(terrain.xs[c + 1])
+        y0, y1 = float(terrain.ys[r]), float(terrain.ys[r + 1])
+        n_u = max(1, int(math.ceil((x1 - x0) / FINE_TERRAIN_STEP_M)))
+        n_v = max(1, int(math.ceil((y1 - y0) / FINE_TERRAIN_STEP_M)))
+        # (row step, col step, neighbour's side that touches the bed cell, segments along that edge)
+        for dr, dc, side, n in ((1, 0, "S", n_u), (-1, 0, "N", n_u), (0, 1, "W", n_v), (0, -1, "E", n_v)):
+            rr, cc = r + dr, c + dc
+            if 0 <= rr < ny and 0 <= cc < nx and (rr, cc) not in bed_cells and (rr, cc) not in skip_cells:
+                plan.setdefault((rr, cc), {})[side] = n
+    return plan
+
+
 def _fine_terrain_cells(terrain: TerrainSurface) -> dict[tuple[int, int], float]:
     """Coarse terrain cells (row, col) -> step_m overlapping AB-1, Amriteshwari/Canteen, or Main Ground rim grading."""
     gx0, gy0, gx1, gy1 = terrain_utils.AB1_GRADE_BBOX
@@ -1146,6 +1195,8 @@ def _fine_terrain_cells(terrain: TerrainSurface) -> dict[tuple[int, int], float]
                 for ix in range(7)
             ):
                 cells[(r, c)] = FINE_TERRAIN_STEP_M
+    for cell in _road_bed_cells(terrain):
+        cells.setdefault(cell, FINE_TERRAIN_STEP_M)
     for r in range(len(terrain.ys) - 1):
         y0, y1 = float(terrain.ys[r]), float(terrain.ys[r + 1])
         in_ab1_y = not (y1 < gy0 or y0 > gy1)
@@ -1195,12 +1246,28 @@ def _fine_terrain_cells(terrain: TerrainSurface) -> dict[tuple[int, int], float]
     return cells
 
 
+def _shared_vert(
+    bm: bmesh.types.BMesh,
+    cache: dict[tuple[float, float], bmesh.types.BMVert],
+    terrain: TerrainSurface,
+    x: float,
+    y: float,
+) -> bmesh.types.BMVert:
+    key = (round(x, 3), round(y, 3))
+    v = cache.get(key)
+    if v is None:
+        v = bm.verts.new((x, y, terrain.sample(x, y)))
+        cache[key] = v
+    return v
+
+
 def _append_fine_cells(
     bm: bmesh.types.BMesh,
     col_layer: Any,
     terrain: TerrainSurface,
     vert_colors: list[list[tuple[float, float, float, float]]],
     cells: dict[tuple[int, int], float],
+    vert_cache: dict[tuple[float, float], bmesh.types.BMVert] | None = None,
 ) -> None:
     """Re-mesh the given coarse cells as a fine grid that follows `terrain.sample` (so local grading shows).
 
@@ -1225,7 +1292,8 @@ def _append_fine_cells(
                     (c00[k] * (1 - fx) + c10[k] * fx) * (1 - fy) + (c01[k] * (1 - fx) + c11[k] * fx) * fy
                     for k in range(3)
                 ) + (1.0,)
-                row.append((bm.verts.new((x, y, terrain.sample(x, y))), col))
+                vert = _shared_vert(bm, vert_cache, terrain, x, y) if vert_cache is not None else bm.verts.new((x, y, terrain.sample(x, y)))
+                row.append((vert, col))
             grid.append(row)
         for j in range(n_v):
             for i in range(n_u):
@@ -1236,6 +1304,58 @@ def _append_fine_cells(
                     face.material_index = 0
                     for loop, k in zip(face.loops, tri):
                         loop[col_layer] = q[k][1]
+
+
+def _append_stitched_cells(
+    bm: bmesh.types.BMesh,
+    col_layer: Any,
+    terrain: TerrainSurface,
+    top_verts: list[list[bmesh.types.BMVert]],
+    vert_colors: list[list[tuple[float, float, float, float]]],
+    plan: dict[tuple[int, int], dict[str, int]],
+    vert_cache: dict[tuple[float, float], bmesh.types.BMVert],
+) -> None:
+    """Coarse cells beside a fine patch: same surface as the two coarse triangles, but their shared edges carry the
+    fine patch's vertices (fan from the cell centre, which lies on the v00-v11 diagonal) so nothing cracks."""
+    for (r, c), sides in sorted(plan.items()):
+        x0, x1 = float(terrain.xs[c]), float(terrain.xs[c + 1])
+        y0, y1 = float(terrain.ys[r]), float(terrain.ys[r + 1])
+        corner = {"sw": (r, c), "se": (r, c + 1), "ne": (r + 1, c + 1), "nw": (r + 1, c)}
+        cv = {k: top_verts[rc[0]][rc[1]] for k, rc in corner.items()}
+        cc = {k: vert_colors[rc[0]][rc[1]] for k, rc in corner.items()}
+        # the fine patch built its own corner verts: fold the coarse corners into the shared cache
+        for k, (cx, cy) in {"sw": (x0, y0), "se": (x1, y0), "ne": (x1, y1), "nw": (x0, y1)}.items():
+            vert_cache.setdefault((round(cx, 3), round(cy, 3)), cv[k])
+
+        def lerp_col(a: tuple[float, ...], b: tuple[float, ...], t: float) -> tuple[float, float, float, float]:
+            return tuple(a[k] * (1 - t) + b[k] * t for k in range(3)) + (1.0,)  # type: ignore[return-value]
+
+        # boundary walk, counter-clockwise from the SW corner: S edge (W->E), E edge (S->N), N edge (E->W), W edge (N->S)
+        edges = (
+            ("S", "sw", "se", (x0, y0), (x1, y0)),
+            ("E", "se", "ne", (x1, y0), (x1, y1)),
+            ("N", "ne", "nw", (x1, y1), (x0, y1)),
+            ("W", "nw", "sw", (x0, y1), (x0, y0)),
+        )
+        ring: list[tuple[bmesh.types.BMVert, tuple[float, float, float, float]]] = []
+        for side, a, b, pa, pb in edges:
+            ring.append((cv[a], cc[a]))
+            n = sides.get(side, 1)
+            for i in range(1, n):
+                t = i / n
+                x, y = pa[0] + (pb[0] - pa[0]) * t, pa[1] + (pb[1] - pa[1]) * t
+                vert = _shared_vert(bm, vert_cache, terrain, x, y)
+                ring.append((vert, lerp_col(cc[a], cc[b], t)))
+        mx, my = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+        centre = bm.verts.new((mx, my, 0.5 * (float(cv["sw"].co.z) + float(cv["ne"].co.z))))
+        centre_col = lerp_col(cc["sw"], cc["ne"], 0.5)
+        for i in range(len(ring)):
+            (va, ca), (vb, cb) = ring[i], ring[(i + 1) % len(ring)]
+            face = bm.faces.new((va, vb, centre))
+            face.smooth = True
+            face.material_index = 0
+            for loop, col in zip(face.loops, (ca, cb, centre_col)):
+                loop[col_layer] = col
 
 
 def _sample_terrain_grid_color(
@@ -2038,7 +2158,7 @@ def build_roads_object(
                     (8.0 <= mu <= 13.0 and -35.0 <= mv <= -23.5)
                     or (8.0 <= mu <= 12.2 and 1.5 <= mv <= 34.0)
                     or (14.5 <= mu <= 87.5 and 56.0 <= mv <= 72.5)
-                    or (-270.0 <= mx <= -214.0 and 252.0 <= my <= 385.0)
+                    or (-270.0 <= mx <= -214.0 and 252.0 <= my <= 358.0)
                     or (-215.0 <= mx <= -140.0 and 312.0 <= my <= 366.0)
                 )
                 if not in_ab2_courtyard_curb:

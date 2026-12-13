@@ -649,3 +649,117 @@ def bhrigu_grade_weight(x: float, y: float) -> float:
 def apply_bhrigu_grade(x: float, y: float, base_z: float) -> float:
     w = bhrigu_grade_weight(x, y)
     return base_z if w <= 0.0 else base_z + w * (campus_frame.BHRIGU_LEVEL_M - base_z)
+
+
+class RoadBedGrade:
+    """Level road bed along a smooth centreline: flat across the road, gently graded along it.
+
+    The coarse (~30 m) terrain grid makes roads ripple and tilt sideways. This replaces the ground under a road
+    with its own smooth long-section (the base terrain smoothed along the road) and a zero cross-fall, then eases
+    back to the natural ground over `blend_m`. Weight is 0 at both ends so the bed fades into untouched terrain.
+    """
+
+    def __init__(
+        self,
+        centreline: list[tuple[float, float]],
+        base_sampler: Any,
+        flat_half_m: float = 4.8,
+        blend_m: float = 10.0,
+        end_taper_m: float = 32.0,
+        smooth_sigma_m: float = 16.0,
+        step_m: float = 3.0,
+    ) -> None:
+        pts: list[tuple[float, float]] = [centreline[0]]
+        for (ax, ay), (bx, by) in zip(centreline, centreline[1:]):
+            seg = math.hypot(bx - ax, by - ay)
+            n = max(1, int(math.ceil(seg / step_m)))
+            for k in range(1, n + 1):
+                pts.append((ax + (bx - ax) * k / n, ay + (by - ay) * k / n))
+        self.pts = pts
+        self.s = [0.0]
+        for p, q in zip(pts, pts[1:]):
+            self.s.append(self.s[-1] + math.hypot(q[0] - p[0], q[1] - p[1]))
+        self.length = self.s[-1]
+        self.flat_half_m, self.blend_m, self.end_taper_m = flat_half_m, blend_m, end_taper_m
+        self.reach = flat_half_m + blend_m
+        raw = [float(base_sampler(x, y)) for x, y in pts]
+        # Gaussian-smoothed long-section (edge-clamped)
+        sm: list[float] = []
+        for i, si in enumerate(self.s):
+            wsum = zsum = 0.0
+            for j, sj in enumerate(self.s):
+                d = sj - si
+                if abs(d) > 3.0 * smooth_sigma_m:
+                    continue
+                w = math.exp(-0.5 * (d / smooth_sigma_m) ** 2)
+                wsum += w
+                zsum += w * raw[j]
+            sm.append(zsum / wsum)
+        self.z = sm
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        self.bbox = (min(xs) - self.reach, min(ys) - self.reach, max(xs) + self.reach, max(ys) + self.reach)
+
+    def _nearest(self, x: float, y: float) -> tuple[float, float, float]:
+        """(distance, arc-length s, bed z) of the closest point on the centreline."""
+        best_d2, best_s, best_z = 1e18, 0.0, 0.0
+        for i in range(len(self.pts) - 1):
+            ax, ay = self.pts[i]
+            bx, by = self.pts[i + 1]
+            dx, dy = bx - ax, by - ay
+            seg2 = dx * dx + dy * dy
+            t = 0.0 if seg2 < 1e-12 else max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / seg2))
+            px, py = ax + t * dx, ay + t * dy
+            d2 = (x - px) ** 2 + (y - py) ** 2
+            if d2 < best_d2:
+                best_d2 = d2
+                best_s = self.s[i] + t * (self.s[i + 1] - self.s[i])
+                best_z = self.z[i] + t * (self.z[i + 1] - self.z[i])
+        return math.sqrt(best_d2), best_s, best_z
+
+    def weight_and_z(self, x: float, y: float) -> tuple[float, float]:
+        x0, y0, x1, y1 = self.bbox
+        if x < x0 or x > x1 or y < y0 or y > y1:
+            return 0.0, 0.0
+        d, s, z = self._nearest(x, y)
+        if d >= self.reach:
+            return 0.0, 0.0
+        w = 1.0 if d <= self.flat_half_m else 1.0 - smoothstep(self.flat_half_m, self.reach, d)
+        w *= smoothstep(0.0, self.end_taper_m, s) * smoothstep(0.0, self.end_taper_m, self.length - s)
+        return w, z
+
+    def apply(self, x: float, y: float, base_z: float) -> float:
+        w, z = self.weight_and_z(x, y)
+        return base_z if w <= 0.0 else base_z + w * (z - base_z)
+
+    def touches_rect(self, x0: float, x1: float, y0: float, y1: float) -> bool:
+        """True if any part of the bed's footprint (road + blend) can reach the rectangle."""
+        bx0, by0, bx1, by1 = self.bbox
+        if x1 < bx0 or x0 > bx1 or y1 < by0 or y0 > by1:
+            return False
+        for px, py in self.pts:
+            dx = max(x0 - px, 0.0, px - x1)
+            dy = max(y0 - py, 0.0, py - y1)
+            if math.hypot(dx, dy) < self.reach + 1.0:
+                return True
+        return False
+
+
+def build_reshaped_road_beds(raw_osm: dict[str, Any] | None, base_sampler: Any) -> list[RoadBedGrade]:
+    """Road beds for every path re-drawn by config.PATH_FILLET (the smoothed span plus 60 m either side)."""
+    beds: list[RoadBedGrade] = []
+    if not raw_osm:
+        return beds
+    for feat in raw_osm.get("features", []):
+        fid = str(feat.get("id", ""))
+        if fid not in config.PATH_FILLET or feat.get("properties", {}).get("layer") != "path":
+            continue
+        coords, span = config.reshaped_path(feat)
+        if span is None:
+            continue
+        a0 = span[0]
+        b1 = min(span[1], len(coords) - 1)
+        xy = [latlon_to_blender_xy(float(c[1]), float(c[0])) for c in coords[a0 : b1 + 1]]
+        if len(xy) >= 2:
+            beds.append(RoadBedGrade(xy, base_sampler))
+    return beds
