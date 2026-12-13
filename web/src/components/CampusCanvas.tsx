@@ -389,6 +389,7 @@ export default function CampusCanvas({
         }}
         gl={{
           antialias: true,
+          logarithmicDepthBuffer: true,
           powerPreference: "high-performance",
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: lighting.toneMappingExposure,
