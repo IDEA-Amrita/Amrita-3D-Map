@@ -79,6 +79,7 @@ from hero_models import (  # noqa: E402
     workshops_hero,
     yagnavalkya_area_hero,
     gargi_area_hero,
+    guest_house_hero,
     amenity_area_hero,
     aerospace_labs_hero,
     west_zone_hero,
@@ -2567,6 +2568,9 @@ def _prepare_building_records(
         gargi_calib = gargi_area_hero.calibration(fid)
         if gargi_calib is not None and rec["floors"] is None and rec["height_m"] is None:
             rec["floors"], rec["height_m"] = gargi_calib
+        gh_calib = guest_house_hero.calibration(fid)
+        if gh_calib is not None and rec["floors"] is None and rec["height_m"] is None:
+            rec["floors"], rec["height_m"] = gh_calib
 
         # Attach Overture Places metadata and search aliases
         snapped_places = building_places.get(fid) or []
@@ -2767,6 +2771,8 @@ def _append_amrita_building(
         return bhrigu_hero.build_bhrigu(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz)
     if gargi_area_hero.builds(fid):
         return gargi_area_hero.build(fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz)
+    if guest_house_hero.builds(fid):
+        return guest_house_hero.build(fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz)
     if amenity_area_hero.builds(fid):
         return amenity_area_hero.build_amenity_building(
             fid, bm, col_layer, win_lit_bm, win_dark_bm, rings, terrain, offset_xyz,
@@ -2999,9 +3005,6 @@ def _append_amrita_building(
             bm=bm, col_layer=col_layer, win_lit_bm=win_lit_bm, win_dark_bm=win_dark_bm,
             terrain=terrain, offset_xyz=offset_xyz, z_plinth=z_plinth, z_eave=z_eave, z_top=z_top,
         )
-
-    elif fid == gargi_area_hero.HERO_GUEST_HOUSE_ID:
-        gargi_area_hero.append_details(fid, bm, col_layer, terrain, offset_xyz, z_top)
 
     elif fid in yagnavalkya_area_hero.HOSTEL_QUAD_IDS:
         yagnavalkya_area_hero.append_hostel_details(

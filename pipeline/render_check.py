@@ -154,6 +154,7 @@ BUILTIN_ALIASES: dict[str, str] = {
     "workshops": "way/380926299",
     "workshopswest": "way/380926299",
     "workshopseast": "way/380926300",
+    "guesthouse": "way/380829427",
 }
 
 
@@ -413,6 +414,11 @@ def main() -> None:
         front_loc = (cx - d * 0.38, cy - d * 0.96, max_z + d * 0.44)
         front_target = (cx + 6.0, cy + 8.0, min_z + span_z * 0.32)
         front_lens = 34.0
+    elif _norm(args.target) in {"guesthouse", "amritaguesthouse", "way380829427"}:
+        # SE 3/4 view matching official Amrita exterior angle (hbipDcIC-11_2.jpg)
+        front_loc = (-138.0, -184.0, 12.0)
+        front_target = (-190.0, -134.0, -1.5)
+        front_lens = 32.0
     else:
         d = max(48.0, radius * 2.15)
         front_loc = (cx + d * 0.16, cy - d * 1.05, max_z + d * 0.44)

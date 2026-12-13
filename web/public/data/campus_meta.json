@@ -25,13 +25,13 @@
     "maxZ": 1110.18
   },
   "counts": {
-    "buildings": 54,
-    "namedBuildings": 53,
+    "buildings": 57,
+    "namedBuildings": 56,
     "bridges": 2,
     "inspectables": 139,
-    "trees": 4329,
-    "palms": 576,
-    "canopy": 3753,
+    "trees": 4296,
+    "palms": 574,
+    "canopy": 3722,
     "overtureBuildings": 41,
     "overturePlaces": 17,
     "unmatchedPois": 2
@@ -73,7 +73,7 @@
           "rawCategory": "campus_building"
         }
       ],
-      "nearestNodeId": 837
+      "nearestNodeId": 836
     },
     {
       "id": "way/380702789",
@@ -189,7 +189,7 @@
       ],
       "rawTags": {},
       "subtitle": "Amrita School of Artificial Intelligence",
-      "nearestNodeId": 777
+      "nearestNodeId": 776
     },
     {
       "id": "way/1256941484",
@@ -294,7 +294,7 @@
         "building": "university"
       },
       "subtitle": "Department of Aerospace Engineering — Aircraft Training Hangar (MiG-23 & Kamov-25)",
-      "nearestNodeId": 760
+      "nearestNodeId": 759
     },
     {
       "id": "way/380829421",
@@ -397,7 +397,7 @@
         "building": "university"
       },
       "subtitle": "General Store, 24h Pharmacy, Medical Aid & Student Amenities",
-      "nearestNodeId": 711
+      "nearestNodeId": 710
     },
     {
       "id": "way/531394576",
@@ -436,7 +436,7 @@
         "religion": "hindu"
       },
       "subtitle": "Campus Temple Shrine & Prayer Courtyard",
-      "nearestNodeId": 912
+      "nearestNodeId": 911
     },
     {
       "id": "way/380829419",
@@ -476,6 +476,12 @@
       "isNamed": true,
       "category": "hostel",
       "tags": [
+        "guest house",
+        "amrita guest house",
+        "visitors",
+        "suites",
+        "conference hall",
+        "dining hall",
         "hostel"
       ],
       "departments": [],
@@ -486,7 +492,7 @@
         -2.026,
         138.856
       ],
-      "boundingRadius": 32.61,
+      "boundingRadius": 32.52,
       "latLon": [
         10.901453,
         76.898826
@@ -497,7 +503,44 @@
         "operator": "Amrita Vishwa Vidyapeetham University",
         "tourism": "guest_house"
       },
-      "nearestNodeId": 586
+      "subtitle": "University Guest House, Rotunda Lobby, Conference Suites & Terraced Garden",
+      "nearestNodeId": 939
+    },
+    {
+      "id": "overture/db73729f-7f9",
+      "meshName": "BLDG_overture_db73729f_7f9",
+      "name": "Amrita Guest House Annexe",
+      "source": "overture",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "guest house annexe",
+        "guest house",
+        "transit rooms",
+        "parents accommodation",
+        "annexe",
+        "hostel"
+      ],
+      "departments": [],
+      "floors": 3,
+      "heightM": 10.2,
+      "center": [
+        -206.96,
+        1.696,
+        80.738
+      ],
+      "boundingRadius": 24.55,
+      "latLon": [
+        10.901975,
+        76.898707
+      ],
+      "rawTags": {
+        "building": "yes",
+        "source": "Google Open Buildings",
+        "overture_id": "db73729f-7f9d-42a6-8513-db2af17af452"
+      },
+      "subtitle": "3-Storey Transit Rooms & Visiting Parents' Accommodation",
+      "nearestNodeId": 372
     },
     {
       "id": "way/380829758",
@@ -531,7 +574,7 @@
         "name": "Auditorium"
       },
       "subtitle": "Open-sided convocation and event hall",
-      "nearestNodeId": 634
+      "nearestNodeId": 635
     },
     {
       "id": "way/380829759",
@@ -569,7 +612,7 @@
           "rawCategory": "college_university"
         }
       ],
-      "nearestNodeId": 637
+      "nearestNodeId": 638
     },
     {
       "id": "way/380925370",
@@ -634,7 +677,7 @@
         "building": "university"
       },
       "subtitle": "Festival Hall & Student Activity Center",
-      "nearestNodeId": 935
+      "nearestNodeId": 934
     },
     {
       "id": "way/380829426",
@@ -699,7 +742,7 @@
         "overture_id": "5d5587c9-1c13-43d5-aa0d-bb46bfcdd6ac"
       },
       "subtitle": "Ashram Store & Utility Cottage along Store Shortcut",
-      "nearestNodeId": 921
+      "nearestNodeId": 920
     },
     {
       "id": "way/546394566",
@@ -733,7 +776,7 @@
         "building": "residential"
       },
       "subtitle": "Mata Amritanandamayi Math — Amrita Ashram Office & Quarters",
-      "nearestNodeId": 906
+      "nearestNodeId": 905
     },
     {
       "id": "way/546394567",
@@ -766,7 +809,7 @@
         "building": "residential"
       },
       "subtitle": "Amrita Ashram Staff Quarters & Two-Wheeler Shed",
-      "nearestNodeId": 908
+      "nearestNodeId": 907
     },
     {
       "id": "custom/bhrigu-bhavanam",
@@ -795,7 +838,7 @@
       ],
       "rawTags": {},
       "subtitle": "Boys hostel north of Kashyapa Bhavanam",
-      "nearestNodeId": 768
+      "nearestNodeId": 767
     },
     {
       "id": "way/380702809",
@@ -830,7 +873,7 @@
         "name": "Central Kitchen"
       },
       "subtitle": "Campus Central Dining Kitchen & Stores",
-      "nearestNodeId": 714
+      "nearestNodeId": 713
     },
     {
       "id": "way/380702810",
@@ -863,7 +906,7 @@
         "building": "university"
       },
       "subtitle": "Steam Cooking & Kitchen Service Wing",
-      "nearestNodeId": 714
+      "nearestNodeId": 713
     },
     {
       "id": "way/380702790",
@@ -947,7 +990,7 @@
           "rawCategory": "medical_supply_store"
         }
       ],
-      "nearestNodeId": 859
+      "nearestNodeId": 858
     },
     {
       "id": "way/380829757",
@@ -1115,6 +1158,76 @@
       "nearestNodeId": 114
     },
     {
+      "id": "overture/ad2c8b1e-452",
+      "meshName": "BLDG_overture_ad2c8b1e_452",
+      "name": "Guest House Dining Hall & Kitchen",
+      "source": "overture",
+      "isNamed": true,
+      "category": "food",
+      "tags": [
+        "guest house dining",
+        "dining hall",
+        "guest house",
+        "kitchen",
+        "food"
+      ],
+      "departments": [],
+      "floors": 1,
+      "heightM": 4.2,
+      "center": [
+        -221.602,
+        -3.973,
+        133.693
+      ],
+      "boundingRadius": 8.43,
+      "latLon": [
+        10.901499,
+        76.898573
+      ],
+      "rawTags": {
+        "building": "yes",
+        "source": "Google Open Buildings",
+        "overture_id": "ad2c8b1e-4529-400d-ac09-c3382889a713"
+      },
+      "subtitle": "Guest House Dining Hall & Rear Service Wing (East Block)",
+      "nearestNodeId": 600
+    },
+    {
+      "id": "overture/5f45283a-f87",
+      "meshName": "BLDG_overture_5f45283a_f87",
+      "name": "Guest House Dining Hall & Kitchen (West Wing)",
+      "source": "overture",
+      "isNamed": true,
+      "category": "food",
+      "tags": [
+        "guest house dining",
+        "dining hall",
+        "guest house",
+        "kitchen",
+        "food"
+      ],
+      "departments": [],
+      "floors": 1,
+      "heightM": 4.0,
+      "center": [
+        -229.218,
+        -3.982,
+        134.691
+      ],
+      "boundingRadius": 8.24,
+      "latLon": [
+        10.90149,
+        76.898503
+      ],
+      "rawTags": {
+        "building": "yes",
+        "source": "Google Open Buildings",
+        "overture_id": "5f45283a-f873-47ee-981a-8081e0fe54fd"
+      },
+      "subtitle": "Guest House Kitchen & Rear Service Wing",
+      "nearestNodeId": 600
+    },
+    {
       "id": "way/380829429",
       "meshName": "BLDG_way_380829429",
       "name": "Hostel",
@@ -1177,7 +1290,7 @@
         "name": "IT Canteen"
       },
       "subtitle": "AB-2 IT Canteen: single-storey dining hall with garden seating",
-      "nearestNodeId": 787
+      "nearestNodeId": 786
     },
     {
       "id": "way/380925373",
@@ -1248,7 +1361,7 @@
         "building": "university"
       },
       "subtitle": "1-Floor Machine Shop & Production Sheds",
-      "nearestNodeId": 864
+      "nearestNodeId": 863
     },
     {
       "id": "way/546394562",
@@ -1322,7 +1435,7 @@
           "rawCategory": "hostel"
         }
       ],
-      "nearestNodeId": 826
+      "nearestNodeId": 825
     },
     {
       "id": "way/380829760",
@@ -1356,7 +1469,7 @@
         "name": "MBA Canteen"
       },
       "subtitle": "ASB Canteen",
-      "nearestNodeId": 634
+      "nearestNodeId": 635
     },
     {
       "id": "way/380925380",
@@ -1554,7 +1667,7 @@
         "building": "university"
       },
       "subtitle": "Senior Faculty Residence East of Link Road",
-      "nearestNodeId": 718
+      "nearestNodeId": 717
     },
     {
       "id": "overture/92ed51bd-ee0",
@@ -1588,7 +1701,7 @@
         "overture_id": "92ed51bd-ee03-4a55-bd37-155b9a647a92"
       },
       "subtitle": "Campus Ambulance Yard & Stores Parking Shed",
-      "nearestNodeId": 923
+      "nearestNodeId": 922
     },
     {
       "id": "way/380829425",
@@ -1649,7 +1762,7 @@
         "name": "Vyasa Maharishi Bhavanam",
         "tourism": "hostel"
       },
-      "nearestNodeId": 616
+      "nearestNodeId": 617
     },
     {
       "id": "way/380925366",
@@ -1820,7 +1933,7 @@
       "rawTags": {
         "hero": "hero/students-parking"
       },
-      "nearestNodeId": 740
+      "nearestNodeId": 739
     },
     {
       "id": "way/531088187",
@@ -1859,7 +1972,7 @@
         "hero": "way/531088187"
       },
       "subtitle": "Amrita Nagar Post Office, Dhanlaxmi Bank (AIT Branch) & Campus Offices",
-      "nearestNodeId": 743
+      "nearestNodeId": 742
     },
     {
       "id": "hero/visitor-parking",
@@ -1892,7 +2005,7 @@
         "hero": "hero/visitor-parking"
       },
       "subtitle": "Main Gate Courtyard beside Dhanlaxmi Bank & Post Office",
-      "nearestNodeId": 745
+      "nearestNodeId": 744
     }
   ],
   "inspectables": [
@@ -4462,6 +4575,12 @@
       "isNamed": true,
       "category": "hostel",
       "tags": [
+        "guest house",
+        "amrita guest house",
+        "visitors",
+        "suites",
+        "conference hall",
+        "dining hall",
         "hostel"
       ],
       "departments": [],
@@ -4472,7 +4591,7 @@
         -2.026,
         138.856
       ],
-      "boundingRadius": 32.61,
+      "boundingRadius": 32.52,
       "latLon": [
         10.901453,
         76.898826
@@ -4483,6 +4602,7 @@
         "operator": "Amrita Vishwa Vidyapeetham University",
         "tourism": "guest_house"
       },
+      "subtitle": "University Guest House, Rotunda Lobby, Conference Suites & Terraced Garden",
       "kind": "building",
       "boundsXZ": [
         -210.7,
@@ -7856,28 +7976,39 @@
     },
     {
       "id": "overture/db73729f-7f9",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (overture/db73729f-7f9)",
+      "meshName": "BLDG_overture_db73729f_7f9",
+      "name": "Amrita Guest House Annexe",
       "source": "overture",
-      "isNamed": false,
-      "category": "default",
+      "isNamed": true,
+      "category": "hostel",
       "tags": [
-        "default"
+        "guest house annexe",
+        "guest house",
+        "transit rooms",
+        "parents accommodation",
+        "annexe",
+        "hostel"
       ],
       "departments": [],
-      "floors": 2,
-      "heightM": 7.0,
+      "floors": 3,
+      "heightM": 10.2,
       "center": [
         -206.96,
-        0.096,
+        1.696,
         80.738
       ],
-      "boundingRadius": 21.27,
+      "boundingRadius": 24.55,
       "latLon": [
         10.901975,
         76.898707
       ],
+      "rawTags": {
+        "building": "yes",
+        "source": "Google Open Buildings",
+        "overture_id": "db73729f-7f9d-42a6-8513-db2af17af452"
+      },
+      "subtitle": "3-Storey Transit Rooms & Visiting Parents' Accommodation",
+      "kind": "building",
       "boundsXZ": [
         -222.3,
         66.6,
@@ -7925,12 +8056,7 @@
           -222.3,
           84.2
         ]
-      ],
-      "rawTags": {
-        "building": "yes",
-        "source": "Google Open Buildings",
-        "overture_id": "db73729f-7f9d-42a6-8513-db2af17af452"
-      }
+      ]
     },
     {
       "id": "overture/73a13274-529",
@@ -9505,28 +9631,38 @@
     },
     {
       "id": "overture/ad2c8b1e-452",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (overture/ad2c8b1e-452)",
+      "meshName": "BLDG_overture_ad2c8b1e_452",
+      "name": "Guest House Dining Hall & Kitchen",
       "source": "overture",
-      "isNamed": false,
-      "category": "default",
+      "isNamed": true,
+      "category": "food",
       "tags": [
-        "default"
+        "guest house dining",
+        "dining hall",
+        "guest house",
+        "kitchen",
+        "food"
       ],
       "departments": [],
       "floors": 1,
-      "heightM": 3.4,
+      "heightM": 4.2,
       "center": [
         -221.602,
-        -4.373,
+        -3.973,
         133.693
       ],
-      "boundingRadius": 9.15,
+      "boundingRadius": 8.43,
       "latLon": [
         10.901499,
         76.898573
       ],
+      "rawTags": {
+        "building": "yes",
+        "source": "Google Open Buildings",
+        "overture_id": "ad2c8b1e-4529-400d-ac09-c3382889a713"
+      },
+      "subtitle": "Guest House Dining Hall & Rear Service Wing (East Block)",
+      "kind": "building",
       "boundsXZ": [
         -225.5,
         127.1,
@@ -9550,12 +9686,7 @@
           -225.2,
           140.3
         ]
-      ],
-      "rawTags": {
-        "building": "yes",
-        "source": "Google Open Buildings",
-        "overture_id": "ad2c8b1e-4529-400d-ac09-c3382889a713"
-      }
+      ]
     },
     {
       "id": "overture/b9043db6-633",
@@ -9667,28 +9798,38 @@
     },
     {
       "id": "overture/5f45283a-f87",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (overture/5f45283a-f87)",
+      "meshName": "BLDG_overture_5f45283a_f87",
+      "name": "Guest House Dining Hall & Kitchen (West Wing)",
       "source": "overture",
-      "isNamed": false,
-      "category": "default",
+      "isNamed": true,
+      "category": "food",
       "tags": [
-        "default"
+        "guest house dining",
+        "dining hall",
+        "guest house",
+        "kitchen",
+        "food"
       ],
       "departments": [],
       "floors": 1,
-      "heightM": 3.4,
+      "heightM": 4.0,
       "center": [
         -229.218,
-        -4.282,
+        -3.982,
         134.691
       ],
-      "boundingRadius": 8.07,
+      "boundingRadius": 8.24,
       "latLon": [
         10.90149,
         76.898503
       ],
+      "rawTags": {
+        "building": "yes",
+        "source": "Google Open Buildings",
+        "overture_id": "5f45283a-f873-47ee-981a-8081e0fe54fd"
+      },
+      "subtitle": "Guest House Kitchen & Rear Service Wing",
+      "kind": "building",
       "boundsXZ": [
         -233.2,
         128.9,
@@ -9712,12 +9853,7 @@
           -233.2,
           129.1
         ]
-      ],
-      "rawTags": {
-        "building": "yes",
-        "source": "Google Open Buildings",
-        "overture_id": "5f45283a-f873-47ee-981a-8081e0fe54fd"
-      }
+      ]
     },
     {
       "id": "overture/7d5915e1-760",
