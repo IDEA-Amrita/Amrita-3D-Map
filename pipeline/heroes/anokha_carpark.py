@@ -31,14 +31,14 @@ from hero_models.geom_helpers import (
     srgb_hex_to_linear_rgba,
 )
 
-# Ground & architectural palette (sRGB hex)
-EARTH_VERGE_HEX = "#A3795B"
-ASPHALT_LANE_HEX = "#747A82"
-CONCRETE_PAD_HEX = "#8E8C86"
-CURB_CONCRETE_HEX = "#A29E96"
+# Ground & architectural palette (sRGB hex) — matched to campus road network & Ettimadai stone
+ASPHALT_LANE_HEX = "#969CA3"
+CONCRETE_PAD_HEX = "#A6A39B"
+CURB_CONCRETE_HEX = "#B8B4AC"
 WALKWAY_PAVER_HEX = "#B8B4AC"
-GRANITE_PLAZA_HEX = "#ABA79E"
-GRANITE_JOINT_HEX = "#8A867E"
+GRANITE_PLAZA_HEX = "#B5B1A8"
+GRANITE_JOINT_HEX = "#A39F96"
+BAY_LINE_HEX = "#E6E4DC"
 
 SHED_ROOF_MINT_HEX = "#D4E2DC"
 SHED_SOFFIT_HEX = "#C1CECA"
@@ -195,68 +195,74 @@ class _AnokhaCarParkBuilder:
         )
 
     def build_grounds(self) -> None:
-        """Draped earth verge, flared Y-entry, dead-end Car Park lane, mid walkway, and Anokha granite plaza."""
-        # 1. Compacted reddish-brown roadside earth verge (west of Amrita Univ main Rd, y=-245..-189)
-        verge_pts = [
-            (x_west_curb(y) - 2.6, y)
-            for y in (-245.0, -234.0, -223.0, -212.0, -201.0, -189.0)
-        ]
-        self._ground_strip(verge_pts, half_w=2.9, lift=0.10, hex_col=EARTH_VERGE_HEX, step_m=5.0)
-        # Delivery / Cycle Repair dirt forecourt yard (y=-188.5..-174.5), reaching cleanly to west curb
-        self._ground_box(144.8, -181.8, 11.4, 6.8, ROAD_ROT, 0.10, EARTH_VERGE_HEX, nx=4, ny=3, clear_pad=-1.0)
+        """Uniform asphalt Car Park lane, concrete forecourt, roadside sidewalk, and Anokha granite plaza."""
+        # 1. Clean continuous roadside concrete sidewalk along west curb of Amrita Univ main Rd
+        #    from Tennis Courts (y=-362) -> Y-entry (y=-265) and north of Y-entry (y=-250..-166)
+        sw_south = [(x_west_curb(y) - 1.35, y) for y in (-362.0, -335.0, -305.0, -280.0, -264.0)]
+        self._ground_strip(sw_south, half_w=0.90, lift=0.16, hex_col=WALKWAY_PAVER_HEX, step_m=5.0, clear_r=1.8)
+        sw_mid = [(x_west_curb(y) - 1.35, y) for y in (-250.0, -234.0, -218.0, -202.0, -189.0, -176.0, -165.0)]
+        self._ground_strip(sw_mid, half_w=0.95, lift=0.16, hex_col=WALKWAY_PAVER_HEX, step_m=5.0, clear_r=1.8)
 
-        # 2. Concrete slab under the curved parking shed
-        self._ground_box(136.8, -210.0, 2.35, 16.4, ROAD_ROT, 0.15, CONCRETE_PAD_HEX, nx=2, ny=6, clear_pad=2.0)
+        # 2. Uniform concrete apron under the curved parking shed + Delivery / Cycle Repair forecourt
+        self._ground_box(136.8, -210.0, 2.45, 16.4, ROAD_ROT, 0.16, CONCRETE_PAD_HEX, nx=2, ny=6, clear_pad=2.0)
+        # Delivery / Cycle Repair paved forecourt (y=-188.5..-174.5), clean light-grey stone/concrete
+        self._ground_box(141.6, -181.5, 9.8, 6.9, ROAD_ROT, 0.16, CONCRETE_PAD_HEX, nx=4, ny=3, clear_pad=1.2)
 
-        # 3. Continuous dead-end Car Park lane curving smoothly SSE into the Maitheyi loop / Main Rd junction
-        #    Tucked at +0.18 m cleanly underneath the main road's +0.23 m asphalt layer.
+        # 3. Continuous dead-end Car Park lane + parking bay curving SSE into Maitheyi / Main Rd junction
+        #    Matches road_asphalt tone (#969CA3) and tucks at +0.18 m cleanly under Main Rd (+0.23 m).
         lane_pts = [
             (156.2, -262.6),
             (152.2, -256.2),
             (148.6, -249.8),
             (146.3, -243.5),
             (144.0, -216.0),
-            (141.8, -189.2),
+            (141.8, -188.5),
         ]
-        self._ground_strip(lane_pts, half_w=3.5, lift=0.18, hex_col=ASPHALT_LANE_HEX, step_m=3.2, clear_r=5.2)
+        self._ground_strip(lane_pts, half_w=4.1, lift=0.18, hex_col=ASPHALT_LANE_HEX, step_m=3.2, clear_r=5.6)
         # Smooth SE corner flare connecting the curved lane throat into the Main Rd / Maitheyi corner
         self._ground_bilinear_patch(
-            (155.2, -263.2),  # SW inside main lane
-            (164.8, -262.2),  # SE at Maitheyi loop / Main Rd corner
-            (164.3, -256.0),  # NE on Amrita Univ main Rd west edge
-            (151.6, -255.2),  # NW tucked cleanly inside lane_pts[1]
+            (155.2, -263.2),
+            (164.8, -262.2),
+            (164.3, -256.0),
+            (151.6, -255.2),
             lift=0.18,
             hex_col=ASPHALT_LANE_HEX,
             nx=3,
             ny=3,
         )
-        # Subtle light-grey east lane curb border along the straight Car Park lane & curve shoulder
-        curb_pts = [
-            (151.5, -249.2),
-            (149.85, -243.5),
-            (147.55, -216.0),
-            (145.35, -189.2),
+        # Crisp light-grey lane curb border along east & west edges of Car Park lane
+        curb_east = [
+            (152.1, -249.2),
+            (150.45, -243.5),
+            (148.15, -216.0),
+            (145.95, -189.2),
         ]
-        self._ground_strip(curb_pts, half_w=0.22, lift=0.20, hex_col=CURB_CONCRETE_HEX, step_m=3.5)
+        self._ground_strip(curb_east, half_w=0.22, lift=0.20, hex_col=CURB_CONCRETE_HEX, step_m=3.5)
+        # Flush white parking bay divider lines along east side of Car Park lane
+        c_line = self._rgba(BAY_LINE_HEX)
+        for py in (-232.5, -225.5, -218.5, -211.5, -204.5, -197.5):
+            lx_c = 144.0 + ((py + 216.0) / 27.5) * (-2.2) + 2.45
+            self._ground_box(lx_c, py, 1.35, 0.06, ROAD_ROT, 0.195, BAY_LINE_HEX, nx=1, ny=1, clear_pad=-1.0)
 
-        # 4. Mid-block concrete/stone pedestrian walkway from Amrita Univ main Rd west into lot
+        # 4. Mid-block concrete pedestrian walkway from Amrita Univ main Rd west into Car Park / Delivery
         self._ground_strip(
             [(157.8, -189.6), (146.5, -188.6), (136.5, -187.8)],
-            half_w=1.30, lift=0.17, hex_col=WALKWAY_PAVER_HEX, step_m=3.2, clear_r=2.8,
+            half_w=1.35, lift=0.175, hex_col=WALKWAY_PAVER_HEX, step_m=3.2, clear_r=2.8,
         )
 
-        # 5. Anokha Hub East rough-cut grey granite slab plaza + South stone alley
-        self._ground_box(145.6, -155.0, 8.2, 9.4, ROAD_ROT, 0.17, GRANITE_PLAZA_HEX, nx=4, ny=4, clear_pad=1.2)
-        for lx in (-4.8, -1.6, 1.6, 4.8):
-            jx, jy = local_to_world_2d(145.6, -155.0, lx, 0.0, ROAD_ROT)
-            self._ground_box(jx, jy, 0.09, 9.0, ROAD_ROT, 0.19, GRANITE_JOINT_HEX, nx=1, ny=4, clear_pad=-1.0)
-        for ly in (-6.0, -2.0, 2.0, 6.0):
-            jx, jy = local_to_world_2d(145.6, -155.0, 0.0, ly, ROAD_ROT)
-            self._ground_box(jx, jy, 7.8, 0.08, ROAD_ROT, 0.19, GRANITE_JOINT_HEX, nx=4, ny=1, clear_pad=-1.0)
+        # 5. Anokha Hub East continuous granite slab plaza (flush from Anokha Hub east wall to Main Rd curb)
+        self._ground_box(147.2, -153.8, 9.6, 11.4, ROAD_ROT, 0.17, GRANITE_PLAZA_HEX, nx=5, ny=5, clear_pad=1.2)
+        # Subtle flush stone slab joint bands (low contrast, no raised dark grid)
+        for lx in (-6.0, -2.0, 2.0, 6.0):
+            jx, jy = local_to_world_2d(147.2, -153.8, lx, 0.0, ROAD_ROT)
+            self._ground_box(jx, jy, 0.04, 11.0, ROAD_ROT, 0.175, GRANITE_JOINT_HEX, nx=1, ny=4, clear_pad=-1.0)
+        for ly in (-7.5, -2.5, 2.5, 7.5):
+            jx, jy = local_to_world_2d(147.2, -153.8, 0.0, ly, ROAD_ROT)
+            self._ground_box(jx, jy, 9.2, 0.04, ROAD_ROT, 0.175, GRANITE_JOINT_HEX, nx=4, ny=1, clear_pad=-1.0)
         # South alley between Anokha Hub south wall & raised gazebo terrace, plus E-W alley behind terrace
         self._ground_strip(
             [(138.8, -163.5), (138.8, -175.6), (121.0, -174.4)],
-            half_w=1.15, lift=0.17, hex_col=WALKWAY_PAVER_HEX, step_m=3.0, clear_r=2.4,
+            half_w=1.25, lift=0.175, hex_col=WALKWAY_PAVER_HEX, step_m=3.0, clear_r=2.4,
         )
 
     def build_curved_parking_shed(self) -> None:
@@ -476,13 +482,13 @@ class _AnokhaCarParkBuilder:
         c_green_bin = self._rgba(BIN_GREEN_HEX)
         c_teal_bin = self._rgba(BIN_TEAL_HEX)
 
-        # 1. Anokha Hub East plaza low rough-stone retaining/planter wall (split for wide central entry gap)
-        for wx, wy, hy_w in ((152.2, -160.2, 3.0), (151.1, -148.2, 2.5)):
+        # 1. Anokha Hub East plaza low rough-stone retaining/planter wall along Main Rd (split for wide entry gap)
+        for wx, wy, hy_w in ((155.8, -160.2, 3.2), (154.7, -147.8, 2.8)):
             gz = self.terrain.sample(wx, wy)
-            self._sbox(wx, wy, gz - 0.6, gz + 0.66, 0.26, hy_w, c_stone, c_stone, ROAD_ROT)
-            self._sbox(wx, wy, gz + 0.66, gz + 0.74, 0.32, hy_w + 0.06, c_coping, c_coping, ROAD_ROT)
+            self._sbox(wx, wy, gz - 0.6, gz + 0.62, 0.26, hy_w, c_stone, c_stone, ROAD_ROT)
+            self._sbox(wx, wy, gz + 0.62, gz + 0.70, 0.32, hy_w + 0.06, c_coping, c_coping, ROAD_ROT)
 
-        # 2. Precast backless concrete slab benches along Amrita Univ main Rd west curb + plaza
+        # 2. Precast backless concrete slab benches along Amrita Univ main Rd west sidewalk + Anokha plaza
         def _bench(bx: float, by: float, brot: float) -> None:
             gz = self.terrain.sample(bx, by)
             self._sbox(bx, by, gz + 0.34, gz + 0.45, 0.25, 0.92, c_slab, c_slab, brot)
@@ -491,9 +497,9 @@ class _AnokhaCarParkBuilder:
                 self._sbox(lx, ly, gz - 0.3, gz + 0.34, 0.19, 0.09, c_leg, c_leg, brot)
 
         for by in (-230.0, -217.0, -204.0, -195.0, -182.0):
-            _bench(x_west_curb(by) - 1.75, by, ROAD_ROT)
-        _bench(145.2, -147.2, ROAD_ROT + 0.5 * math.pi)
-        _bench(149.0, -158.8, ROAD_ROT)
+            _bench(x_west_curb(by) - 1.35, by, ROAD_ROT)
+        _bench(146.0, -146.0, ROAD_ROT + 0.5 * math.pi)
+        _bench(151.8, -159.2, ROAD_ROT)
 
         # 3. Hooded plastic trash bins on dark steel frames
         def _bin(tx: float, ty: float, bin_rgba: Any) -> None:
@@ -506,11 +512,13 @@ class _AnokhaCarParkBuilder:
         _bin(152.2, -187.0, c_teal_bin)
         _bin(138.3, -173.8, c_teal_bin)
 
-        # 4. Low-poly parked vehicles in Car Park lane + scooters near Anokha plaza planter wall
-        self._add_car(142.3, -196.5, ROAD_ROT, self._rgba(CAR_WHITE_HEX), tall_van=True)
-        self._add_car(143.6, -214.0, ROAD_ROT, self._rgba(CAR_SILVER_HEX), tall_van=False)
-        self._add_car(144.8, -228.5, ROAD_ROT, self._rgba(CAR_NAVY_HEX), tall_van=False)
-        for mx, my in ((149.8, -148.5), (150.0, -149.8), (150.2, -151.1), (150.4, -152.4)):
+        # 4. Low-poly parked vehicles in Car Park lane + two-wheelers under shed & along Anokha planter wall
+        self._add_car(144.2, -196.5, ROAD_ROT, self._rgba(CAR_WHITE_HEX), tall_van=True)
+        self._add_car(145.5, -214.0, ROAD_ROT, self._rgba(CAR_SILVER_HEX), tall_van=False)
+        self._add_car(146.7, -228.5, ROAD_ROT, self._rgba(CAR_NAVY_HEX), tall_van=False)
+        for sy in (-222.0, -216.0, -210.0, -204.0, -198.0):
+            self._add_two_wheeler(136.8, sy, ROAD_ROT, c_steel, self._rgba(CAR_SILVER_HEX))
+        for mx, my in ((153.2, -146.8), (153.4, -148.1), (153.6, -149.4), (153.8, -150.7)):
             self._add_two_wheeler(mx, my, ROAD_ROT + 0.25, c_steel, self._rgba(CAR_NAVY_HEX))
 
     def _add_car(self, cx: float, cy: float, rot: float, body_rgba: Any, tall_van: bool = False) -> None:
@@ -534,9 +542,11 @@ class _AnokhaCarParkBuilder:
         self._sbox(cx, cy, gz + 0.36, gz + 0.62, 0.42, 0.09, body_rgba, body_rgba, rot)
 
     def build_tree_zone(self, context: dict[str, Any]) -> None:
-        """Curated Ettimadai shade & palm canopy replacing scatter inside this precinct (`0` GLB tris)."""
+        """Curated Ettimadai shade & palm canopy across the entire corridor (Tennis Courts -> Anokha Hub, `0` GLB tris)."""
         ring = [
-            (113.0, -262.0),
+            (113.0, -364.0),
+            (x_west_curb(-364.0) - 0.5, -364.0),
+            (x_west_curb(-310.0) - 0.5, -310.0),
             (x_west_curb(-262.0) - 0.5, -262.0),
             (x_west_curb(-230.0) - 0.5, -230.0),
             (x_west_curb(-190.0) - 0.5, -190.0),
@@ -544,12 +554,15 @@ class _AnokhaCarParkBuilder:
             (113.0, -142.0),
         ]
 
-        # Build curated tree spots clear of all pads, lanes, sheds, terrace, and plaza
+        # Build curated tree spots clear of all pads, lanes, sheds, terrace, plaza, tennis courts & garden
         trees: list[tuple[float, float, int, float, int]] = []
 
         def _clear(tx: float, ty: float) -> bool:
             # Exclude inside Anokha Hub OSM bounds (115.5..138.8, -176.2..-144.8)
             if 114.5 <= tx <= 139.5 and -177.2 <= ty <= -144.2:
+                return False
+            # Exclude Tennis Courts & Maitheyi Hostel Garden footprint (x < 144, y in -366..-276)
+            if tx < 144.5 and -366.0 <= ty <= -275.0:
                 return False
             for cx, cy, hx, hy, rot in self.clear_boxes:
                 dx, dy = tx - cx, ty - cy
@@ -578,16 +591,28 @@ class _AnokhaCarParkBuilder:
                     trees.append((round(tx, 1), round(ty, 1), ttype, 0.92 + 0.08 * (idx % 3), idx % 4))
                 idx += 1
 
-        # 2. Roadside verge canopy between Car Park lane / Delivery / Gazebo and Amrita Univ main Rd
+        # 2. Uniform green belt between Tennis Courts / Maitheyi Garden and Amrita Univ main Rd (y=-358..-268)
+        s_idx = 0
+        for sy in (-356.0, -346.0, -336.0, -326.0, -316.0, -306.0, -296.0, -286.0, -276.0, -268.0):
+            curb_x = x_west_curb(sy)
+            for off_x in (4.2, 11.5, 18.8):
+                tx = curb_x - off_x + (1.0 if s_idx % 2 else -0.9)
+                ty = sy + (0.8 if (s_idx // 2) % 2 else -0.8)
+                if _clear(tx, ty):
+                    ttype = 0 if (s_idx % 5 == 2) else 1
+                    trees.append((round(tx, 1), round(ty, 1), ttype, 0.90 + 0.08 * (s_idx % 3), s_idx % 4))
+                s_idx += 1
+
+        # 3. Roadside verge canopy between Car Park lane / Delivery / Gazebo and Amrita Univ main Rd
         for ri, ry in enumerate((-241.0, -228.0, -215.0, -201.0, -184.5, -177.2)):
-            rx = x_west_curb(ry) - 4.1
+            rx = x_west_curb(ry) - 3.9
             if _clear(rx, ry):
                 trees.append((round(rx, 1), round(ry, 1), 1, 0.96 + 0.06 * (ri % 3), ri % 4))
 
-        # 3. Framing shade trees north of Anokha Hub plaza & south of Y-entry
+        # 4. Framing shade trees north of Anokha Hub plaza & south of Y-entry
         for fx, fy, ft, fsc, fsh in (
-            (142.5, -143.5, 1, 1.05, 1),
-            (149.2, -143.8, 1, 0.98, 2),
+            (143.5, -143.2, 1, 1.05, 1),
+            (150.5, -143.6, 1, 0.98, 2),
             (136.5, -252.5, 1, 1.04, 0),
             (142.8, -254.0, 0, 0.95, 2),
             (126.5, -253.0, 1, 1.00, 3),

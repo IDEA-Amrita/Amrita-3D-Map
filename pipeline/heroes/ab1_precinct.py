@@ -244,11 +244,15 @@ class _PrecinctBuilder:
         c_soffit = self._rgba(SOFFIT_HEX)
         c_post = self._rgba(STEEL_DARK_HEX)
 
-        # Draped parking apron spanning under both sheds + central lane + west driveway to Amrita Univ main Rd
-        self.draped_rect(188.2, -210.3, 8.8, 13.8, 0.076, 0.19, PAVER_LANE_HEX, nx=3, ny=4)
-        self._add_rect_collider(188.2, -210.3, 8.8, 13.8, rot=0.076)
-        self.draped_strip([(161.2, -206.8), (179.5, -208.8)], half_w=4.4, lift=0.19, hex_col=PAVER_HEX, step_m=3.8)
-        self._add_strip_collider([(161.2, -206.8), (179.5, -208.8)], 3.8)
+        # Draped parking apron spanning under both sheds + central lane + wide entry apron to Amrita Univ main Rd
+        # (matched to road_asphalt / West Car Park tone for uniformity across both sides of the road)
+        self.draped_rect(188.2, -210.3, 9.4, 14.2, 0.076, 0.19, "#969CA3", nx=3, ny=4)
+        self._add_rect_collider(188.2, -210.3, 9.4, 14.2, rot=0.076)
+        self.draped_strip([(161.2, -206.8), (179.5, -208.8)], half_w=4.6, lift=0.19, hex_col="#969CA3", step_m=3.8)
+        self._add_strip_collider([(161.2, -206.8), (179.5, -208.8)], 4.0)
+        # Clean concrete curb border along west & north/south edges of Staff Parking court
+        self.draped_strip([(178.8, -196.2), (197.4, -197.6)], half_w=0.25, lift=0.21, hex_col=PAVER_HEX, step_m=4.0)
+        self.draped_strip([(178.8, -224.2), (197.4, -225.6)], half_w=0.25, lift=0.21, hex_col=PAVER_HEX, step_m=4.0)
         # N/S footpaths connecting Staff Parking Lot <-> Hall Rd and AB-1 West arm
         self.draped_strip([(188.0, -176.2), (187.5, -196.5)], half_w=1.35, lift=0.18, hex_col=PAVER_HEX)
         self.draped_strip([(191.5, -222.5), (195.5, -238.5), (199.5, -242.0)], half_w=1.35, lift=0.18, hex_col=PAVER_HEX)
