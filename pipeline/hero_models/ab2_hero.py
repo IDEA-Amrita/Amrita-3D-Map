@@ -189,7 +189,7 @@ def _build_volume(kit: Kit, vol: Volume, z_bottom: float, z_floor: float) -> Non
             if is_south_front and side == "s":
                 kit.verandah_facade(vol.rect, side, z_bottom, z_floor, floors, step, pitch=6.2, post_rgba=color("stucco_white"))
             else:
-                kit.verandah_facade(vol.rect, side, z_bottom, z_floor, floors, step, pitch=5.8)
+                kit.verandah_facade(vol.rect, side, z_bottom, z_floor, floors, step, pitch=5.8, gallery=True)
         elif style in ("o", "p"):
             if is_repainted_south_end and side == "e" and vol.rect[1] >= 6.0:
                 length = side_length(vol.rect, "e")

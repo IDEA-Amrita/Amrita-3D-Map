@@ -14,6 +14,15 @@ HERO_PALETTE: dict[str, str] = {
     "sandstone_plinth": "#D6CAB8",
     "stone_masonry": "#9B8D7B",
     "ab1_tile_roof": "#C77456",
+    # AB-1 inner courts (Jul 2026 courtyard photo): terracotta-salmon pilasters and slab bands, dark verandahs
+    "ab1_court_salmon": "#D9906F",
+    "ab1_court_band": "#D48466",
+    "ab1_court_verandah": "#463D37",
+    # AB-1 entrance (photos): blue top-floor glass band, brass ridge finials
+    "ab1_glass_band": "#557EA8",
+    "ab1_brass": "#B8913A",
+    # AB-2 courtyard galleries (Jul 2026 photo): dark steel X-pattern railings
+    "ab2_rail_steel": "#2E2C2B",
     "terracotta_tile": "#B54E34",
     "terracotta_portal": "#C9603B",
     "ab3_brick": "#A54E37",

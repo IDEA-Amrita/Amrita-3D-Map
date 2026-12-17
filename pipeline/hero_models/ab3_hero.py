@@ -254,8 +254,24 @@ def append_ab3_hero_details(
         zf = z_plinth + fl * step_h
         if zf < g_spring - 0.3:
             _box(0.0, tf - 0.12, zf - 0.07, zf + 0.07, g_hx, 0.04, c_white)
+    # Thin white mullions dividing the arched curtain glass into three lights, carried up into the arch head
+    for mx in (-g_hx / 3.0, g_hx / 3.0):
+        _box(mx, tf - 0.13, g_z0, g_spring + math.sqrt(max(0.0, r_in * r_in - mx * mx)) - 0.05, 0.045, 0.03, c_white)
+    _box(0.0, tf - 0.13, g_spring - 0.05, g_spring + r_in - 0.08, 0.045, 0.03, c_white)
+    _box(0.0, tf - 0.13, g_spring - 0.05, g_spring + 0.05, g_hx, 0.03, c_white)
+
     # Ground-floor entrance recess under the glass
     _box(0.0, tf - 0.05, z_plinth, z_plinth + step_h * 0.82, 1.6, 0.08, c_recess)
+
+    def _gablet(lx: float, ly_wall: float, depth: float, z_hi: float, drop: float, w: float = 0.8, h: float = 0.8) -> None:
+        """Small triangular tile gablet sitting on a lean-to eave, cream face toward the outside (2018 front photo)."""
+        ly_out = ly_wall - depth - 0.02
+        z_lo = z_hi - drop
+        add_tri_vc(bm, col_layer, (_v(lx - w, ly_out, z_lo), _v(lx + w, ly_out, z_lo), _v(lx, ly_out, z_lo + h)), c_white)
+        add_quad_vc(bm, col_layer, _v(lx - w - 0.08, ly_out - 0.06, z_lo - 0.04), _v(lx, ly_out - 0.06, z_lo + h + 0.06),
+                    _v(lx, ly_wall, z_lo + h + 0.06), _v(lx - w - 0.08, ly_wall, z_hi), c_tile)
+        add_quad_vc(bm, col_layer, _v(lx, ly_out - 0.06, z_lo + h + 0.06), _v(lx + w + 0.08, ly_out - 0.06, z_lo - 0.04),
+                    _v(lx + w + 0.08, ly_wall, z_hi), _v(lx, ly_wall, z_lo + h + 0.06), c_tile)
 
     # ---------------------------------------------------------------- 2. Stepped wings: per-floor tile sunshades
     for side in (-1.0, 1.0):
@@ -263,6 +279,11 @@ def append_ab3_hero_details(
         for fl in range(1, n_floors):
             _lean_to(lx0, lx1, 0.0, 1.3, z_plinth + fl * step_h + 0.15, 0.6)
         _lean_to(lx0, lx1, 0.0, 1.35, z_top + 0.15, 0.62)
+        # gablets at the bay centres of the first-floor eave (the upper ones sit under the terraces) and the top eave
+        w_mid = side * (AB3_TOWER_HX + AB3_END_LX0) * 0.5
+        for gx in (w_mid - 4.6, w_mid, w_mid + 4.6):
+            _gablet(gx, 0.0, 1.3, z_plinth + step_h + 0.15, 0.6)
+            _gablet(gx, 0.0, 1.35, z_top + 0.15, 0.62)
         _balustrade(side * (AB3_TOWER_HX + AB3_END_LX0) * 0.5, 0.15, z_top + 0.1, (AB3_END_LX0 - AB3_TOWER_HX) * 0.5, 0.14)
         # Stepped terraces (Maps photo, front elevation): the lower floors push out in cantilevered balconies with a
         # white jali parapet, so the wings climb in steps towards the tower instead of a flat wall

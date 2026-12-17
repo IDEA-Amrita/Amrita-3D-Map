@@ -2861,6 +2861,7 @@ def _append_amrita_building(
     )
     c_eave_tile = srgb_hex_to_linear_rgba(PALETTE["roof_terracotta"])
     c_ab1_cornice = srgb_hex_to_linear_rgba(PALETTE["ab1_cornice_trim"])
+    c_ab3_surround = srgb_hex_to_linear_rgba("#F2EDE4")  # AB-3 white window surrounds (2026 repaint)
     trim_key = "trim_hostel" if category == "hostel" else "trim_ochre" if category in {"food", "admin"} else "trim_terracotta"
     if fid == HERO_AB3_ID:
         trim_key = "ab3_orange_trim"
@@ -3069,7 +3070,8 @@ def _append_amrita_building(
             roof_flat_world.extend(ring)
 
         # Emit individually spaced window bays & shaded veranda openings separated by solid stucco piers
-        if facade_h >= 1.2:
+        # (AB-1's court walls get photo-matched arched verandahs from `ab1_hero.append_ab1_court_arcades` instead)
+        if facade_h >= 1.2 and not (fid == HERO_AB1_ID and r_idx > 0):
             is_courtyard = r_idx > 0
             if is_courtyard:
                 pitch, bay_w, bay_ratio = 4.2, 2.7, 0.56
@@ -3123,6 +3125,17 @@ def _append_amrita_building(
                             rv3 = _v(rx0, ry0, wz1 + 0.10)
                             _add_tri_vc(bm, col_layer, (rv0, rv1, rv2), 0, c_recess)
                             _add_tri_vc(bm, col_layer, (rv0, rv2, rv3), 0, c_recess)
+
+                        if fid == HERO_AB3_ID:
+                            # AB-3 (2026 front photos): white surrounds framing each window on the salmon walls
+                            fx0, fy0 = ax + tx * (d0 - 0.2) + nx * 0.045, ay + ty * (d0 - 0.2) + ny * 0.045
+                            fx1, fy1 = ax + tx * (d1 + 0.2) + nx * 0.045, ay + ty * (d1 + 0.2) + ny * 0.045
+                            fv0 = _v(fx0, fy0, wz0 - 0.22)
+                            fv1 = _v(fx1, fy1, wz0 - 0.22)
+                            fv2 = _v(fx1, fy1, wz1 + 0.16)
+                            fv3 = _v(fx0, fy0, wz1 + 0.16)
+                            _add_tri_vc(bm, col_layer, (fv0, fv1, fv2), 0, c_ab3_surround)
+                            _add_tri_vc(bm, col_layer, (fv0, fv2, fv3), 0, c_ab3_surround)
 
                         target_win_bm = win_lit_bm if ((b_seed + fl * 37 + b_i * 19 + i * 11) % 10) < 6 else win_dark_bm
                         wa0 = target_win_bm.verts.new((x0, y0, wz0))
