@@ -18,7 +18,7 @@ from mathutils.geometry import tessellate_polygon
 
 from campus_frame import AB4_ORIGIN_XY, AB4_ROT_RAD
 
-from .facade_kit import SIDES, Kit, Rect, color, edge_of
+from .facade_kit import SIDES, Kit, Rect, along_segment, color, edge_of
 
 FLOORS = 5
 FLOOR_STEP_M = 3.4
@@ -26,6 +26,7 @@ ROOF_SLAB_M = 0.6
 FOUNDATION_M = 1.5
 BAND_MIN_EDGE_M = 7.5  # shorter return walls stay blank
 BAND_MARGIN_M = 0.6
+MULLION_PITCH_M = 2.4  # white mullions dividing each ribbon window
 
 # Ground outline, counter-clockwise
 OUTLINE: tuple[tuple[float, float], ...] = (
@@ -125,9 +126,23 @@ def _wall(kit: Kit, a, b, z_bottom: float, z_floor: float, z_top: float) -> None
     central = CENTRAL_BAY[0] < mu < CENTRAL_BAY[1] and mv == CENTRAL_BAY[2]
     levels = range(2) if central else range(FLOORS)  # the upper floors of the central bay are framed separately
     margin = 3.0 if _is_brick(a, b) else BAND_MARGIN_M
+    length = math.dist(a, b)
+    white, trim = color("stucco_white"), color("ab4_trim")
+    n_mull = max(0, int((length - 2.0 * margin) / MULLION_PITCH_M) - 1)
+    mull_step = (length - 2.0 * margin) / (n_mull + 1)
     for level in levels:
         za = z_floor + level * FLOOR_STEP_M
         kit.glass_span(a, b, za + 1.0, za + 2.5, margin)
+        # White-framed ribbon (Oct 2024 photo of the window bands), mullions and a thin sunshade ledge above
+        kit.strip(a, b, margin - 0.18, length - margin + 0.18, za + 0.82, za + 2.68, white, proud=0.045)
+        for k in range(1, n_mull + 1):
+            d = margin + k * mull_step
+            kit.strip(a, b, d - 0.06, d + 0.06, za + 1.0, za + 2.5, white, proud=0.10)
+        d0, d1 = margin - 0.4, length - margin + 0.4
+        o0, o1 = along_segment(a, b, d0, 0.6), along_segment(a, b, d1, 0.6)
+        i0, i1 = along_segment(a, b, d0, 0.0), along_segment(a, b, d1, 0.0)
+        kit.quad([(*o0, za + 2.8), (*o1, za + 2.8), (*i1, za + 2.95), (*i0, za + 2.95)], trim)
+        kit.strip(a, b, d0, d1, za + 2.68, za + 2.8, white, proud=0.6)
 
 
 def _face_south(kit: Kit, u0: float, u1: float, v: float, z0: float, z1: float, key: str) -> None:

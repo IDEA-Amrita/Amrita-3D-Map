@@ -301,8 +301,8 @@ def append_ab1_hero_details(
     for s in (-1.0, 1.0):  # shaded side openings of the projecting block
         box(ax + s * (chx + 0.06), 0.5 * (fy + cb), z_plinth + 0.3, z_eave - 0.12, 0.07, 0.5 * (fy - cb) - 0.45, c_recess)
     g3_z0, g3_z1 = fl(3) + 0.28, z_eave - 0.32
-    box(ax, cb - 0.03, g3_z0, g3_z1, chx - 0.5, 0.05, c_glass)
-    add_glass_panel(win_lit_bm, ax, cb - 0.10, g3_z0 + 0.05, g3_z1 - 0.05, chx - 0.6, 0.0, facing_south=True)
+    # Top floor reads as a blue tinted glass band in the entrance photos, so it gets a tinted face instead of dark glass
+    box(ax, cb - 0.06, g3_z0, g3_z1, chx - 0.5, 0.05, srgb_hex_to_linear_rgba(HERO_PALETTE["ab1_glass_band"]))
     for mx in (-3.67, -1.83, 0.0, 1.83, 3.67):
         box(ax + mx, cb - 0.11, g3_z0, g3_z1, 0.07, 0.07, c_white)
     z_tr = g3_z0 + 0.62 * (g3_z1 - g3_z0)
@@ -428,6 +428,29 @@ def append_ab1_hero_details(
     e2 = bm.verts.new((ax - ox, ey - oy, z_top + 2.25 - oz))
     add_tri_vc(bm, col_layer, (e0, e1, e2), c_emblem)
 
+    # White rake boards and a tie beam on the front gable, proud of the tile edge (entrance photos)
+    g_hx, g_zb, g_zt, rw = chx + 1.0, z_top - 0.05, z_top + 4.3, 0.32
+    ry_ = gable_y1 - 0.09
+
+    def _gv(x: float, z: float) -> bmesh.types.BMVert:
+        return bm.verts.new((x - ox, ry_ - oy, z - oz))
+
+    for xa, za, xb, zb in ((ax - g_hx, g_zb, ax, g_zt), (ax, g_zt, ax + g_hx, g_zb)):
+        add_quad_vc(bm, col_layer, _gv(xa, za - 0.14), _gv(xb, zb - 0.14), _gv(xb, zb + rw), _gv(xa, za + rw), c_white)
+    add_quad_vc(bm, col_layer, _gv(ax - g_hx, g_zb - 0.30), _gv(ax + g_hx, g_zb - 0.30), _gv(ax + g_hx, g_zb + 0.12),
+                _gv(ax - g_hx, g_zb + 0.12), c_white)
+
+    # Brass kalasam finials along the hipped ridge and on the gable apex (entrance photos)
+    c_brass = srgb_hex_to_linear_rgba(HERO_PALETTE["ab1_brass"])
+    r_hx = hw + 0.8
+    ridge_hx = max(0.35, r_hx - roof_hy * 0.72)
+    fin_pts = [(ax + ridge_hx * f, roof_cy, z_top + 4.6) for f in (-1.0, -0.5, 0.5, 1.0)]
+    fin_pts.append((ax, gable_y1 + 0.15, g_zt))
+    for fx, fy_, fz in fin_pts:
+        add_cylinder_vc(bm, col_layer, fx, fy_, fz - 0.05, fz + 0.22, 0.20, 0.26, 6, c_brass, c_brass, offset_xyz=offset_xyz)
+        add_cylinder_vc(bm, col_layer, fx, fy_, fz + 0.22, fz + 0.48, 0.26, 0.12, 6, c_brass, None, offset_xyz=offset_xyz)
+        add_cylinder_vc(bm, col_layer, fx, fy_, fz + 0.48, fz + 1.15, 0.10, 0.0, 6, c_brass, None, offset_xyz=offset_xyz)
+
     # ---------------- Rooftop solar rows (layout read from the top view) ----------------
     z_s0, z_s1 = z_top - 0.05, z_top + 0.32
 
@@ -470,6 +493,132 @@ def append_ab1_hero_details(
     for hx_c, hy_c in ((277.0, -230.6), (269.6, -230.2)):  # Right diagonal roof hatches
         box(hx_c, hy_c, z_top - 0.05, z_top + 0.6, 0.8, 0.8, c_hatch)
     box(276.4, -248.2, z_top - 0.05, z_top + 0.06, 5.8, 4.2, c_membrane, rot=_SE_WING_ROT)  # SE wing dark membrane
+
+    # ---------------- Inner courts: cusped-arch verandahs, salmon pilasters and slab bands ----------------
+    append_ab1_court_arcades(bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz, z_plinth, z_eave, z_top)
+
+
+# Inner-court arcades (Jul 2026 courtyard photo, Google Maps "Amrita School of Engineering" listing): every floor
+# of both courts is a continuous verandah of cusped (multi-lobed) arches between terracotta-salmon pilasters, with a
+# salmon band at each slab edge, small white plaster medallions on the pilasters and a sloped salmon eave lip on top.
+AB1_COURT_BAY_PITCH = 3.3
+AB1_COURT_ARC_PTS = 7
+
+
+def append_ab1_court_arcades(
+    bm: bmesh.types.BMesh,
+    col_layer: Any,
+    win_lit_bm: bmesh.types.BMesh | None,
+    win_dark_bm: bmesh.types.BMesh | None,
+    terrain: Any,
+    offset_xyz: tuple[float, float, float],
+    z_plinth: float,
+    z_eave: float,
+    z_top: float,
+    floors: int = 4,
+) -> None:
+    """Arched verandah facades on the inward walls of AB-1's two triangular courts (flat vertex-coloured faces)."""
+    ox, oy, oz = offset_xyz
+    step = (z_eave - z_plinth) / floors
+    c_salmon = srgb_hex_to_linear_rgba(HERO_PALETTE["ab1_court_salmon"])
+    c_band = srgb_hex_to_linear_rgba(HERO_PALETTE["ab1_court_band"])
+    c_open = srgb_hex_to_linear_rgba(HERO_PALETTE["ab1_court_verandah"])
+    c_parapet = srgb_hex_to_linear_rgba(HERO_PALETTE["stucco_cream"])
+    c_medallion = srgb_hex_to_linear_rgba(HERO_PALETTE["stucco_white"])
+
+    for court in AB1_COURTS:
+        ring = list(court)
+        n = len(ring)
+        ccx = sum(p[0] for p in ring) / n
+        ccy = sum(p[1] for p in ring) / n
+        for i in range(n):
+            ax_, ay_ = ring[i]
+            bx_, by_ = ring[(i + 1) % n]
+            ln = math.hypot(bx_ - ax_, by_ - ay_)
+            if ln < 4.0:
+                continue
+            ex, ey = (bx_ - ax_) / ln, (by_ - ay_) / ln
+            nx, ny = -ey, ex  # perpendicular; flip so it points into the court
+            mx, my = 0.5 * (ax_ + bx_), 0.5 * (ay_ + by_)
+            if (ccx - mx) * nx + (ccy - my) * ny < 0.0:
+                nx, ny = -nx, -ny
+            tx, ty = -ny, nx  # (t x up) == n, so faces built along +t face into the court
+            u_a = (ax_ - mx) * tx + (ay_ - my) * ty
+            u_b = (bx_ - mx) * tx + (by_ - my) * ty
+            u_lo, u_hi = min(u_a, u_b) + 0.8, max(u_a, u_b) - 0.8
+            usable = u_hi - u_lo
+            nb = max(1, int(usable // AB1_COURT_BAY_PITCH))
+            pitch = usable / nb
+            g_edge = max(terrain.sample(ax_, ay_), terrain.sample(bx_, by_), terrain.sample(mx, my))
+
+            def V(u: float, z: float, d: float) -> bmesh.types.BMVert:
+                return bm.verts.new((mx + tx * u + nx * d - ox, my + ty * u + ny * d - oy, z - oz))
+
+            def quad(u0: float, u1: float, z0: float, z1: float, d: float, rgba: Any) -> None:
+                add_quad_vc(bm, col_layer, V(u0, z0, d), V(u1, z0, d), V(u1, z1, d), V(u0, z1, d), rgba)
+
+            def glass(u0: float, u1: float, z0: float, z1: float, d: float, target: Any) -> None:
+                if target is None or z1 - z0 < 0.2:
+                    return
+                def W(u: float, z: float) -> Any:
+                    return target.verts.new((mx + tx * u + nx * d, my + ty * u + ny * d, z))
+                w0, w1, w2, w3 = W(u0, z0), W(u1, z0), W(u1, z1), W(u0, z1)
+                try:
+                    target.faces.new((w0, w1, w2)).smooth = False
+                    target.faces.new((w0, w2, w3)).smooth = False
+                except ValueError:
+                    pass
+
+            for fl in range(floors):
+                zf = z_plinth + fl * step
+                z_open0 = max(zf + 0.05, g_edge + 0.08)
+                z_ceil = zf + step - 0.30
+                w_open = min(pitch * 0.64, 2.3)
+                r = 0.5 * w_open
+                z_spring = z_ceil - r * 0.92
+                if z_spring - z_open0 < 0.9:
+                    continue
+                for b in range(nb):
+                    uc = u_lo + (b + 0.5) * pitch
+                    u0, u1 = uc - r, uc + r
+                    # Dark verandah opening: rectangle below the springs + cusped arch fanned from the spring mid-point
+                    d_o = 0.05
+                    bl, br = V(u0, z_open0, d_o), V(u1, z_open0, d_o)
+                    sr, sl = V(u1, z_spring, d_o), V(u0, z_spring, d_o)
+                    add_quad_vc(bm, col_layer, bl, br, sr, sl, c_open)
+                    cen = V(uc, z_spring, d_o)
+                    arc = [sr]
+                    for k in range(1, AB1_COURT_ARC_PTS - 1):
+                        a = math.pi * k / (AB1_COURT_ARC_PTS - 1)
+                        rk = r * (0.80 if k % 2 else 1.0)
+                        arc.append(V(uc + rk * math.cos(a), z_spring + rk * 0.92 * math.sin(a), d_o))
+                    arc.append(sl)
+                    for k in range(len(arc) - 1):
+                        add_tri_vc(bm, col_layer, (cen, arc[k], arc[k + 1]), c_open)
+                    # Windows / doors at the back of the verandah (shared glass meshes, light at night)
+                    tgt = win_lit_bm if (fl * 7 + b * 3 + i) % 5 < 3 else win_dark_bm
+                    glass(uc - r * 0.55, uc + r * 0.55, z_open0 + (0.25 if fl == 0 else 1.05), z_spring - 0.15, 0.07, tgt)
+                    # Low cream parapet across the opening on the upper floors
+                    if fl > 0:
+                        quad(u0 - 0.02, u1 + 0.02, z_open0 - 0.05, z_open0 + 0.95, 0.10, c_parapet)
+                # Salmon pilasters between the arches, each with a small white plaster medallion
+                for b in range(nb + 1):
+                    up = u_lo + b * pitch
+                    hw_p = 0.26 if 0 < b < nb else 0.20
+                    quad(up - hw_p, up + hw_p, max(zf, g_edge + 0.02), zf + step - 0.12, 0.09, c_salmon)
+                    if fl > 0:
+                        zm = z_spring + 0.25
+                        add_quad_vc(bm, col_layer, V(up, zm - 0.20, 0.12), V(up + 0.15, zm, 0.12),
+                                    V(up, zm + 0.20, 0.12), V(up - 0.15, zm, 0.12), c_medallion)
+                # Salmon slab-edge band at the top of this floor
+                if fl < floors - 1:
+                    quad(u_lo - 0.6, u_hi + 0.6, zf + step - 0.22, zf + step + 0.10, 0.13, c_band)
+            # Sloped salmon eave lip around the court rim
+            zl = z_top - 0.05
+            add_quad_vc(bm, col_layer, V(u_lo - 0.8, zl - 0.55, 0.85), V(u_hi + 0.8, zl - 0.55, 0.85),
+                        V(u_hi + 0.8, zl, 0.0), V(u_lo - 0.8, zl, 0.0), c_band)
+            add_quad_vc(bm, col_layer, V(u_lo - 0.8, zl - 0.55, 0.85), V(u_lo - 0.8, zl - 0.75, 0.0),
+                        V(u_hi + 0.8, zl - 0.75, 0.0), V(u_hi + 0.8, zl - 0.55, 0.85), c_band)
 
 
 def append_ab1_fountain_plaza(

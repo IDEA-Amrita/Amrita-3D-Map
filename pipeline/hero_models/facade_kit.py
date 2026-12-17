@@ -241,17 +241,36 @@ class Kit:
         step: float,
         pitch: float = 4.4,
         post_rgba: RGBA | None = None,
+        gallery: bool = False,
+        x_cell: float = 1.8,
     ) -> None:
-        """Open corridor floors: white railing, shaded recess, slab edge, tile sunshades and posts."""
+        """Open corridor floors: white railing, shaded recess, slab edge, tile sunshades and posts.
+
+        `gallery=True` gives the AB-2 courtyard look (Jul 2026 photo): coral slab-edge band and dark steel
+        X-pattern railings seen against the cream back wall, drawn as thin diagonal strips.
+        """
         length = side_length(rect, side)
         rail, recess, slab = color("stucco_white"), color("verandah_shadow"), color("stucco_cream")
+        if gallery:
+            rail, slab = color("stucco_cream"), color("ab2_coral")
         tile, post = color("ab2_tile"), post_rgba or color("timber_post")
+        steel = color("ab2_rail_steel") if gallery else rail
         if z_floor > z_bottom + 0.05:
             self.panel(rect, side, 0.0, length, z_bottom, z_floor, color("sandstone_plinth"))
         for i in range(floors):
             za = z_floor + i * step
             zb = za + step
             self.panel(rect, side, 0.0, length, za, za + 1.0, rail)
+            if gallery:
+                self.panel(rect, side, 0.0, length, za + 0.92, za + 1.04, steel, proud=0.06)
+                cells = max(1, round(length / x_cell))
+                cw, w = length / cells, 0.08
+                z0, z1 = za + 0.04, za + 0.92
+                for c in range(cells):
+                    d0, d1 = c * cw, (c + 1) * cw
+                    pts = [_along(rect, side, d, 0.05) for d in (d0, d0 + w, d1 - w, d1)]
+                    self.quad([(*pts[0], z0), (*pts[1], z0), (*pts[3], z1), (*pts[2], z1)], steel)
+                    self.quad([(*pts[2], z0), (*pts[3], z0), (*pts[1], z1), (*pts[0], z1)], steel)
             self.panel(rect, side, 0.0, length, za + 1.0, zb - 0.4, recess)
             self.panel(rect, side, 0.0, length, zb - 0.4, zb, slab)
             if i < floors - 1:
