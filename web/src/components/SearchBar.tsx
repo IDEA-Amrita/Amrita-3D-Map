@@ -177,7 +177,7 @@ export default function SearchBar({
   return (
     <div
       ref={containerRef}
-      className={`${leaving ? "animate-panel-out" : "animate-panel-in"} fixed top-3 left-3 right-3 z-30 flex flex-col gap-2 md:right-auto md:w-[440px] lg:w-[500px]`}
+      className={`${leaving ? "animate-panel-out" : "animate-panel-in"} fixed top-[calc(env(safe-area-inset-top)+0.75rem)] left-3 right-3 z-30 flex flex-col gap-2 md:right-auto md:w-[440px] lg:w-[500px]`}
     >
       <div className="flex items-center gap-2">
         <div

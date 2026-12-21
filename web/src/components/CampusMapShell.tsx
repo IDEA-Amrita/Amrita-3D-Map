@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { getBuildingDetails } from "@/data/buildingDetails";
 import { OUTDOOR_PLACES } from "@/data/places";
 import { TOURS, getTour } from "@/data/tourStops";
+import { PAGE_TONE } from "@/lib/pageTone";
 import { buildDirectionSteps } from "@/lib/directions";
 import { DEFAULT_ORIGIN, formatMeters, formatWalkMinutes, isInsideBbox, latLonToLocal } from "@/lib/geo";
 import { buildAdjacency, findNearestNodeId, findWalkingRoute } from "@/lib/pathfinding";
@@ -361,11 +362,14 @@ export default function CampusMapShell() {
     return () => window.removeEventListener("focusout", settle);
   }, []);
 
-  // the page colour behind iPhone Safari's bars (see globals.css)
-  useEffect(() => {
-    document.documentElement.style.setProperty("--edge", lighting.isNight ? "#121b2e" : "#8593ae");
-  }, [lighting.isNight]);
   const isNight = lighting.isNight;
+
+  // Colour the browser's bars to match the scene, so phones show no pale strips above and below the map
+  const pageTone = !loadingRevealed ? PAGE_TONE.loading : isNight ? PAGE_TONE.night : PAGE_TONE.day;
+  useEffect(() => {
+    document.documentElement.style.setProperty("--page-bg", pageTone);
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute("content", pageTone));
+  }, [pageTone]);
 
   const buildings = useMemo(() => (meta ? [...meta.buildings, ...OUTDOOR_PLACES] : []), [meta]);
   const inspectables = useMemo(() => meta?.inspectables ?? [], [meta]);
@@ -753,7 +757,7 @@ export default function CampusMapShell() {
 
   return (
     <main
-      className="map-shell map-scrim relative h-dvh w-screen overflow-hidden transition-colors duration-500"
+      className="map-scrim relative h-lvh w-screen overflow-hidden transition-colors duration-500"
       style={{ backgroundColor: lighting.skyColor }}
       data-theme={isNight ? "night" : "day"}
     >

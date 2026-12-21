@@ -2,6 +2,8 @@
 
 :root {
   --background: #dce7f0;
+  /* behind the browser's own bars on phones; CampusMapShell keeps it in step with the scene */
+  --page-bg: #22101a;
   --foreground: #0f172a;
   /* UIKit's sheet/navigation curve: fast out, long soft settle. */
   --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
@@ -254,13 +256,13 @@
 html,
 body {
   height: 100%;
+  /* the tallest the phone screen can get, so the map runs under the browser toolbar */
+  min-height: 100lvh;
   margin: 0;
   padding: 0;
   overflow: hidden;
   overscroll-behavior: none;
-  /* Safari on iPhone fills the status-bar and toolbar areas with this, so it follows the map's edge colour
-     (CampusMapShell sets --edge for day and night). */
-  background: var(--edge, #8593ae);
+  background-color: var(--page-bg);
   color: var(--foreground);
   font-family: var(--font-barlow), system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -651,30 +653,4 @@ kbd {
 @keyframes loading-art {
   from { transform: scale(1.02); }
   to { transform: scale(1.12); }
-}
-
-/*
- * iPhone and iPad Safari: the floating bars sit outside the 100dvh box. Let the map itself run the full
- * screen height behind them, while every control stays inside the visible area.
- */
-@supports (-webkit-touch-callout: none) {
-  body {
-    overflow: visible;
-  }
-
-  .map-shell {
-    overflow: visible;
-  }
-
-  .map-canvas {
-    position: absolute;
-    top: 0;
-    left: 0;
-    height: 100lvh;
-  }
-
-  .map-shell.map-scrim::before {
-    bottom: auto;
-    height: 100lvh;
-  }
 }

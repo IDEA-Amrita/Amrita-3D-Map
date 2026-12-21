@@ -200,7 +200,7 @@ export default function LoadingOverlay({
 
       {/* Floating control tip */}
       <p
-        className="fixed inset-x-0 bottom-7 z-10 px-5 text-center text-[11.5px] sm:text-[12px] font-normal tracking-[0.01em] text-white/85"
+        className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1.75rem)] z-10 px-5 text-center text-[11.5px] sm:text-[12px] font-normal tracking-[0.01em] text-white/85"
         style={{
           textShadow: "0 1px 10px rgba(10, 2, 6, 0.65)",
           opacity: isExiting ? 0 : 1,

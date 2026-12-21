@@ -82,7 +82,7 @@ export default function MapNavigationControls({
   return (
     <aside
       aria-label="Map movement controls"
-      className={`fixed right-3 bottom-4 z-20 flex-col items-end gap-1.5 ${
+      className={`fixed right-3 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-20 flex-col items-end gap-1.5 ${
         hideOnMobile ? "hidden md:flex" : "flex"
       }`}
     >
