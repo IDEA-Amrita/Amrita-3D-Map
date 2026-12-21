@@ -141,15 +141,15 @@ export function computeSolarLighting(
   const sunIntensity =
     2.6 * dayFactor +
     2.2 * goldenFactor * (1 - nightFactor) +
-    0.42 * nightFactor;
+    0.8 * nightFactor;
 
   const hemiSky = mixHex(
     mixHex("#D6EAFF", "#FFD2A6", goldenFactor * 0.6),
-    "#233A56",
+    "#46689A",
     nightFactor,
   );
-  const hemiGround = mixHex("#C4AE88", "#1A2330", nightFactor);
-  const hemiIntensity = mixNum(1.35, 0.7, nightFactor) + 0.35 * goldenFactor * (1 - nightFactor);
+  const hemiGround = mixHex("#C4AE88", "#2A3346", nightFactor);
+  const hemiIntensity = mixNum(1.35, 1.25, nightFactor) + 0.35 * goldenFactor * (1 - nightFactor);
 
   const fillColor = mixHex("#BDE0FF", "#395980", nightFactor);
   const fillIntensity = mixNum(0.32, 0.25, nightFactor);

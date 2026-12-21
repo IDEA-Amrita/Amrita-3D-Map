@@ -13,7 +13,7 @@ interface LoadingOverlayProps {
 type RevealPhase = "loading" | "exiting" | "done";
 
 const CONTROL_TIPS = [
-  "TIP: Drag to pan · Right-drag to orbit · Scroll to zoom · Ctrl + K to search",
+  "TIP: Drag to pan · Right-drag to orbit · Scroll to zoom",
   "TIP: Use arrow keys or WASD to glide across Ettimadai campus",
   "TIP: Click any building for info & walking directions",
 ] as const;

@@ -24,6 +24,8 @@ const NIGHT_SELECT_EMISSIVE = new THREE.Color("#E23B6B");
 const CATEGORY_LIFT_EMISSIVE = new THREE.Color("#334155");
 const WARM_FACADE_EMISSIVE = new THREE.Color("#D99148");
 const WARM_WINDOW_EMISSIVE = new THREE.Color("#FFC466");
+/** Warm light spilling onto walls at night. Kept faint: any stronger and whole buildings look painted orange. */
+const NIGHT_SPILL = 0.008;
 const DIM_COLOR_FACTOR = 0.78;
 const STATIC_WINDOW_KEY = "__STATIC_WINDOW__";
 const STATIC_WINDOW_LIT_KEY = "__STATIC_WINDOW_LIT__";
@@ -391,7 +393,7 @@ export default function CampusModel({
           setRecordGhostOpacity(rec, ghosted, 0.34);
           if (nightFactor > 0.01) {
             rec.material.emissive.copy(WARM_FACADE_EMISSIVE);
-            rec.material.emissiveIntensity = 0.05 * nightFactor;
+            rec.material.emissiveIntensity = NIGHT_SPILL * nightFactor;
           } else {
             rec.material.emissive.copy(rec.baseEmissive);
             rec.material.emissiveIntensity = 0;
@@ -416,7 +418,7 @@ export default function CampusModel({
             rec.material.emissiveIntensity = isNight ? 0.4 : 0.28;
           } else if (nightFactor > 0.01) {
             rec.material.emissive.copy(WARM_FACADE_EMISSIVE);
-            rec.material.emissiveIntensity = 0.07 * nightFactor;
+            rec.material.emissiveIntensity = NIGHT_SPILL * nightFactor;
           }
         }
         continue;
@@ -458,7 +460,7 @@ export default function CampusModel({
           }
         } else if (nightFactor > 0.01) {
           rec.material.emissive.copy(WARM_FACADE_EMISSIVE);
-          rec.material.emissiveIntensity = 0.07 * nightFactor;
+          rec.material.emissiveIntensity = NIGHT_SPILL * nightFactor;
         }
       }
     }
