@@ -13,6 +13,8 @@ export interface RenderProfile {
   staticShadows: boolean;
   treeShadows: boolean;
   simpleTrees: boolean;
+  /** Fuller, lumpy tree crowns (several times the triangles, so strong devices only). */
+  lushTrees: boolean;
   /** Tree sway, drifting cloud shadows and birds. */
   ambientMotion: boolean;
 }
@@ -20,15 +22,15 @@ export interface RenderProfile {
 const PROFILES: Record<QualityTier, RenderProfile> = {
   high: {
     tier: "high", dpr: [1, 1.75], shadowMapSize: 2048, staticShadows: false,
-    treeShadows: true, simpleTrees: true, ambientMotion: true,
+    treeShadows: true, simpleTrees: true, lushTrees: true, ambientMotion: true,
   },
   medium: {
     tier: "medium", dpr: [1, 1.5], shadowMapSize: 2048, staticShadows: true,
-    treeShadows: false, simpleTrees: true, ambientMotion: true,
+    treeShadows: false, simpleTrees: true, lushTrees: false, ambientMotion: true,
   },
   low: {
     tier: "low", dpr: [1, 1], shadowMapSize: 1024, staticShadows: true,
-    treeShadows: false, simpleTrees: true, ambientMotion: false,
+    treeShadows: false, simpleTrees: true, lushTrees: false, ambientMotion: false,
   },
 };
 const ORDER: QualityTier[] = ["low", "medium", "high"];

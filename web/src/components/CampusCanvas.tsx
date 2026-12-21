@@ -21,6 +21,7 @@ import SkyDome from "./SkyDome";
 import UserLocationMarker, { type UserLocation3D } from "./UserLocationMarker";
 import type { TourStop } from "@/data/tourStops";
 import { useRenderProfile } from "@/lib/deviceProfile";
+import { paintContactShadows } from "@/lib/ground";
 import type { SolarLightingState } from "@/lib/solar";
 import type {
   BuildingMeta,
@@ -379,6 +380,11 @@ export default function CampusCanvas({
     onReady();
   }, [onReady]);
 
+  useEffect(() => {
+    const texture = paintContactShadows(inspectables, treesData, profile.tier === "low" ? 1024 : 2048);
+    return () => texture?.dispose();
+  }, [inspectables, treesData, profile.tier]);
+
   const selectedBuilding =
     selectedId ? buildings.find((b) => b.id === selectedId) ?? null : null;
 
@@ -409,6 +415,8 @@ export default function CampusCanvas({
         <SkyDome
           horizonColor={lighting.skyHorizonColor}
           topColor={lighting.skyTopColor}
+          sunPosition={lighting.sunPosition}
+          nightFactor={lighting.nightFactor}
         />
         {fogEnabled && (
           <fog
@@ -496,6 +504,7 @@ export default function CampusCanvas({
         <InstancedTrees
           treesData={treesData}
           simple={profile.simpleTrees}
+          lush={profile.lushTrees}
           castShadows={profile.treeShadows}
           sway={profile.ambientMotion}
         />
