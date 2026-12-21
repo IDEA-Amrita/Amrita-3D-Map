@@ -37,7 +37,7 @@ export default function Toast({ toast, isNight, onDone }: ToastProps) {
   }, [toast, onDone]);
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[11rem] z-50 flex justify-center px-3 md:top-auto md:bottom-6" role="status" aria-live="polite">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+11rem)] z-50 flex justify-center px-3 md:top-auto md:bottom-6" role="status" aria-live="polite">
       {toast && (
         <div
           key={toast.id}
