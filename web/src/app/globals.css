@@ -639,3 +639,14 @@ kbd {
     scroll-behavior: auto !important;
   }
 }
+
+/* slow push-in on the loading screen art */
+.loading-art {
+  animation: loading-art 14s cubic-bezier(0.2, 0.6, 0.2, 1) both;
+  transform-origin: 50% 70%;
+}
+
+@keyframes loading-art {
+  from { transform: scale(1.02); }
+  to { transform: scale(1.12); }
+}

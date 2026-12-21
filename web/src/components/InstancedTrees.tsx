@@ -2,6 +2,9 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { swayShader } from "@/lib/ambient";
+
+const NO_SHADER = () => {};
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { TreePlacement, TreesData } from "@/types/campus";
 
@@ -9,12 +12,16 @@ interface InstancedTreesProps {
   treesData: TreesData | null;
   /** Fewer triangles per tree and no tree shadows, for touch devices. Every tree is still drawn. */
   simple?: boolean;
+  castShadows?: boolean;
+  sway?: boolean;
+  /** Fuller, lumpy crowns for strong devices. */
+  lush?: boolean;
 }
 
 // Shades 0-3 are the campus-wide greens; 4 and 5 are the lighter planting of the AB-1 garden
-const PALM_SHADES = ["#3E663A", "#497141", "#355934", "#557A46", "#69A63C", "#82BC46"];
+const PALM_SHADES = ["#5A8A3A", "#689A40", "#4E7C34", "#79A24A", "#80B440", "#97C84C"];
 // 0-5 greens; 6 flowering flame tree (red-orange crowns in the satellite imagery); 7 dry-season olive crown
-const CANOPY_SHADES = ["#2F5534", "#3E623B", "#4B693D", "#2A4A30", "#5B9038", "#79AE40", "#A9532F", "#6F6A37"];
+const CANOPY_SHADES = ["#477536", "#5E8C3C", "#76A044", "#3D6832", "#86B040", "#9FBE48", "#CE6330", "#98903F"];
 
 function toFlatNonIndexed(geom: THREE.BufferGeometry): THREE.BufferGeometry {
   const nonIdx = geom.index ? geom.toNonIndexed() : geom;
@@ -23,6 +30,43 @@ function toFlatNonIndexed(geom: THREE.BufferGeometry): THREE.BufferGeometry {
   }
   nonIdx.computeVertexNormals();
   return nonIdx;
+}
+
+/**
+ * Paint a crown darker underneath and lighter on top, and bend its normals outward from the middle so it
+ * reads as one soft mass of leaves instead of flat facets.
+ */
+function shadeFoliage(geom: THREE.BufferGeometry, softness: number): THREE.BufferGeometry {
+  geom.computeBoundingBox();
+  const box = geom.boundingBox!;
+  const centre = box.getCenter(new THREE.Vector3());
+  const height = Math.max(0.001, box.max.y - box.min.y);
+  const position = geom.getAttribute("position");
+  const normal = geom.getAttribute("normal");
+  const colors = new Float32Array(position.count * 3);
+  const v = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    v.fromBufferAttribute(position, i);
+    const up = (v.y - box.min.y) / height;
+    const light = 0.46 + 0.86 * up * up + 0.12 * up;
+    colors.set([light * (1.0 + 0.10 * up), light, light * (1.0 - 0.22 * up)], i * 3);
+    n.fromBufferAttribute(normal, i).lerp(v.sub(centre).normalize(), softness).normalize();
+    normal.setXYZ(i, n.x, n.y, n.z);
+  }
+  geom.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return geom;
+}
+
+/** Push corners in and out so a crown has a leafy, irregular outline. */
+function roughen(geom: THREE.BufferGeometry, amount: number): void {
+  const position = geom.getAttribute("position");
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+    // depends only on the corner's position, so shared corners stay joined
+    const k = 1 + amount * Math.sin(x * 4.1 + y * 2.3) * Math.sin(y * 3.7 + z * 4.9);
+    position.setXYZ(i, x * k, y * k, z * k);
+  }
 }
 
 function buildPalmGeometries(simple: boolean): {
@@ -78,11 +122,11 @@ function buildPalmGeometries(simple: boolean): {
 
   return {
     trunk: mergeGeometries(trunkParts, false),
-    crown: mergeGeometries(crownParts, false),
+    crown: shadeFoliage(mergeGeometries(crownParts, false), 0.3),
   };
 }
 
-function buildCanopyGeometries(simple: boolean): {
+function buildCanopyGeometries(simple: boolean, lush: boolean): {
   trunk: THREE.BufferGeometry;
   crown: THREE.BufferGeometry;
 } {
@@ -91,7 +135,16 @@ function buildCanopyGeometries(simple: boolean): {
   const trunk = toFlatNonIndexed(t);
   t.dispose();
 
-  const lobes: Array<[number, number, number, number, number]> = simple
+  const lobes: Array<[number, number, number, number, number]> = lush
+    ? [
+        [1.95, 0.0, 4.35, 0.0, 0.86],
+        [1.25, 1.45, 3.7, 0.5, 0.88],
+        [1.18, -1.35, 3.8, -0.7, 0.9],
+        [1.10, -0.4, 3.6, 1.4, 0.86],
+        [1.02, 0.5, 3.75, -1.45, 0.88],
+        [1.08, 0.25, 5.65, -0.1, 0.82],
+      ]
+    : simple
     ? [
         [2.05, 0.0, 4.35, 0.0, 0.88],
         [1.52, 0.8, 3.75, 0.45, 0.9],
@@ -102,8 +155,9 @@ function buildCanopyGeometries(simple: boolean): {
         [1.45, -0.92, 3.72, -0.62, 0.90],
       ];
   const crownParts: THREE.BufferGeometry[] = [];
-  for (const [radius, x, y, z, sy] of lobes) {
-    const g = new THREE.IcosahedronGeometry(radius, 0);
+  for (const [index, [radius, x, y, z, sy]] of lobes.entries()) {
+    const g = new THREE.IcosahedronGeometry(radius, lush && index === 0 ? 1 : 0);
+    if (lush) roughen(g, 0.2);
     g.scale(1.0, sy, 1.0);
     g.translate(x, y, z);
     crownParts.push(toFlatNonIndexed(g));
@@ -112,11 +166,17 @@ function buildCanopyGeometries(simple: boolean): {
 
   return {
     trunk,
-    crown: mergeGeometries(crownParts, false),
+    crown: shadeFoliage(mergeGeometries(crownParts, false), 0.65),
   };
 }
 
-export default function InstancedTrees({ treesData, simple = false }: InstancedTreesProps) {
+export default function InstancedTrees({
+  treesData,
+  simple = false,
+  castShadows = false,
+  sway = false,
+  lush = false,
+}: InstancedTreesProps) {
   const palmTrunkRef = useRef<THREE.InstancedMesh | null>(null);
   const palmCrownRef = useRef<THREE.InstancedMesh | null>(null);
   const canopyTrunkRef = useRef<THREE.InstancedMesh | null>(null);
@@ -124,9 +184,9 @@ export default function InstancedTrees({ treesData, simple = false }: InstancedT
 
   const geometries = useMemo(() => {
     const palm = buildPalmGeometries(simple);
-    const canopy = buildCanopyGeometries(simple);
+    const canopy = buildCanopyGeometries(simple, lush);
     return { palm, canopy };
-  }, [simple]);
+  }, [simple, lush]);
 
   useEffect(() => {
     return () => {
@@ -172,7 +232,9 @@ export default function InstancedTrees({ treesData, simple = false }: InstancedT
         trunkMesh.setMatrixAt(i, dummy.matrix);
         crownMesh.setMatrixAt(i, dummy.matrix);
 
-        color.set(shades[shade % shades.length]);
+        // no two crowns quite the same green
+        const jitter = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+        color.set(shades[shade % shades.length]).offsetHSL((jitter - 0.5) * 0.045, 0, (jitter - 0.5) * 0.07);
         crownMesh.setColorAt(i, color);
       }
       trunkMesh.instanceMatrix.needsUpdate = true;
@@ -204,10 +266,15 @@ export default function InstancedTrees({ treesData, simple = false }: InstancedT
           <instancedMesh
             ref={palmCrownRef}
             args={[geometries.palm.crown, undefined, palms.length]}
-            castShadow={false}
+            castShadow={castShadows}
             frustumCulled={false}
           >
-            <meshStandardMaterial color="#ffffff" roughness={0.82} />
+            <meshStandardMaterial key={sway ? "sway" : "still"}
+              vertexColors
+              color="#ffffff"
+              roughness={0.82}
+              onBeforeCompile={sway ? swayShader : NO_SHADER}
+              customProgramCacheKey={() => (sway ? "tree-sway" : "tree-still")} />
           </instancedMesh>
         </>
       )}
@@ -224,10 +291,15 @@ export default function InstancedTrees({ treesData, simple = false }: InstancedT
           <instancedMesh
             ref={canopyCrownRef}
             args={[geometries.canopy.crown, undefined, canopies.length]}
-            castShadow={false}
+            castShadow={castShadows}
             frustumCulled={false}
           >
-            <meshStandardMaterial color="#ffffff" roughness={0.86} />
+            <meshStandardMaterial key={sway ? "sway" : "still"}
+              vertexColors
+              color="#ffffff"
+              roughness={0.86}
+              onBeforeCompile={sway ? swayShader : NO_SHADER}
+              customProgramCacheKey={() => (sway ? "tree-sway" : "tree-still")} />
           </instancedMesh>
         </>
       )}
