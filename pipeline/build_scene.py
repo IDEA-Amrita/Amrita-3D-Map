@@ -2764,7 +2764,11 @@ def _prepare_building_records(
             rec["floors"], rec["height_m"] = gh_calib
 
         # Attach Overture Places metadata and search aliases
-        snapped_places = building_places.get(fid) or []
+        # Overture sometimes pins a place on the wrong building; overrides.json lists the ones to ignore
+        ignored = {str(n).lower() for n in (overrides.get("ignore_overture_places") or {}).get(fid, [])}
+        snapped_places = [
+            pl for pl in building_places.get(fid) or [] if str(pl.get("name") or "").strip().lower() not in ignored
+        ]
         if snapped_places:
             current_name_norm = str(rec["raw_name"] or "").strip().lower()
             seen_place_names: set[str] = set()

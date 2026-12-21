@@ -45,11 +45,12 @@
       "isNamed": true,
       "category": "academic",
       "tags": [
-        "Amrita School of Business",
         "university",
         "academic"
       ],
-      "departments": [],
+      "departments": [
+        "School of Engineering"
+      ],
       "floors": 4,
       "heightM": 14.4,
       "center": [
@@ -66,14 +67,7 @@
         "building": "university",
         "name": "Academic Block 1 - School of Engineering"
       },
-      "places": [
-        {
-          "name": "Amrita School of Business",
-          "category": "academic",
-          "rawCategory": "campus_building"
-        }
-      ],
-      "nearestNodeId": 849
+      "nearestNodeId": 879
     },
     {
       "id": "way/380702789",
@@ -173,7 +167,7 @@
         "academic"
       ],
       "departments": [
-        "Artificial Intelligence"
+        "School of Artificial Intelligence"
       ],
       "floors": 5,
       "heightM": 17.8,
@@ -189,7 +183,7 @@
       ],
       "rawTags": {},
       "subtitle": "Amrita School of Artificial Intelligence",
-      "nearestNodeId": 784
+      "nearestNodeId": 814
     },
     {
       "id": "way/1256941484",
@@ -294,7 +288,7 @@
         "building": "university"
       },
       "subtitle": "Department of Aerospace Engineering — Aircraft Training Hangar (MiG-23 & Kamov-25)",
-      "nearestNodeId": 767
+      "nearestNodeId": 793
     },
     {
       "id": "way/380829421",
@@ -329,11 +323,13 @@
     {
       "id": "way/380829422",
       "meshName": "BLDG_way_380829422",
-      "name": "Agastya/Gautama Bhavanam Mess",
+      "name": "Agasthya & Gauthama Bhavanam Mess",
       "source": "osm",
       "isNamed": true,
       "category": "food",
       "tags": [
+        "Agastya Mess",
+        "Gautama Mess",
         "fast_food",
         "university",
         "food"
@@ -436,12 +432,12 @@
         "religion": "hindu"
       },
       "subtitle": "Campus Temple Shrine & Prayer Courtyard",
-      "nearestNodeId": 924
+      "nearestNodeId": 954
     },
     {
       "id": "way/380829419",
       "meshName": "BLDG_way_380829419",
-      "name": "Amrita Automative Research & Testing Centre",
+      "name": "Amrita Automotive Research & Testing Centre",
       "source": "osm",
       "isNamed": true,
       "category": "academic",
@@ -504,7 +500,7 @@
         "tourism": "guest_house"
       },
       "subtitle": "University Guest House, Rotunda Lobby, Conference Suites & Terraced Garden",
-      "nearestNodeId": 951
+      "nearestNodeId": 989
     },
     {
       "id": "overture/db73729f-7f9",
@@ -550,7 +546,6 @@
       "isNamed": true,
       "category": "academic",
       "tags": [
-        "Amrita School of Business, Coimbatore",
         "university",
         "academic"
       ],
@@ -571,13 +566,6 @@
         "building": "university",
         "name": "Amrita School of Business"
       },
-      "places": [
-        {
-          "name": "Amrita School of Business, Coimbatore",
-          "category": "academic",
-          "rawCategory": "college_university"
-        }
-      ],
       "nearestNodeId": 646
     },
     {
@@ -649,16 +637,17 @@
         "building": "university"
       },
       "subtitle": "Student Activity Center, Parcel Pickup Zone & Car Park Precinct",
-      "nearestNodeId": 946
+      "nearestNodeId": 976
     },
     {
       "id": "way/380829426",
       "meshName": "BLDG_way_380829426",
-      "name": "Aroyga Sadhanam - Boys Gym",
+      "name": "Arogya Sadhanam - Boys Gym",
       "source": "osm",
       "isNamed": true,
       "category": "sports",
       "tags": [
+        "Aroyga Sadhanam",
         "sports"
       ],
       "departments": [],
@@ -714,7 +703,7 @@
         "overture_id": "5d5587c9-1c13-43d5-aa0d-bb46bfcdd6ac"
       },
       "subtitle": "Ashram Store & Utility Cottage along Store Shortcut",
-      "nearestNodeId": 933
+      "nearestNodeId": 963
     },
     {
       "id": "way/546394566",
@@ -748,7 +737,7 @@
         "building": "residential"
       },
       "subtitle": "Mata Amritanandamayi Math — Amrita Ashram Office & Quarters",
-      "nearestNodeId": 918
+      "nearestNodeId": 948
     },
     {
       "id": "way/546394567",
@@ -781,7 +770,7 @@
         "building": "residential"
       },
       "subtitle": "Amrita Ashram Staff Quarters & Two-Wheeler Shed",
-      "nearestNodeId": 920
+      "nearestNodeId": 950
     },
     {
       "id": "custom/bhrigu-bhavanam",
@@ -810,7 +799,7 @@
       ],
       "rawTags": {},
       "subtitle": "Boys hostel north of Kashyapa Bhavanam",
-      "nearestNodeId": 775
+      "nearestNodeId": 779
     },
     {
       "id": "way/380702809",
@@ -962,7 +951,7 @@
           "rawCategory": "medical_supply_store"
         }
       ],
-      "nearestNodeId": 871
+      "nearestNodeId": 901
     },
     {
       "id": "way/380829757",
@@ -1032,7 +1021,7 @@
     {
       "id": "way/380829418",
       "meshName": "BLDG_way_380829418",
-      "name": "Fabrication workshop",
+      "name": "Fabrication Workshop",
       "source": "osm",
       "isNamed": true,
       "category": "academic",
@@ -1098,7 +1087,6 @@
       "isNamed": true,
       "category": "hostel",
       "tags": [
-        "Department of Mass Communication, Amrita Vishwa Vidyapeetham",
         "Gauthama Bhavanam",
         "hostel"
       ],
@@ -1120,13 +1108,6 @@
         "name": "Gauthama Bhavanam",
         "tourism": "hostel"
       },
-      "places": [
-        {
-          "name": "Department of Mass Communication, Amrita Vishwa Vidyapeetham",
-          "category": "academic",
-          "rawCategory": "college_university"
-        }
-      ],
       "nearestNodeId": 114
     },
     {
@@ -1262,7 +1243,7 @@
         "name": "IT Canteen"
       },
       "subtitle": "AB-2 IT Canteen: single-storey dining hall with garden seating",
-      "nearestNodeId": 794
+      "nearestNodeId": 824
     },
     {
       "id": "way/380925373",
@@ -1333,7 +1314,7 @@
         "building": "university"
       },
       "subtitle": "1-Floor Machine Shop & Production Sheds",
-      "nearestNodeId": 876
+      "nearestNodeId": 906
     },
     {
       "id": "way/546394562",
@@ -1378,7 +1359,6 @@
         "Maitreyi Bhavanam",
         "UG girls hostel",
         "girls hostel",
-        "U G Girls Hostel",
         "hostel"
       ],
       "departments": [],
@@ -1400,14 +1380,7 @@
         "tourism": "hostel"
       },
       "subtitle": "UG girls' hostel",
-      "places": [
-        {
-          "name": "U G Girls Hostel",
-          "category": "hostel",
-          "rawCategory": "hostel"
-        }
-      ],
-      "nearestNodeId": 838
+      "nearestNodeId": 868
     },
     {
       "id": "way/380829760",
@@ -1710,7 +1683,7 @@
         "overture_id": "92ed51bd-ee03-4a55-bd37-155b9a647a92"
       },
       "subtitle": "Campus Ambulance Yard & Stores Parking Shed",
-      "nearestNodeId": 935
+      "nearestNodeId": 965
     },
     {
       "id": "way/380829425",
@@ -1781,7 +1754,6 @@
       "isNamed": true,
       "category": "hostel",
       "tags": [
-        "Department of Mass Communication, Amrita Vishwa Vidyapeetham",
         "hostel"
       ],
       "departments": [],
@@ -1803,13 +1775,6 @@
         "name": "Yagnavalkya Bhavanam",
         "tourism": "hostel"
       },
-      "places": [
-        {
-          "name": "Department of Mass Communication, Amrita Vishwa Vidyapeetham",
-          "category": "academic",
-          "rawCategory": "college_university"
-        }
-      ],
       "nearestNodeId": 469
     },
     {
@@ -1878,7 +1843,7 @@
       "rawTags": {
         "hero": "hero/south-entrance"
       },
-      "nearestNodeId": 65
+      "nearestNodeId": 763
     },
     {
       "id": "hero/security-office",
@@ -3382,7 +3347,6 @@
         "Maitreyi Bhavanam",
         "UG girls hostel",
         "girls hostel",
-        "U G Girls Hostel",
         "hostel"
       ],
       "departments": [],
@@ -3404,13 +3368,6 @@
         "tourism": "hostel"
       },
       "subtitle": "UG girls' hostel",
-      "places": [
-        {
-          "name": "U G Girls Hostel",
-          "category": "hostel",
-          "rawCategory": "hostel"
-        }
-      ],
       "kind": "building",
       "boundsXZ": [
         -11.4,
@@ -4013,7 +3970,7 @@
     {
       "id": "way/380829418",
       "meshName": "BLDG_way_380829418",
-      "name": "Fabrication workshop",
+      "name": "Fabrication Workshop",
       "source": "osm",
       "isNamed": true,
       "category": "academic",
@@ -4067,7 +4024,7 @@
     {
       "id": "way/380829419",
       "meshName": "BLDG_way_380829419",
-      "name": "Amrita Automative Research & Testing Centre",
+      "name": "Amrita Automotive Research & Testing Centre",
       "source": "osm",
       "isNamed": true,
       "category": "academic",
@@ -4126,7 +4083,6 @@
       "isNamed": true,
       "category": "hostel",
       "tags": [
-        "Department of Mass Communication, Amrita Vishwa Vidyapeetham",
         "Gauthama Bhavanam",
         "hostel"
       ],
@@ -4148,13 +4104,6 @@
         "name": "Gauthama Bhavanam",
         "tourism": "hostel"
       },
-      "places": [
-        {
-          "name": "Department of Mass Communication, Amrita Vishwa Vidyapeetham",
-          "category": "academic",
-          "rawCategory": "college_university"
-        }
-      ],
       "kind": "building",
       "boundsXZ": [
         -418.0,
@@ -4294,11 +4243,13 @@
     {
       "id": "way/380829422",
       "meshName": "BLDG_way_380829422",
-      "name": "Agastya/Gautama Bhavanam Mess",
+      "name": "Agasthya & Gauthama Bhavanam Mess",
       "source": "osm",
       "isNamed": true,
       "category": "food",
       "tags": [
+        "Agastya Mess",
+        "Gautama Mess",
         "fast_food",
         "university",
         "food"
@@ -4517,11 +4468,12 @@
     {
       "id": "way/380829426",
       "meshName": "BLDG_way_380829426",
-      "name": "Aroyga Sadhanam - Boys Gym",
+      "name": "Arogya Sadhanam - Boys Gym",
       "source": "osm",
       "isNamed": true,
       "category": "sports",
       "tags": [
+        "Aroyga Sadhanam",
         "sports"
       ],
       "departments": [],
@@ -5061,7 +5013,6 @@
       "isNamed": true,
       "category": "academic",
       "tags": [
-        "Amrita School of Business, Coimbatore",
         "university",
         "academic"
       ],
@@ -5082,13 +5033,6 @@
         "building": "university",
         "name": "Amrita School of Business"
       },
-      "places": [
-        {
-          "name": "Amrita School of Business, Coimbatore",
-          "category": "academic",
-          "rawCategory": "college_university"
-        }
-      ],
       "kind": "building",
       "boundsXZ": [
         110.7,
@@ -5197,11 +5141,12 @@
       "isNamed": true,
       "category": "academic",
       "tags": [
-        "Amrita School of Business",
         "university",
         "academic"
       ],
-      "departments": [],
+      "departments": [
+        "School of Engineering"
+      ],
       "floors": 4,
       "heightM": 14.4,
       "center": [
@@ -5218,13 +5163,6 @@
         "building": "university",
         "name": "Academic Block 1 - School of Engineering"
       },
-      "places": [
-        {
-          "name": "Amrita School of Business",
-          "category": "academic",
-          "rawCategory": "campus_building"
-        }
-      ],
       "kind": "building",
       "boundsXZ": [
         178.5,
@@ -5331,7 +5269,6 @@
       "isNamed": true,
       "category": "hostel",
       "tags": [
-        "Department of Mass Communication, Amrita Vishwa Vidyapeetham",
         "hostel"
       ],
       "departments": [],
@@ -5353,13 +5290,6 @@
         "name": "Yagnavalkya Bhavanam",
         "tourism": "hostel"
       },
-      "places": [
-        {
-          "name": "Department of Mass Communication, Amrita Vishwa Vidyapeetham",
-          "category": "academic",
-          "rawCategory": "college_university"
-        }
-      ],
       "kind": "building",
       "boundsXZ": [
         430.0,
@@ -9904,7 +9834,7 @@
         "academic"
       ],
       "departments": [
-        "Artificial Intelligence"
+        "School of Artificial Intelligence"
       ],
       "floors": 5,
       "heightM": 17.8,

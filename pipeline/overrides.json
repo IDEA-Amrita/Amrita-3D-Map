@@ -1,4 +1,11 @@
 {
+  "ignore_overture_places": {
+    "way/380829420": ["Department of Mass Communication, Amrita Vishwa Vidyapeetham"],
+    "way/380925366": ["Department of Mass Communication, Amrita Vishwa Vidyapeetham"],
+    "way/380829759": ["Amrita School of Business, Coimbatore"],
+    "way/380702807": ["U G Girls Hostel"],
+    "way/380925364": ["Amrita School of Business"]
+  },
   "$schema_version": "1.2",
   "_documentation": {
     "description": "Manual overrides for OSM campus features, exclusions, skybridges, custom roads, and missing structures.",
@@ -150,6 +157,11 @@
     }
   ],
   "rename_or_retag": {
+    "way/380925364": {"departments": ["School of Engineering"]},
+    "way/380829419": {"name": "Amrita Automotive Research & Testing Centre"},
+    "way/380829426": {"name": "Arogya Sadhanam - Boys Gym", "tags": ["Aroyga Sadhanam"]},
+    "way/380829418": {"name": "Fabrication Workshop"},
+    "way/380829422": {"name": "Agasthya & Gauthama Bhavanam Mess", "tags": ["Agastya Mess", "Gautama Mess"]},
     "way/380702807": {"name": "Maitheyi Bhavanam", "subtitle": "UG girls' hostel", "category": "hostel", "floors": 3, "height_m": 10.7, "tags": ["Mythreyi Bhavanam", "Maitreyi Bhavanam", "UG girls hostel", "girls hostel"]},
     "way/380925379": {
       "name": "Aerospace Hangar",
@@ -609,7 +621,7 @@
       "floors": 5,
       "height_m": 17.8,
       "tags": ["AB4", "AB-4", "Academic Block 4", "School of AI", "Artificial Intelligence"],
-      "departments": ["Artificial Intelligence"],
+      "departments": ["School of Artificial Intelligence"],
       "footprint": [[10.90405, 76.903984], [10.904175, 76.905033], [10.904407, 76.905005], [10.904348, 76.904247], [10.905271, 76.904349], [10.905402, 76.904132], [10.905128, 76.903878], [10.90405, 76.903984]]
     },
     {
@@ -700,6 +712,32 @@
     }
   ],
   "custom_roads": [
+    {
+      "id": "road/south-entrance-walk",
+      "name": "Main Entrance to Main Gate Walk (across the railway)",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.8990323, 76.9000936],
+        [10.8989521, 76.9000907],
+        [10.8986196, 76.9000978],
+        [10.897645, 76.9001035]
+      ]
+    },
+    {
+      "id": "road/bhrigu-gate-walk",
+      "name": "Bhrigu Bhavanam Gate Walk (through the south gate)",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.90418, 76.90506],
+        [10.904099, 76.905505],
+        [10.904192, 76.906351],
+        [10.904353, 76.906332],
+        [10.904313, 76.905974],
+        [10.904412, 76.905963]
+      ]
+    },
     {
       "id": "road/kashyapa-cycle-shed-entry",
       "name": "Kashyapa Cycle Shed Access Road",

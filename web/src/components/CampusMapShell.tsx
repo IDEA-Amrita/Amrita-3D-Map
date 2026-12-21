@@ -354,6 +354,14 @@ export default function CampusMapShell() {
   /* ------------------------------------------------------------------ */
 
   const lighting = useMemo(() => computeSolarLighting(istMinutes), [istMinutes]);
+
+  // the map is taller than the visible area on iPhone, so put the page back after the keyboard closes
+  useEffect(() => {
+    const settle = () => window.scrollTo(0, 0);
+    window.addEventListener("focusout", settle);
+    return () => window.removeEventListener("focusout", settle);
+  }, []);
+
   const isNight = lighting.isNight;
 
   // Colour the browser's bars to match the scene, so phones show no pale strips above and below the map

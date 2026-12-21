@@ -69,6 +69,49 @@ export const OUTDOOR_PLACES: BuildingMeta[] = [
   ),
 ];
 
+/**
+ * Kashyapa's 3D model is a hand-made GLB merged into the map, so the pipeline emits no card for it.
+ * CampusModel.tsx links its meshes to these entries.
+ */
+function hostel(
+  id: string,
+  name: string,
+  subtitle: string,
+  floors: number,
+  center: [number, number, number],
+  boundingRadius: number,
+  tags: string[],
+): BuildingMeta {
+  return {
+    ...place(id, name, subtitle, center, boundingRadius, tags),
+    meshName: `BLDG_${id.replace(/[^a-z0-9]/gi, "_")}`,
+    category: "hostel",
+    floors,
+    heightM: floors * 3.6,
+  };
+}
+
+OUTDOOR_PLACES.push(
+  hostel(
+    "custom/kashyapa-bhavanam",
+    "Kashyapa Bhavanam",
+    "First-year UG boys' hostel",
+    4,
+    [608.5, 9.2, -62.0],
+    95,
+    ["Kashyapa Bhavan", "Kashyapa", "First-Year Boys Hostel", "UG Boys Hostel"],
+  ),
+  hostel(
+    "custom/kashyapa-annexe",
+    "Kashyapa Bhavan Annexe",
+    "Annexe wing of Kashyapa Bhavanam",
+    3,
+    [543.0, 9.6, -21.0],
+    55,
+    ["Kashyapa Annexe", "Kashyapa", "Hostel Services"],
+  ),
+);
+
 export const PLACE_IDS = new Set(OUTDOOR_PLACES.map((p) => p.id));
 
 /** Shortcuts shown in the search dropdown before typing (replaces the old floating quick-jump bar). */
