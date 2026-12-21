@@ -393,7 +393,7 @@ export default function CampusCanvas({
     : null;
 
   return (
-    <div className="relative h-full w-full touch-none select-none">
+    <div className="map-canvas relative h-full w-full touch-none select-none">
       <Canvas
         shadows={shadowsEnabled ? "percentage" : false}
         dpr={profile.dpr}

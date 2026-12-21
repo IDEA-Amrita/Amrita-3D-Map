@@ -353,6 +353,18 @@ export default function CampusMapShell() {
   /* ------------------------------------------------------------------ */
 
   const lighting = useMemo(() => computeSolarLighting(istMinutes), [istMinutes]);
+
+  // the map is taller than the visible area on iPhone, so put the page back after the keyboard closes
+  useEffect(() => {
+    const settle = () => window.scrollTo(0, 0);
+    window.addEventListener("focusout", settle);
+    return () => window.removeEventListener("focusout", settle);
+  }, []);
+
+  // the page colour behind iPhone Safari's bars (see globals.css)
+  useEffect(() => {
+    document.documentElement.style.setProperty("--edge", lighting.isNight ? "#121b2e" : "#8593ae");
+  }, [lighting.isNight]);
   const isNight = lighting.isNight;
 
   const buildings = useMemo(() => (meta ? [...meta.buildings, ...OUTDOOR_PLACES] : []), [meta]);
@@ -741,7 +753,7 @@ export default function CampusMapShell() {
 
   return (
     <main
-      className="map-scrim relative h-dvh w-screen overflow-hidden transition-colors duration-500"
+      className="map-shell map-scrim relative h-dvh w-screen overflow-hidden transition-colors duration-500"
       style={{ backgroundColor: lighting.skyColor }}
       data-theme={isNight ? "night" : "day"}
     >
