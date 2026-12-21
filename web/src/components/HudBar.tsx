@@ -86,7 +86,7 @@ export default function HudBar({
 
   return (
     // On phones the bar sits under the search field; during a tour (no search field) it moves to the top.
-    <div ref={rootRef} className={`fixed top-3 right-3 z-30 flex flex-col items-end gap-2 ${tourActive ? "" : "max-md:top-[7.25rem]"}`}>
+    <div ref={rootRef} className={`fixed top-[calc(env(safe-area-inset-top)+0.75rem)] right-3 z-30 flex flex-col items-end gap-2 ${tourActive ? "" : "max-md:top-[calc(env(safe-area-inset-top)+7.25rem)]"}`}>
       <nav
         aria-label="Map tools"
         className={`flex items-center gap-1 rounded-2xl border p-1 ${PANEL_SHADOW} ${BRAND_BAR}`}

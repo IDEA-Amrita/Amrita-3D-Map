@@ -90,7 +90,7 @@ export function CampusListPanel({
   return (
     <aside
       aria-label="Campus directory"
-      className={`${leaving ? "animate-panel-out" : "animate-panel-in"} fixed top-[10.75rem] right-3 left-3 z-30 flex max-h-[min(560px,calc(100dvh-12rem))] flex-col overflow-hidden rounded-2xl border md:top-16 md:left-auto md:w-[360px] ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
+      className={`${leaving ? "animate-panel-out" : "animate-panel-in"} fixed top-[calc(env(safe-area-inset-top)+10.75rem)] right-3 left-3 z-30 flex max-h-[min(560px,calc(100dvh-env(safe-area-inset-top)-12rem))] flex-col overflow-hidden rounded-2xl border md:top-[calc(env(safe-area-inset-top)+4rem)] md:left-auto md:w-[360px] ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
     >
       <div className={`flex items-center justify-between gap-2 border-b px-3.5 py-2.5 ${subtleBorder(isNight)}`}>
         <div>
