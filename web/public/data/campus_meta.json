@@ -48,7 +48,9 @@
         "university",
         "academic"
       ],
-      "departments": [],
+      "departments": [
+        "School of Engineering"
+      ],
       "floors": 4,
       "heightM": 14.4,
       "center": [
@@ -5142,7 +5144,9 @@
         "university",
         "academic"
       ],
-      "departments": [],
+      "departments": [
+        "School of Engineering"
+      ],
       "floors": 4,
       "heightM": 14.4,
       "center": [

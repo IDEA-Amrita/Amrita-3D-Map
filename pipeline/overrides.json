@@ -157,6 +157,7 @@
     }
   ],
   "rename_or_retag": {
+    "way/380925364": {"departments": ["School of Engineering"]},
     "way/380829419": {"name": "Amrita Automotive Research & Testing Centre"},
     "way/380829426": {"name": "Arogya Sadhanam - Boys Gym", "tags": ["Aroyga Sadhanam"]},
     "way/380829418": {"name": "Fabrication Workshop"},
