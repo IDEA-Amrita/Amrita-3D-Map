@@ -5,6 +5,7 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import ScreenLabel from "./ScreenLabel";
 import * as THREE from "three";
+import { cloudShadowShader } from "@/lib/ambient";
 import { resolveDebugHit } from "@/lib/debugPicking";
 import {
   CATEGORY_META,
@@ -28,6 +29,9 @@ const STATIC_WINDOW_KEY = "__STATIC_WINDOW__";
 const STATIC_WINDOW_LIT_KEY = "__STATIC_WINDOW_LIT__";
 const STATIC_WINDOW_DARK_KEY = "__STATIC_WINDOW_DARK__";
 const STATIC_BLDG_KEY = "__STATIC_BLDG__";
+
+/** Linear colour multiplier for the baked terrain */
+const GROUND_TONE = new THREE.Color().setRGB(2.5, 1.75, 1.6);
 
 interface MaterialRecord {
   material: THREE.MeshStandardMaterial;
@@ -295,6 +299,24 @@ export default function CampusModel({
           : meta.id;
         obj.userData.buildingId = canonicalId;
         cloneMeshMaterialsIntoMap(obj, canonicalId, recordsMap, restoreQueue);
+        return;
+      }
+
+      if (obj.name.startsWith("TERRAIN_") || obj.name.startsWith("ROADS_")) {
+        // lighter, warmer ground (the baked green read as flat and dark) with drifting cloud shadows
+        obj.castShadow = false;
+        obj.receiveShadow = true;
+        const prevMaterial = obj.material;
+        const source = Array.isArray(prevMaterial) ? prevMaterial : [prevMaterial];
+        const toned = source.map((mat) => {
+          const next = mat.clone() as THREE.MeshStandardMaterial;
+          if (obj.name.startsWith("TERRAIN_")) next.color.multiply(GROUND_TONE);
+          next.onBeforeCompile = cloudShadowShader;
+          next.customProgramCacheKey = () => "cloud-shadow";
+          return next;
+        });
+        obj.material = Array.isArray(prevMaterial) ? toned : toned[0];
+        restoreQueue.push({ mesh: obj, prevMaterial, cloned: toned });
         return;
       }
 

@@ -11,8 +11,8 @@ import type { BuildingMeta, RouteResult, TerrainBounds } from "@/types/campus";
 
 type OrbitControlsHandle = ComponentRef<typeof OrbitControls>;
 
-export const DEFAULT_CAMERA_POSITION: [number, number, number] = [260, 290, 380];
-const DEFAULT_CAMERA_TARGET: [number, number, number] = [-80, 5, -40];
+export const DEFAULT_CAMERA_POSITION: [number, number, number] = [285, 215, 410];
+const DEFAULT_CAMERA_TARGET: [number, number, number] = [-80, 32, -70];
 
 interface CustomFocusTarget {
   center: [number, number, number];
