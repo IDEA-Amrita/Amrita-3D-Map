@@ -126,11 +126,21 @@ interface CampusModelProps {
   onReady: () => void;
 }
 
+/** Meshes from hand-made models that do not follow the BLDG_ naming, mapped to their card. */
+const MODEL_ALIASES: Array<[RegExp, string]> = [
+  [/^01_Kashyapa/, "BLDG_custom_kashyapa_annexe"],
+  [/^0[2-5]_Kashyapa/, "BLDG_custom_kashyapa_bhavanam"],
+];
+
 function findBuildingNodeName(obj: THREE.Object3D | null): string | null {
   let curr: THREE.Object3D | null = obj;
   while (curr) {
     if (curr.name.startsWith("BLDG_")) {
       return curr.name;
+    }
+    const alias = MODEL_ALIASES.find(([pattern]) => pattern.test(curr!.name));
+    if (alias) {
+      return alias[1];
     }
     curr = curr.parent;
   }

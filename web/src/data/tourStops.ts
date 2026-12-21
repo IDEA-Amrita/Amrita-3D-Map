@@ -44,7 +44,7 @@ const AB2: TourStop = {
   id: "ab2",
   buildingId: "way/380702789",
   title: "Academic Block 2 (AB-2)",
-  subtitle: "Computing, Sciences & Central Library",
+  subtitle: "Sciences, Electronics & Central Library",
   narration:
     "Rising into the central terrace, AB-2 wraps around landscaped inner courts with the Central Library and IT Canteen steps away to the east and west.",
   cameraOffset: [155, 138, 165],
@@ -141,7 +141,7 @@ export const TOURS: Tour[] = [
       MAIN_CANTEEN,
       {
         id: "kashyapa",
-        buildingId: "custom/kashyapa-bhavanam-north-wing-1",
+        buildingId: "custom/kashyapa-bhavanam",
         title: "Kashyapa Bhavan",
         subtitle: "First-year UG boys' hostel",
         narration: "Kashyapa Bhavan and its annexe blocks house first-year undergraduate boys.",
@@ -200,9 +200,9 @@ export const TOURS: Tour[] = [
       {
         id: "arogya",
         buildingId: "way/380829426",
-        title: "Aroyga Sadhanam",
+        title: "Arogya Sadhanam",
         subtitle: "Boys' gym & indoor badminton",
-        narration: "Aroyga Sadhanam houses a boys' gym and the campus indoor badminton complex.",
+        narration: "Arogya Sadhanam houses a boys' gym and the campus indoor badminton complex.",
         cameraOffset: [70, 64, 82],
       },
     ],
@@ -233,7 +233,7 @@ export const TOURS: Tour[] = [
       {
         id: "mess",
         buildingId: "way/380829422",
-        title: "Agastya / Gautama Bhavanam Mess",
+        title: "Agasthya & Gauthama Bhavanam Mess",
         subtitle: "Hostel dining",
         narration: "The hostel mess serves residents of Agasthya and Gauthama Bhavanams.",
         cameraOffset: [70, 64, 82],

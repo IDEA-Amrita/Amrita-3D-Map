@@ -188,6 +188,9 @@ def main() -> None:
         float(tb["maxX"]) - 1.5,
         float(tb["maxZ"]) - 1.5,
     )
+    # hand-drawn custom roads are trusted wherever the terrain exists, including outside the OSM campus
+    # boundary and south of the railway, where the OSM paths are clipped away
+    terrain_rect: Any = clip_rect
 
     campus_ctx = terrain_utils.extract_campus_boundary_and_rail(raw_osm)
     boundary_ring = campus_ctx["boundary_ring"]
@@ -250,7 +253,7 @@ def main() -> None:
         if len(raw_pts) < 2:
             continue
         xz_pts = [config.latlon_to_local_xz(float(pt[0]), float(pt[1])) for pt in raw_pts]
-        clipped = LineString(xz_pts).intersection(clip_rect)
+        clipped = LineString(xz_pts).intersection(terrain_rect)
         for line in _extract_lines(clipped):
             walkable_lines.append(line)
 

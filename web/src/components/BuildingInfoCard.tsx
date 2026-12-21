@@ -37,8 +37,6 @@ interface BuildingInfoCardProps {
   onToggleSave: () => void;
 }
 
-const GENERIC_TAGS = new Set(["university", "yes", "building", "campus", "academic", "hostel", "sports", "food"]);
-
 export default function BuildingInfoCard({
   building,
   details,
@@ -56,9 +54,6 @@ export default function BuildingInfoCard({
   const muted = mutedText(isNight);
   const border = subtleBorder(isNight);
   const isPlace = building.floors <= 0;
-  const visibleTags = Array.from(
-    new Set(building.tags.filter((t) => !GENERIC_TAGS.has(t.toLowerCase()))),
-  ).slice(0, 8);
   const places = (building.places ?? []).filter((p) => p.name !== building.name);
   const sectionTitle = `mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] ${muted}`;
   const actionBtn = `inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium sm:h-10 ${FOCUS_RING}`;
@@ -204,30 +199,7 @@ export default function BuildingInfoCard({
         </section>
       )}
 
-      {visibleTags.length > 0 && (
-        <div className="mt-3.5 flex flex-wrap gap-1.5" aria-label="Also known as">
-          {visibleTags.map((t) => (
-            <span key={t} className={`rounded-full border px-2.5 py-0.5 text-xs ${border} ${muted}`}>
-              {t}
-            </span>
-          ))}
-        </div>
-      )}
-
-      <div className={`mt-4 flex items-center justify-between gap-2 border-t pt-3 ${border}`}>
-        <span className={`min-w-0 truncate text-xs ${muted}`}>
-          {details?.source ? (
-            details.source.url ? (
-              <a href={details.source.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
-                Source: {details.source.label}
-              </a>
-            ) : (
-              <>Source: {details.source.label}</>
-            )
-          ) : (
-            "Data: OpenStreetMap contributors"
-          )}
-        </span>
+      <div className={`mt-4 flex items-center justify-end border-t pt-3 ${border}`}>
         <button
           type="button"
           onClick={onFocus}
