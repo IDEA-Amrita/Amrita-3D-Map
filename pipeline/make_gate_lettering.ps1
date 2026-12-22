@@ -60,6 +60,10 @@ $lines = [ordered]@{
     mt_name = @(Get-SpacedLine 'MYTHREYI BHAVANAM' 'Arial' 0.06)
     mt_sub  = @(Get-SpacedLine 'GIRLS UG HOSTEL' 'Arial' 0.07)
     speed30 = @(Get-SpacedLine '30' 'Arial' 0.06)
+    ab2_name = @(Get-SpacedLine 'ACADEMIC BLOCK - II' 'Arial' 0.06)
+    rain_title = @(Get-SpacedLine 'RAIN WATER HARVESTING' 'Arial' 0.05)
+    rain_sub = @(Get-SpacedLine 'AMRITA QUENCH  TANK NO 2' 'Arial' 0.05)
+    no_entry = @(Get-SpacedLine 'NO ENTRY' 'Arial' 0.06)
 }
 
 $body = foreach ($key in $lines.Keys) { '"' + $key + '":[' + ($lines[$key] -join ',') + ']' }
