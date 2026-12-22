@@ -376,19 +376,25 @@ class _Front:
             pu, pv = along_segment(a, b, d, -t / 2.0)
             k.box((pu - 0.24, pu + 0.24, pv - 0.24, pv + 0.24), z, z + height + 0.28, c["white"])
 
-    def letters(self, lines: dict, key: str, u: float, v: float, z: float, height: float, max_width: float) -> None:
+    def letters(self, key: str, u: float, v: float, z: float, height: float, max_width: float) -> None:
         """One traced line of lettering centred on u, facing the road."""
-        loops = lines[key]
-        xs, ys = [p[0] for loop in loops for p in loop], [p[1] for loop in loops for p in loop]
-        k = min(height / (max(ys) - min(ys)), max_width / (max(xs) - min(xs)))
-        mid, low = (max(xs) + min(xs)) / 2.0, min(ys)
-        for shape in _letter_shapes(loops):
-            points = [p for loop in shape for p in loop]
-            for i, j, m in tessellate_polygon([[Vector((x, y, 0.0)) for x, y in loop] for loop in shape]):
-                p, q, r = points[i], points[j], points[m]
-                if (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]) < 0.0:
-                    q, r = r, q
-                self.kit.tri([(u + (x - mid) * k, v, z + (y - low) * k) for x, y in (p, q, r)], self.c["white"])
+        wall_lettering(self.kit, (u - 5.0, v), (u + 5.0, v), key, 5.0, z, height, max_width, self.c["white"], proud=0.0)
+
+
+def wall_lettering(kit: Kit, a: tuple[float, float], b: tuple[float, float], key: str, d_mid: float, z: float,
+                   height: float, max_width: float, rgba: Any, proud: float = 0.08) -> None:
+    """One traced line from `data/ab3_lettering.json`, centred `d_mid` metres along any wall a -> b."""
+    loops = json.loads(LETTERING_PATH.read_text(encoding="utf-8"))[key]
+    xs, ys = [p[0] for loop in loops for p in loop], [p[1] for loop in loops for p in loop]
+    k = min(height / (max(ys) - min(ys)), max_width / (max(xs) - min(xs)))
+    mid, low = (max(xs) + min(xs)) / 2.0, min(ys)
+    for shape in _letter_shapes(loops):
+        points = [p for loop in shape for p in loop]
+        for tri in tessellate_polygon([[Vector((x, y, 0.0)) for x, y in loop] for loop in shape]):
+            p, q, r = (points[i] for i in tri)
+            if (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]) < 0.0:
+                q, r = r, q
+            kit.tri([(*along_segment(a, b, d_mid + (x - mid) * k, proud), z + (y - low) * k) for x, y in (p, q, r)], rgba)
 
 
 def _letter_shapes(loops: list) -> list[list]:
@@ -407,12 +413,11 @@ def _letter_shapes(loops: list) -> list[list]:
 def _east_front(bm: bmesh.types.BMesh, col: Any, terrain: Any, offset_xyz: tuple[float, float, float],
                 z_plinth: float, step_h: float, z_top: float) -> None:
     f = _Front(bm, col, terrain, offset_xyz, z_plinth, step_h, z_top)
-    signs = json.loads(LETTERING_PATH.read_text(encoding="utf-8"))
     _tower(f)
     for side in (-1.0, 1.0):
         _end_block(f, side)
         _terraces(f, side)
-        _porch(f, side, signs)
+        _porch(f, side)
 
 
 def _tower(f: _Front) -> None:
@@ -554,7 +559,7 @@ def _terraces(f: _Front, side: float) -> None:
     f.parapet(a, b, f.z_top + 0.35)
 
 
-def _porch(f: _Front, side: float, signs: dict) -> None:
+def _porch(f: _Front, side: float) -> None:
     """Entrance porch: two fluted columns, tiled roof with a gablet, and the maroon school sign on the parapet."""
     k, c = f.kit, f.c
     u, hx, v_front, v_back = side * AB3_PORCH_LX, AB3_PORCH_HX, -6.0, AB3_TERRACE_STEPS[0]
@@ -590,15 +595,15 @@ def _porch(f: _Front, side: float, signs: dict) -> None:
     face = v - 0.16
     if side > 0:  # Computer Science and Engineering, School of Computing
         k.box((u - 2.0, u + 2.0, face, v), z, z + 1.95, c["sign"])
-        f.letters(signs, "amrita", u + 0.2, face - 0.02, z + 1.3, 0.36, 2.4)
-        f.letters(signs, "cse", u, face - 0.02, z + 0.86, 0.17, 3.6)
-        f.letters(signs, "computing", u, face - 0.02, z + 0.4, 0.29, 3.6)
+        f.letters("amrita", u + 0.2, face - 0.02, z + 1.3, 0.36, 2.4)
+        f.letters("cse", u, face - 0.02, z + 0.86, 0.17, 3.6)
+        f.letters("computing", u, face - 0.02, z + 0.4, 0.29, 3.6)
     else:
         k.box((u - 3.1, u + 3.1, face, v), z, z + 1.5, c["sign"])
-        f.letters(signs, "amrita", u - 1.7, face - 0.02, z + 0.62, 0.4, 2.3)
+        f.letters("amrita", u - 1.7, face - 0.02, z + 0.62, 0.4, 2.3)
         k.strip((u - 3.1, face), (u + 3.1, face), 2.72, 2.75, z + 0.35, z + 1.2, c["white"], proud=0.02)
-        f.letters(signs, "international", u + 1.35, face - 0.02, z + 0.84, 0.33, 3.0)
-        f.letters(signs, "law", u + 1.35, face - 0.02, z + 0.36, 0.33, 3.0)
+        f.letters("international", u + 1.35, face - 0.02, z + 0.84, 0.33, 3.0)
+        f.letters("law", u + 1.35, face - 0.02, z + 0.36, 0.33, 3.0)
 
 
 def _rect_edge(rect: tuple[float, float, float, float], side: str) -> tuple[tuple[float, float], tuple[float, float]]:

@@ -76,8 +76,6 @@ NW_SHEDS: tuple[tuple[float, float, float, float, float, float, str, str], ...] 
     (-250.40, 357.00, 3.10, 3.00, 1.0, 2.5, "#CBC7BE", "flat"),
     # Small SW pump hut south-west of AB-3 (overture/f1e06e5f-d91)
     (-312.89, 352.49, 4.36, 4.99, 2.18, 2.6, "#B9B3A8", "utility_flat"),
-    # Pale-teal/mint sheet-roofed shed NE of AB-3 (shifted clear of AB-3 road curb)
-    (-284.00, 449.50, 13.00, 7.40, 4.0, 3.1, "#79A598", "gable_x"),
 )
 
 # Adithi Bhavanam perimeter retaining wall segments (keeps clear of building & adjacent roads).
