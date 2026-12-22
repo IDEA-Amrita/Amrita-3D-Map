@@ -163,7 +163,7 @@
     "way/380829426": {"name": "Arogya Sadhanam - Boys Gym", "tags": ["Aroyga Sadhanam"]},
     "way/380829418": {"name": "Fabrication Workshop"},
     "way/380829422": {"name": "Agasthya & Gauthama Bhavanam Mess", "tags": ["Agastya Mess", "Gautama Mess"]},
-    "way/380702807": {"name": "Maitheyi Bhavanam", "subtitle": "UG girls' hostel", "category": "hostel", "floors": 3, "height_m": 10.7, "tags": ["Mythreyi Bhavanam", "Maitreyi Bhavanam", "UG girls hostel", "girls hostel"]},
+    "way/380702807": {"name": "Mythreyi Bhavanam", "subtitle": "UG girls' hostel", "category": "hostel", "floors": 3, "height_m": 10.7, "tags": ["Maitheyi Bhavanam", "Maitreyi Bhavanam", "UG girls hostel", "girls hostel"]},
     "way/380925379": {
       "name": "Aerospace Hangar",
       "subtitle": "Department of Aerospace Engineering — Aircraft Training Hangar (MiG-23 & Kamov-25)",
@@ -912,10 +912,9 @@
       "name": "Maitheyi Bhavanam Entrance Walk",
       "subtype": "footway",
       "points": [
-        [10.9003380, 76.9010079],
-        [10.9003150, 76.9010120],
-        [10.9003085, 76.9010600],
-        [10.9003024, 76.9012907]
+        [10.9004530, 76.9012770],
+        [10.9003720, 76.9012730],
+        [10.9003020, 76.9012900]
       ]
     },
     {

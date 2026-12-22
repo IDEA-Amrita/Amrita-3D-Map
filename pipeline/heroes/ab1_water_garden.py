@@ -8,13 +8,17 @@ move their trees out of the way. Plan positions come from satellite imagery and 
 
 from __future__ import annotations
 
+import json
 import math
 import random
 from typing import Any
 
 import bmesh
 import bpy
+from mathutils import Vector
+from mathutils.geometry import tessellate_polygon
 
+from gate_signage import LETTERING_PATH, _shapes
 from hero_models.ab1_hero import get_ab1_plaza_ring
 from hero_models.geom_helpers import add_box_vc, add_quad_vc, add_tri_vc, srgb_hex_to_linear_rgba
 from hero_models.road_mask import RoadMask, inside
@@ -62,10 +66,12 @@ HEDGED_PATHS: tuple[int, ...] = (4, 5, 6)
 
 DAKSHINAMURTHY: Point = (290.4, -323.5)
 SHANKARACHARYA: Point = (191.0, -340.5)
-MEERA: Point = (113.0, -369.5)
+MEERA: Point = (88.0, -368.0)  # by the road corner west of the courts (owner's sketch)
 WEST_WALL: tuple[Point, Point] = ((173.6, -261.5), (173.6, -238.0))
 CLEAR_DISCS: tuple[tuple[float, float, float], ...] = (
-    (*DAKSHINAMURTHY, 7.0), (*SHANKARACHARYA, 6.0), (*MEERA, 5.0), *((*p, 10.5) for p in BANYANS),
+    (*DAKSHINAMURTHY, 7.0), (*SHANKARACHARYA, 6.0), (*MEERA, 6.0),
+    (83.9, -364.7, 3.5), (92.2, -372.8, 2.5), (84.0, -372.0, 5.0),  # the corner's signs and the view to them
+    *((*p, 10.5) for p in BANYANS),
     (*BRIDGE_AT, 5.0),
 )
 # The lawn between the entrance drive and the east wing is open in real life: only clipped bushes, no trees
@@ -379,13 +385,81 @@ def _statues(d: _Draw) -> None:
     top = _plinth(d, *SHANKARACHARYA, 0.95, 1.15, "#6E6C69", "#8D8A85")
     _seated(d, *SHANKARACHARYA, top, "#232426", "#3B3D41", south * 0.45, hood=True)
 
-    # Meera: terracotta figure with a tanpura on a red plinth, a boulder beside her
+    _meera(d)
+
+
+def _meera(d: _Draw) -> None:
+    """The road-corner Meera opposite the girls' hostel turning (campus tour video, 4:07): she faces the
+    junction from a red plinth with her tanpura upright, a boulder to one side and the signs to the other."""
     x, y = MEERA
+    facing = math.radians(225.0)  # south-west, at the junction
+    fx, fy = math.cos(facing), math.sin(facing)
+    sx, sy = -fy, fx  # the figure's left
+
+    def at(forward: float, left: float, up: float = 0.0) -> tuple[float, float, float]:
+        return (x + fx * forward + sx * left, y + fy * forward + sy * left, up)
+
     top = _plinth(d, x, y, 0.8, 0.95, "#A4553A", "#C0714C")
-    _seated(d, x, y, top, "#EE9455", "#F8B274", south, hood=True)
-    d.blob(x + 0.35, y - 0.55, top + 0.55, 0.3, 0.22, 0.36, "#C4632F", "#E08348")
-    d.limb((x + 0.35, y - 0.55, top + 0.7), (x - 0.15, y - 0.3, top + 2.55), 0.08, 0.05, "#C4632F", sides=5)
-    d.blob(x + 3.0, y + 0.6, d.ground(x + 3.0, y + 0.6) + 0.75, 1.25, 1.0, 1.0, "#76695D", "#8D8073")
+    _seated(d, x, y, top, "#EE9455", "#F8B274", facing)
+    d.limb(at(-0.14, 0.0, top + 1.25), at(-0.06, 0.0, top + 2.12), 0.42, 0.14, "#EE9455", sides=8)  # veil
+    d.blob(*at(0.45, -0.4, top + 0.45), 0.28, 0.28, 0.34, "#C4632F", "#E08348")  # tanpura gourd
+    d.limb(at(0.45, -0.4, top + 0.6), at(0.2, -0.5, top + 2.6), 0.07, 0.045, "#C4632F", sides=5)
+
+    bx, by, _ = at(-0.6, 3.2)
+    d.blob(bx, by, d.ground(bx, by) + 0.75, 1.25, 1.0, 1.0, "#76695D", "#8D8073")
+    _corner_signs(d, at)
+
+
+def _corner_signs(d: _Draw, at) -> None:
+    """Blue "Mythreyi Bhavanam" name board and the 30 km/h roundel, both facing the junction."""
+    facing = math.radians(225.0)
+    fx, fy = math.cos(facing), math.sin(facing)
+    rx, ry = -fy, fx  # to the reader's right
+
+    # hostel board on two posts, to the statue's right as the figure sees it (reader's left)
+    cx, cy, _ = at(0.6, -5.2)
+    g = d.ground(cx, cy)
+    for side in (-1.3, 1.3):
+        d.box(cx + rx * side, cy + ry * side, g - 0.3, g + 2.5, 0.06, 0.06, "#C9CCCF", rot=facing)
+
+    def face(a0, a1, z0, z1, value, proud):
+        pts = [(cx + rx * a + fx * proud, cy + ry * a + fy * proud, z) for a, z in ((a0, z0), (a1, z0), (a1, z1), (a0, z1))]
+        d.quad(pts, value)
+
+    face(-1.6, 1.6, g + 1.5, g + 2.6, "#1F4FA8", 0.09)
+    face(1.6, -1.6, g + 1.5, g + 2.6, "#C9CCCF", -0.09)
+    for key, z, height in (("mt_name", g + 2.14, 0.24), ("mt_sub", g + 1.72, 0.2)):
+        _board_text(d, key, cx + fx * 0.11, cy + fy * 0.11, rx, ry, z, height, 2.9)
+
+    # speed limit roundel on the other side
+    px, py, _ = at(0.4, 6.4)
+    g = d.ground(px, py)
+    d.box(px, py, g - 0.3, g + 2.2, 0.05, 0.05, "#C9CCCF")
+    for radius, value, proud in ((0.55, "#C0392B", 0.08), (0.42, "#F4F3EE", 0.1)):
+        ring = [(px + rx * radius * math.cos(math.tau * k / 10) + fx * proud,
+                 py + ry * radius * math.cos(math.tau * k / 10) + fy * proud,
+                 g + 2.6 + radius * math.sin(math.tau * k / 10)) for k in range(10)]
+        for k in range(10):
+            d.tri(((px + fx * proud, py + fy * proud, g + 2.6), ring[k], ring[(k + 1) % 10]), value)
+    _board_text(d, "speed30", px + fx * 0.12, py + fy * 0.12, rx, ry, g + 2.42, 0.36, 0.6, "#1E2023")
+
+
+def _board_text(d: _Draw, key: str, cx: float, cy: float, rx: float, ry: float, z: float,
+                height: float, max_width: float, ink: str = "#F4F3EE") -> None:
+    """Traced lettering (make_gate_lettering.ps1) centred on a sign face; (rx, ry) is the reading direction."""
+    loops = json.loads(LETTERING_PATH.read_text(encoding="utf-8"))[key]
+    xs = [p[0] for loop in loops for p in loop]
+    ys = [p[1] for loop in loops for p in loop]
+    scale = min(height / (max(ys) - min(ys)), max_width / (max(xs) - min(xs)))
+    mid, low = (max(xs) + min(xs)) / 2.0, min(ys)
+    for shape in _shapes([[(p[0], p[1]) for p in loop] for loop in loops]):
+        points = [p for loop in shape for p in loop]
+        for tri in tessellate_polygon([[Vector((px, py, 0.0)) for px, py in loop] for loop in shape]):
+            a, b, c = (points[i] for i in tri)
+            if (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0.0:
+                b, c = c, b  # face the reader
+            d.tri([(cx + rx * (p[0] - mid) * scale, cy + ry * (p[0] - mid) * scale, z + (p[1] - low) * scale)
+                   for p in (a, b, c)], ink)
 
 
 def _banyan(d: _Draw, x: float, y: float, rng: random.Random) -> None:

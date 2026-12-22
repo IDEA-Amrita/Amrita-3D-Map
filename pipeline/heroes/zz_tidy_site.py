@@ -208,7 +208,12 @@ def _settle_ground() -> None:
             print(f"[zz_tidy_site] {obj.name}: raised {raised}, tucked {tucked} corners")
 
 
+# (x0, y0, x1, y1) kept open whoever planted there: the statue corner opposite the girls' hostel turning
+OPEN_CORNERS: tuple[tuple[float, float, float, float], ...] = ((78.0, -376.0, 98.0, -356.0),)
+
+
 def build_hero(context: dict[str, Any]) -> None:
     asphalt = RoadMask(context["config"])
     _settle_ground()
     _loosen_planting(context, asphalt)
+    context["tree_clear_rects"].extend(OPEN_CORNERS)

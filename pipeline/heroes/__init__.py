@@ -16,6 +16,7 @@ Keys provided in `context`:
     - `meta_buildings`, `inspectables`: Scene metadata lists
     - `flat_pad_heights`: Pre-computed terrace elevation map
     - `config`: `pipeline/config.py` module
+    - `tree_clear_rects`: (x0, y0, x1, y1) areas kept free of every tree
 """
 
 from __future__ import annotations

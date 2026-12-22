@@ -4395,6 +4395,7 @@ def main() -> None:
         "config": config,
         "hand_tree_spots": [],
         "tree_zones": [],
+        "tree_clear_rects": [],  # (x0, y0, x1, y1) where no tree of any kind may stand
     }
     ran_heroes = heroes.discover_and_run_heroes(hero_ctx)
     if ran_heroes:
@@ -4432,6 +4433,8 @@ def main() -> None:
         for line in rail_excl_lines for a, b in zip(line, line[1:])
     )]
     print(f"Cleared {before - len(trees)} trees off the railway tracks")
+    trees = [t for t in trees if not any(
+        x0 < t[0] < x1 and y0 < -t[2] < y1 for x0, y0, x1, y1 in hero_ctx["tree_clear_rects"])]
 
     config.CAMPUS_GLB_PATH.parent.mkdir(parents=True, exist_ok=True)
     config.CAMPUS_META_PATH.parent.mkdir(parents=True, exist_ok=True)

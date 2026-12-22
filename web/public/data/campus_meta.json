@@ -29,9 +29,9 @@
     "namedBuildings": 56,
     "bridges": 2,
     "inspectables": 128,
-    "trees": 4377,
-    "palms": 636,
-    "canopy": 3741,
+    "trees": 4370,
+    "palms": 634,
+    "canopy": 3736,
     "overtureBuildings": 37,
     "overturePlaces": 17,
     "unmatchedPois": 2
@@ -67,7 +67,7 @@
         "building": "university",
         "name": "Academic Block 1 - School of Engineering"
       },
-      "nearestNodeId": 879
+      "nearestNodeId": 877
     },
     {
       "id": "way/380702789",
@@ -432,7 +432,7 @@
         "religion": "hindu"
       },
       "subtitle": "Campus Temple Shrine & Prayer Courtyard",
-      "nearestNodeId": 954
+      "nearestNodeId": 952
     },
     {
       "id": "way/380829419",
@@ -500,7 +500,7 @@
         "tourism": "guest_house"
       },
       "subtitle": "University Guest House, Rotunda Lobby, Conference Suites & Terraced Garden",
-      "nearestNodeId": 989
+      "nearestNodeId": 987
     },
     {
       "id": "overture/db73729f-7f9",
@@ -637,7 +637,7 @@
         "building": "university"
       },
       "subtitle": "Student Activity Center, Parcel Pickup Zone & Car Park Precinct",
-      "nearestNodeId": 976
+      "nearestNodeId": 974
     },
     {
       "id": "way/380829426",
@@ -703,7 +703,7 @@
         "overture_id": "5d5587c9-1c13-43d5-aa0d-bb46bfcdd6ac"
       },
       "subtitle": "Ashram Store & Utility Cottage along Store Shortcut",
-      "nearestNodeId": 963
+      "nearestNodeId": 961
     },
     {
       "id": "way/546394566",
@@ -737,7 +737,7 @@
         "building": "residential"
       },
       "subtitle": "Mata Amritanandamayi Math — Amrita Ashram Office & Quarters",
-      "nearestNodeId": 948
+      "nearestNodeId": 946
     },
     {
       "id": "way/546394567",
@@ -770,7 +770,7 @@
         "building": "residential"
       },
       "subtitle": "Amrita Ashram Staff Quarters & Two-Wheeler Shed",
-      "nearestNodeId": 950
+      "nearestNodeId": 948
     },
     {
       "id": "custom/bhrigu-bhavanam",
@@ -951,7 +951,7 @@
           "rawCategory": "medical_supply_store"
         }
       ],
-      "nearestNodeId": 901
+      "nearestNodeId": 899
     },
     {
       "id": "way/380829757",
@@ -1314,7 +1314,7 @@
         "building": "university"
       },
       "subtitle": "1-Floor Machine Shop & Production Sheds",
-      "nearestNodeId": 906
+      "nearestNodeId": 904
     },
     {
       "id": "way/546394562",
@@ -1346,41 +1346,6 @@
         "name": "Main Canteen"
       },
       "nearestNodeId": 424
-    },
-    {
-      "id": "way/380702807",
-      "meshName": "BLDG_way_380702807",
-      "name": "Maitheyi Bhavanam",
-      "source": "osm",
-      "isNamed": true,
-      "category": "hostel",
-      "tags": [
-        "Mythreyi Bhavanam",
-        "Maitreyi Bhavanam",
-        "UG girls hostel",
-        "girls hostel",
-        "hostel"
-      ],
-      "departments": [],
-      "floors": 3,
-      "heightM": 10.7,
-      "center": [
-        61.472,
-        1.829,
-        222.152
-      ],
-      "boundingRadius": 79.11,
-      "latLon": [
-        10.900704,
-        76.901162
-      ],
-      "rawTags": {
-        "building": "yes",
-        "name": "Maitheyi Bhavanam",
-        "tourism": "hostel"
-      },
-      "subtitle": "UG girls' hostel",
-      "nearestNodeId": 868
     },
     {
       "id": "way/380829760",
@@ -1455,6 +1420,41 @@
       },
       "subtitle": "Robotics, Automation, Mechatronics & Instrumentation Labs",
       "nearestNodeId": 262
+    },
+    {
+      "id": "way/380702807",
+      "meshName": "BLDG_way_380702807",
+      "name": "Mythreyi Bhavanam",
+      "source": "osm",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "Maitheyi Bhavanam",
+        "Maitreyi Bhavanam",
+        "UG girls hostel",
+        "girls hostel",
+        "hostel"
+      ],
+      "departments": [],
+      "floors": 3,
+      "heightM": 10.7,
+      "center": [
+        61.472,
+        1.829,
+        222.152
+      ],
+      "boundingRadius": 79.11,
+      "latLon": [
+        10.900704,
+        76.901162
+      ],
+      "rawTags": {
+        "building": "yes",
+        "name": "Maitheyi Bhavanam",
+        "tourism": "hostel"
+      },
+      "subtitle": "UG girls' hostel",
+      "nearestNodeId": 868
     },
     {
       "id": "way/380925368",
@@ -1683,7 +1683,7 @@
         "overture_id": "92ed51bd-ee03-4a55-bd37-155b9a647a92"
       },
       "subtitle": "Campus Ambulance Yard & Stores Parking Shed",
-      "nearestNodeId": 965
+      "nearestNodeId": 963
     },
     {
       "id": "way/380829425",
@@ -3338,12 +3338,12 @@
     {
       "id": "way/380702807",
       "meshName": "BLDG_way_380702807",
-      "name": "Maitheyi Bhavanam",
+      "name": "Mythreyi Bhavanam",
       "source": "osm",
       "isNamed": true,
       "category": "hostel",
       "tags": [
-        "Mythreyi Bhavanam",
+        "Maitheyi Bhavanam",
         "Maitreyi Bhavanam",
         "UG girls hostel",
         "girls hostel",
