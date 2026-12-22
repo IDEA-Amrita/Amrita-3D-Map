@@ -29,9 +29,9 @@
     "namedBuildings": 56,
     "bridges": 2,
     "inspectables": 128,
-    "trees": 4370,
-    "palms": 634,
-    "canopy": 3736,
+    "trees": 4401,
+    "palms": 630,
+    "canopy": 3771,
     "overtureBuildings": 37,
     "overturePlaces": 17,
     "unmatchedPois": 2
@@ -10228,10 +10228,10 @@
       "isNamed": true,
       "category": "academic",
       "floors": 1,
-      "heightM": 3.4,
+      "heightM": 2.9,
       "center": [
         -197.742,
-        14.4,
+        16.55,
         -156.849
       ],
       "latLon": [
@@ -10240,26 +10240,26 @@
       ],
       "boundsXZ": [
         -202.0,
-        -159.3,
+        -158.8,
         -193.5,
-        -154.4
+        -154.9
       ],
       "footprintXZ": [
         [
           -201.6,
-          -154.4
+          -154.9
         ],
         [
           -193.5,
-          -155.3
+          -155.8
         ],
         [
           -193.9,
-          -159.3
+          -158.8
         ],
         [
           -202.0,
-          -158.4
+          -157.9
         ]
       ],
       "rawTags": {
@@ -10272,7 +10272,7 @@
         "bridge"
       ],
       "departments": [],
-      "boundingRadius": 5.37
+      "boundingRadius": 4.94
     },
     {
       "id": "footbridge/ab2-it-canteen",

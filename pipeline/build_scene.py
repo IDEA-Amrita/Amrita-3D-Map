@@ -3788,6 +3788,7 @@ def generate_trees_data(
     terrain: TerrainSurface,
     rail_lines: list[list[tuple[float, float]]] | None = None,
     bridge_tree_spots: list[tuple[float, float, int, tuple[float, float]]] | None = None,
+    woodland_tree_spots: list[tuple[float, float, int, tuple[float, float]]] | None = None,
     hand_tree_spots: list[tuple[float, float, int, tuple[float, float]]] | None = None,
     tree_zones: list[dict[str, Any]] | None = None,
 ) -> list[list[Any]]:
@@ -4217,8 +4218,13 @@ def generate_trees_data(
 
     if len(placed) > MAX_TREE_COUNT:
         print(f"WARNING: {len(placed)} trees exceed MAX_TREE_COUNT={MAX_TREE_COUNT}; truncating")
-    return placed[:MAX_TREE_COUNT]
+    # woodland beside the footbridges: placed last with its own random stream, so it never reshuffles the rest
+    rng = random.Random(7)
+    for px, py, ttype, scale_rng in woodland_tree_spots or []:
+        if _is_clear(px, py, min_tree_spacing=2.5, avoid_courtyards=False):
+            _place(px, py, ttype, scale_rng)
 
+    return placed[:MAX_TREE_COUNT]
 
 def _import_manual_hero_glbs(hero_models_dir: Path, terrain: TerrainSurface) -> int:
     """Auto-import any manual `.glb` hero assets from `pipeline/hero_models/` onto terrain."""
@@ -4423,6 +4429,7 @@ def main() -> None:
         terrain=terrain,
         rail_lines=rail_excl_lines,
         bridge_tree_spots=footbridges.gully_tree_spots(overrides),
+        woodland_tree_spots=footbridges.woodland_tree_spots(overrides),
         hand_tree_spots=hero_ctx["hand_tree_spots"],
         tree_zones=hero_ctx["tree_zones"],
     )

@@ -26,7 +26,9 @@ STEP_RUN_M = 0.55
 ROOF_POST_SPACING_M = 4.6
 ROOF_HEIGHT_M = 2.50
 ROOF_ARCH_M = 0.62
-PIER_SPACING_M = 11.5
+PIER_SPACING_M = 9.0
+BALUSTER_SPACING_M = 0.34
+TOWER_DEPTH_M = 1.7  # between the two braced frames of a trestle
 
 
 def build_hero(context: dict[str, Any]) -> None:
@@ -101,7 +103,19 @@ class _BridgeBuilder:
             lo0, lo1 = za + h - RAIL_DEPTH_M, zb + h - RAIL_DEPTH_M
             self.quad([(*p0, lo0), (*p1, lo1), (*p1, zb + h), (*p0, za + h)], self.green)
             self.quad([(*p1, lo1), (*p0, lo0), (*p0, za + h), (*p1, zb + h)], self.green)
-        posts = max(1, int(math.dist(p0, p1) // 2.2))
+        span = math.dist(p0, p1)
+        bars = int(span // BALUSTER_SPACING_M)
+        if bars > 0:
+            ux, uy = (p1[0] - p0[0]) / span * 0.022, (p1[1] - p0[1]) / span * 0.022
+        for i in range(1, bars):  # upright rail bars, seen from both sides
+            f = i / bars
+            x, y = p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f
+            z = za + (zb - za) * f
+            bar = [(x - ux, y - uy, z + 0.06), (x + ux, y + uy, z + 0.06),
+                   (x + ux, y + uy, z + RAIL_HEIGHTS_M[-1]), (x - ux, y - uy, z + RAIL_HEIGHTS_M[-1])]
+            self.quad(bar, self.green)
+            self.quad(bar[::-1], self.green)
+        posts = max(1, int(span // 2.2))
         for i in range(posts + 1):
             f = i / posts
             z = za + (zb - za) * f
@@ -149,7 +163,7 @@ class _BridgeBuilder:
                 self.quad([(*edge_r, low), (*edge_l, low), (*edge_l, z), (*edge_r, z)], riser_col)
         self.railings(ea, eb, za, zb, right_gap=right_gap)
         mid = ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
-        self.pier(mid, tx, ty, (za + zb) / 2.0 - DECK_THICKNESS_M - 0.08)
+        self.pier(mid, tx, ty, (za + zb) / 2.0 - DECK_THICKNESS_M - 0.08, slope=(zb - za) / length)
 
     def ab2_side_catwalk(self, level: float, z_start: float) -> None:
         """Horizontal 1st-floor green steel walkway linking AB-2 stair landing east into AB-2 colonnade."""
@@ -244,15 +258,32 @@ class _BridgeBuilder:
             self.quad([(*p0, z0), (*p1, z1), (*p2, z2), (*p3, z3)], self.metal_roof)
             self.quad([(*p3, z3 - 0.05), (*p2, z2 - 0.05), (*p1, z1 - 0.05), (*p0, z0 - 0.05)], self.metal_soffit)
 
-    def pier(self, p: tuple[float, float], tx: float, ty: float, z_top: float) -> None:
-        z_ground = self.terrain.sample(*p) - 1.0
-        if z_top - z_ground < 1.6:
+    def pier(self, p: tuple[float, float], tx: float, ty: float, z_top: float, slope: float = 0.0) -> None:
+        """Braced steel trestle on concrete footing blocks. `slope` follows a stair flight's pitch."""
+        if z_top - (self.terrain.sample(*p) - 1.0) < 1.6:
             return
         rot = math.atan2(ty, tx)
-        r_pt, l_pt = self.sides(p, tx, ty, self.half * 0.78)
-        self.post(*r_pt, z_ground, z_top, 0.14, self.green, rot=rot)
-        self.post(*l_pt, z_ground, z_top, 0.14, self.green, rot=rot)
-        self.strut(*r_pt, z_top - 0.22, *l_pt, z_top - 0.22, 0.14, self.green_dark)
+        frames = []
+        for offset in (-TOWER_DEPTH_M / 2.0, TOWER_DEPTH_M / 2.0):
+            centre = (p[0] + tx * offset, p[1] + ty * offset)
+            top = z_top + slope * offset
+            legs = []
+            for leg in self.sides(centre, tx, ty, self.half * 0.82):
+                ground = self.terrain.sample(*leg)
+                self.post(*leg, ground - 0.4, ground + 0.55, 0.27, self.edge, rot=rot)  # concrete block
+                self.post(*leg, ground + 0.5, top, 0.085, self.green, rot=rot)
+                legs.append((leg, ground + 0.6))
+            (r, zr), (l, zl) = legs
+            self.strut(*r, top - 0.15, *l, top - 0.15, 0.09, self.green_dark)
+            if top - zr > 1.0:
+                self.strut(*r, zr, *l, top - 0.3, 0.05, self.green)
+                self.strut(*l, zl, *r, top - 0.3, 0.05, self.green)
+            frames.append((legs, top))
+        (front, top_a), (back, top_b) = frames
+        for (a, za), (b, zb) in zip(front, back):  # side bracing between the two frames
+            if min(top_a - za, top_b - zb) > 1.0:
+                self.strut(*a, za, *b, top_b - 0.3, 0.045, self.green)
+                self.strut(*b, zb, *a, top_a - 0.3, 0.045, self.green)
 
     def raised_piers(self, level: float) -> None:
         fractions = self.bridge.vertex_fractions()

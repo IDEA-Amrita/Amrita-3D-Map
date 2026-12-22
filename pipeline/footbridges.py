@@ -8,6 +8,7 @@ so the end segments are stair flights. Coordinates are Blender XY (+X East, +Y N
 from __future__ import annotations
 
 import math
+import random
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -127,4 +128,23 @@ def gully_tree_spots(overrides: dict[str, Any]) -> list[tuple[float, float, int,
                 x, y, tx, ty = bridge.point_at(first + (last - first) * f)
                 offset = side * (bridge.width / 2.0 + 6.0)
                 spots.append((x - ty * offset, y + tx * offset, 1, (0.55, 0.72)))
+    return spots
+
+
+def woodland_tree_spots(overrides: dict[str, Any]) -> list[tuple[float, float, int, tuple[float, float]]]:
+    """The footbridges run through woodland: jittered rows either side of every flight and span,
+    far enough out that the steel stays visible. The caller drops spots on buildings, roads and paths."""
+    spots: list[tuple[float, float, int, tuple[float, float]]] = []
+    for bridge in load_footbridges(overrides):
+        rng = random.Random(f"gully/{bridge.id}")
+        steps = max(1, int(bridge.length / 3.4))
+        for i in range(steps + 1):
+            x, y, tx, ty = bridge.point_at(i / steps)
+            for side in (-1.0, 1.0):
+                for lane in (4.4, 7.6, 10.8, 14.0):
+                    offset = side * (bridge.width / 2.0 + lane + rng.uniform(-1.3, 1.3))
+                    run = rng.uniform(-1.8, 1.8)
+                    px, py = x - ty * offset + tx * run, y + tx * offset + ty * run
+                    if bridge.project(px, py)[1] >= bridge.width / 2.0 + 3.6:  # clear of the other legs too
+                        spots.append((px, py, 1, (0.66, 0.98)))
     return spots

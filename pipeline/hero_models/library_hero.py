@@ -369,7 +369,7 @@ def _entrance(kit: Kit, terrain: Any, z_terrace: float, z_moat: float, z_floor: 
     kit.box(ENTRANCE, z_beam, z_beam + 0.85, white)
     kit.panel(ENTRANCE, "s", 0.1, side_length(ENTRANCE, "s") - 0.1, z_beam - 0.22, z_beam + 0.05, wood, proud=0.06)
     kit.panel(ENTRANCE, "s", 4.1, side_length(ENTRANCE, "s") - 4.1, z_beam + 0.20, z_beam + 0.68, color("portico_dark"), proud=0.08)
-    kit.hip_roof(ENTRANCE, z_beam + 0.85, 1.55, color("lib_porch_roof"), overhang=0.65)
+    kit.hip_roof(ENTRANCE, z_beam + 0.85, 2.0, color("ab2_tile"), overhang=0.8)
 
     # Glass entrance doors recessed inside the bridge foyer
     door = (u0 + 4.2, u1 - 4.2, -7.8, 0.5)
