@@ -27,17 +27,18 @@ FOOTPRINT: tuple[tuple[float, float], ...] = (
 # Heights above the floor
 PIER_TOP_M, FASCIA_M, COPING_M, ROOF_M, ANNEX_M = 3.4, 3.9, 5.0, 4.75, 3.3
 # Facade bays from the left end of each wall: (kind, width)
-SOUTH_BAYS = (("pier", 1.6), ("window", 2.2), ("pier", 2.0), ("window", 2.2), ("pier", 1.6), ("door", 3.4),
-              ("pier", 1.6), ("window", 3.0), ("pier", 1.4))
+# Symmetric front from the owner's photo: two windows either side of the central doorway, stone piers between
+SOUTH_BAYS = (("pier", 1.75), ("window", 1.65), ("pier", 1.75), ("window", 1.65), ("pier", 1.75), ("door", 1.9),
+              ("pier", 1.75), ("window", 1.65), ("pier", 1.75), ("window", 1.65), ("pier", 1.75))
 SIDE_BAYS = (("pier", 2.0), ("window", 3.2), ("pier", 2.2), ("window", 3.2), ("pier", 2.2), ("window", 3.2),
              ("pier", 4.0))
 # West (ramp) side from the north end: a side door at the top of the white ramp, as in the campus-tour video
 WEST_BAYS = (("pier", 2.0), ("window", 3.2), ("pier", 2.2), ("door", 3.0), ("pier", 2.4), ("window", 3.2),
              ("pier", 4.0))
-PLANTER_CENTRE = (7.1, -0.4)
-PLANTER_RADII = (5.6, 2.1)
-PLANTER_SIDES = 14
-PLANTER_WALL_M = 0.7
+PLANTER_CENTRE = (5.3, -2.7)   # round raised lawn on the door axis
+PLANTER_RADII = (4.0, 4.0)
+PLANTER_SIDES = 16
+PLANTER_WALL_M = 0.6
 
 
 def normalize_mba_canteen_footprint_rings() -> list[list[tuple[float, float]]]:
@@ -132,9 +133,21 @@ def _roof_clutter(kit: Kit, z_floor: float) -> None:
 
 def _front_steps(kit: Kit, z_bottom: float, z_floor: float) -> None:
     door_start = sum(width for _, width in SOUTH_BAYS[:5])
-    u0 = MAIN[0] + door_start - 0.3
-    for step, depth in enumerate((0.55, 1.05, 1.55)):
-        kit.box((u0, u0 + 4.0, MAIN[2] - depth, MAIN[2]), z_bottom, z_floor - step * 0.14, color("pandal_red"))
+    u0 = MAIN[0] + door_start - 0.35
+    for step, depth in enumerate((0.45, 0.85, 1.25)):
+        kit.box((u0, u0 + 2.6, MAIN[2] - depth, MAIN[2]), z_bottom, z_floor - step * 0.14,
+                color("mba_granite"), color("mba_granite", 1.1))
+    # potted spider plants along the foot of the piers
+    d = MAIN[0]
+    for kind, width in SOUTH_BAYS:
+        if kind == "pier" and abs(d + width / 2.0 - (u0 + 1.3)) > 3.0:
+            u = d + width / 2.0
+            kit.frustum_roof((u - 0.16, u + 0.16, MAIN[2] - 0.55, MAIN[2] - 0.23),
+                             (u - 0.22, u + 0.22, MAIN[2] - 0.61, MAIN[2] - 0.17), z_floor - 0.3, z_floor + 0.02,
+                             color("asb_porch_tile", 0.8))
+            kit.pyramid((u - 0.45, u + 0.45, MAIN[2] - 0.84, MAIN[2] + 0.06), z_floor + 0.02, z_floor + 0.55,
+                        color("mba_leaf"))
+        d += width
 
 
 def _west_ramp(kit: Kit, z_bottom: float, z_floor: float) -> None:
@@ -155,23 +168,22 @@ def _west_ramp(kit: Kit, z_bottom: float, z_floor: float) -> None:
 
 
 def _planter(kit: Kit, terrain: Any) -> None:
-    """Oval raised lawn: painted wall, white coping edge, grass top and a boulder at the east end."""
+    """Round raised lawn in front of the door: black stone wall, grass top and three boulders."""
     cu, cv = PLANTER_CENTRE
     ru, rv = PLANTER_RADII
     ring = [(cu + ru * math.cos(2.0 * math.pi * i / PLANTER_SIDES), cv + rv * math.sin(2.0 * math.pi * i / PLANTER_SIDES))
             for i in range(PLANTER_SIDES)]
     ground = terrain.sample(*south_to_xy(cu, cv))
     top = ground + PLANTER_WALL_M
-    for i, (a, b) in enumerate(zip(ring, ring[1:] + ring[:1])):
-        paint = "mba_graffiti" if i in (3, 4) else "mba_planter_wall"
-        kit.quad([(*a, ground - 0.4), (*b, ground - 0.4), (*b, top), (*a, top)], color(paint))
-    inner = [(cu + (u - cu) * 0.92, cv + (v - cv) * 0.85) for u, v in ring]
-    for (a, b), (c, d) in zip(zip(ring, ring[1:] + ring[:1]), zip(inner, inner[1:] + inner[:1])):
-        kit.quad([(*a, top), (*b, top), (*d, top + 0.02), (*c, top + 0.02)], color("mba_granite"))
+    edges = list(zip(ring, ring[1:] + ring[:1]))
+    for a, b in edges:
+        kit.quad([(*a, ground - 0.4), (*b, ground - 0.4), (*b, top), (*a, top)], color("mba_kerb_black"))
+    inner = [(cu + (u - cu) * 0.9, cv + (v - cv) * 0.9) for u, v in ring]
+    for (a, b), (c, d) in zip(edges, zip(inner, inner[1:] + inner[:1])):
+        kit.quad([(*a, top), (*b, top), (*d, top + 0.02), (*c, top + 0.02)], color("mba_granite", 0.8))
     kit.polygon(inner, [], top + 0.05, color("lawn_green"))
-    # three-stone boulder cluster at the west end of the lawn (Google photo + tour video)
-    for (du0, du1, dv0, dv1, h) in ((-4.7, -2.9, -0.7, 0.7, 1.1), (-3.2, -1.9, 0.1, 1.2, 0.8), (-5.2, -4.1, -1.2, -0.3, 0.6)):
+    for du0, du1, dv0, dv1, h in ((-1.5, 0.3, 1.0, 2.5, 1.15), (0.4, 1.5, 1.3, 2.4, 0.95), (-2.4, -1.4, 0.7, 1.6, 0.55)):
         rock = (cu + du0, cu + du1, cv + dv0, cv + dv1)
-        top_rect = (rock[0] + 0.4, rock[1] - 0.5, rock[2] + 0.3, rock[3] - 0.2)
+        top_rect = (rock[0] + 0.35, rock[1] - 0.4, rock[2] + 0.3, rock[3] - 0.3)
         kit.frustum_roof(rock, top_rect, top, top + h, color("mba_rock"))
         kit.flat(top_rect, top + h, color("mba_rock", 1.12))

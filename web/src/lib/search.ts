@@ -10,7 +10,7 @@ const KNOWN_ALIAS_RULES: Array<[RegExp, string[]]> = [
   [/academic block\s*4/i, ["ab4", "ab-4", "ab 4", "artificial intelligence", "block 4"]],
   [/school of business/i, ["asb", "mba", "mba block", "business", "business school", "management"]],
   [/corporate and industry relations/i, ["cir", "placement", "placements", "training and placement"]],
-  [/pandal/i, ["pandal", "convocation", "events"]],
+  [/pandh?al/i, ["pandal", "pandhal", "convocation", "events"]],
   [/mba canteen/i, ["asb canteen", "mba canteen"]],
   [/central library/i, ["cl", "lib", "library", "books", "reading room"]],
   [/amriteshwari hall/i, ["hall", "auditorium", "amriteshwari", "seminar hall"]],

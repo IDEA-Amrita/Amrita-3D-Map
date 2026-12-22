@@ -28,11 +28,11 @@
     "buildings": 57,
     "namedBuildings": 56,
     "bridges": 2,
-    "inspectables": 129,
-    "trees": 4346,
+    "inspectables": 128,
+    "trees": 4420,
     "palms": 637,
-    "canopy": 3709,
-    "overtureBuildings": 38,
+    "canopy": 3783,
+    "overtureBuildings": 37,
     "overturePlaces": 17,
     "unmatchedPois": 2
   },
@@ -291,36 +291,6 @@
       "nearestNodeId": 793
     },
     {
-      "id": "way/380829421",
-      "meshName": "BLDG_way_380829421",
-      "name": "Agasthya Bhavanam",
-      "source": "osm",
-      "isNamed": true,
-      "category": "hostel",
-      "tags": [
-        "hostel"
-      ],
-      "departments": [],
-      "floors": 5,
-      "heightM": 18.0,
-      "center": [
-        -478.483,
-        10.007,
-        19.958
-      ],
-      "boundingRadius": 62.74,
-      "latLon": [
-        10.902521,
-        76.896223
-      ],
-      "rawTags": {
-        "building": "yes",
-        "name": "Agasthya Bhavanam",
-        "tourism": "hostel"
-      },
-      "nearestNodeId": 120
-    },
-    {
       "id": "way/380829422",
       "meshName": "BLDG_way_380829422",
       "name": "Agasthya & Gauthama Bhavanam Mess",
@@ -354,6 +324,36 @@
         "name": "Agastya/Gautama Bhavanam Mess"
       },
       "nearestNodeId": 309
+    },
+    {
+      "id": "way/380829421",
+      "meshName": "BLDG_way_380829421",
+      "name": "Agasthya Bhavanam",
+      "source": "osm",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "hostel"
+      ],
+      "departments": [],
+      "floors": 5,
+      "heightM": 18.0,
+      "center": [
+        -478.483,
+        10.007,
+        19.958
+      ],
+      "boundingRadius": 62.74,
+      "latLon": [
+        10.902521,
+        76.896223
+      ],
+      "rawTags": {
+        "building": "yes",
+        "name": "Agasthya Bhavanam",
+        "tourism": "hostel"
+      },
+      "nearestNodeId": 120
     },
     {
       "id": "way/380702842",
@@ -1403,7 +1403,7 @@
         7.7,
         -217.199
       ],
-      "boundingRadius": 19.72,
+      "boundingRadius": 23.64,
       "latLon": [
         10.904651,
         76.902281
@@ -1488,43 +1488,6 @@
       "nearestNodeId": 431
     },
     {
-      "id": "way/380829758",
-      "meshName": "BLDG_way_380829758",
-      "name": "New Auditorium (Pandal)",
-      "source": "osm",
-      "isNamed": true,
-      "category": "landmark",
-      "tags": [
-        "pandal",
-        "pandhal",
-        "new auditorium",
-        "auditorium",
-        "convocation hall",
-        "convocation",
-        "university",
-        "landmark"
-      ],
-      "departments": [],
-      "floors": 1,
-      "heightM": 8.2,
-      "center": [
-        220.759,
-        9.3,
-        -202.864
-      ],
-      "boundingRadius": 53.52,
-      "latLon": [
-        10.904522,
-        76.90262
-      ],
-      "rawTags": {
-        "building": "university",
-        "name": "Auditorium"
-      },
-      "subtitle": "Open-sided steel-truss convocation and event hall",
-      "nearestNodeId": 643
-    },
-    {
       "id": "custom/hostel-south-of-nataraja",
       "meshName": "BLDG_custom_hostel_south_of_nataraja",
       "name": "New Hostel (name to be confirmed)",
@@ -1551,6 +1514,43 @@
       "rawTags": {},
       "subtitle": "Five-floor courtyard hostel south-east of the Nataraja fountain",
       "nearestNodeId": 88
+    },
+    {
+      "id": "way/380829758",
+      "meshName": "BLDG_way_380829758",
+      "name": "Pandhal",
+      "source": "osm",
+      "isNamed": true,
+      "category": "landmark",
+      "tags": [
+        "pandal",
+        "pandhal",
+        "new auditorium",
+        "auditorium",
+        "convocation hall",
+        "convocation",
+        "university",
+        "landmark"
+      ],
+      "departments": [],
+      "floors": 1,
+      "heightM": 10.4,
+      "center": [
+        220.664,
+        10.4,
+        -202.225
+      ],
+      "boundingRadius": 53.62,
+      "latLon": [
+        10.904517,
+        76.902619
+      ],
+      "rawTags": {
+        "building": "university",
+        "name": "Auditorium"
+      },
+      "subtitle": "Open-sided steel-truss convocation and event hall",
+      "nearestNodeId": 643
     },
     {
       "id": "way/531088132",
@@ -4931,7 +4931,7 @@
     {
       "id": "way/380829758",
       "meshName": "BLDG_way_380829758",
-      "name": "New Auditorium (Pandal)",
+      "name": "Pandhal",
       "source": "osm",
       "isNamed": true,
       "category": "landmark",
@@ -4947,16 +4947,16 @@
       ],
       "departments": [],
       "floors": 1,
-      "heightM": 8.2,
+      "heightM": 10.4,
       "center": [
-        220.759,
-        9.3,
-        -202.864
+        220.664,
+        10.4,
+        -202.225
       ],
-      "boundingRadius": 53.52,
+      "boundingRadius": 53.62,
       "latLon": [
-        10.904522,
-        76.90262
+        10.904517,
+        76.902619
       ],
       "rawTags": {
         "building": "university",
@@ -4972,12 +4972,12 @@
       ],
       "footprintXZ": [
         [
-          207.2,
-          -157.4
+          207.5,
+          -153.9
         ],
         [
-          220.1,
-          -158.6
+          220.4,
+          -155.1
         ],
         [
           220.6,
@@ -5080,7 +5080,7 @@
         7.7,
         -217.199
       ],
-      "boundingRadius": 19.72,
+      "boundingRadius": 23.64,
       "latLon": [
         10.904651,
         76.902281
@@ -8062,60 +8062,6 @@
         "building": "yes",
         "source": "Google Open Buildings",
         "overture_id": "ce0284ca-a955-4d6c-b175-e9c0aa701b1b"
-      }
-    },
-    {
-      "id": "overture/6084e881-52f",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (overture/6084e881-52f)",
-      "source": "overture",
-      "isNamed": false,
-      "category": "default",
-      "tags": [
-        "default"
-      ],
-      "departments": [],
-      "floors": 2,
-      "heightM": 7.2,
-      "center": [
-        234.968,
-        7.691,
-        -140.574
-      ],
-      "boundingRadius": 14.04,
-      "latLon": [
-        10.903963,
-        76.90275
-      ],
-      "boundsXZ": [
-        226.3,
-        -148.3,
-        243.6,
-        -132.8
-      ],
-      "footprintXZ": [
-        [
-          227.0,
-          -132.8
-        ],
-        [
-          243.6,
-          -133.7
-        ],
-        [
-          242.9,
-          -148.3
-        ],
-        [
-          226.3,
-          -147.5
-        ]
-      ],
-      "rawTags": {
-        "building": "yes",
-        "source": "Google Open Buildings",
-        "overture_id": "6084e881-52f3-46d2-aba1-f533ae795917"
       }
     },
     {

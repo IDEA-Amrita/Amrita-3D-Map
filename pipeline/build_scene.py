@@ -1955,9 +1955,6 @@ def build_hero_accents_object(
     # (Twin Staff Parking Lot covered sheds replace the old black AB1_PARKING slab via heroes/ab1_precinct.py)
     ab1_hero.append_ab1_fountain_plaza(bm, col_layer, terrain)
 
-    # 4. ASB Curved Stone-Masonry Driveway Planter Island
-    asb_hero.append_asb_driveway_planter(bm, col_layer, terrain)
-
     # 5. Grand Amrita Entrance Gate Archway & Checkpoint are built modularly by `pipeline/heroes/main_gate.py`.
 
     # 6. AB-2 Nataraja fountain and the Central Library name board

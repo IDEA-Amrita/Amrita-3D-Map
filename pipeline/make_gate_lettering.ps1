@@ -56,6 +56,7 @@ $lines = [ordered]@{
     en_sub  = @(Get-SpacedLine 'VISHWA VIDYAPEETHAM' 'Times New Roman' 0.045)
     ta_name = @(Get-Contours (Get-TextGeometry $tamilName 'Nirmala UI') 0)
     ta_sub  = @(Get-Contours (Get-TextGeometry $tamilSub 'Nirmala UI') 0)
+    sob_sub = @(Get-SpacedLine 'School of Business' 'Times New Roman' 0.035)
 }
 
 $body = foreach ($key in $lines.Keys) { '"' + $key + '":[' + ($lines[$key] -join ',') + ']' }

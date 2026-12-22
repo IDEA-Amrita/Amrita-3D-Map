@@ -168,7 +168,6 @@ def export_showcase_blend(output_path: Path = SHOWCASE_BLEND_PATH) -> Path:
             bm_a.free()
 
     _accent_col("Hero_AB1", "AB1_LotusFountainPlaza", lambda bm_a, col_a: ab1_hero.append_ab1_fountain_plaza(bm_a, col_a, terrain))
-    _accent_col("Hero_ASB", "ASB_StoneMedianPlanter", lambda bm_a, col_a: asb_hero.append_asb_driveway_planter(bm_a, col_a, terrain))
     _accent_col("Hero_MainGate", "MainGate_EntranceArchway", lambda bm_a, col_a: campus_landmarks.append_main_gate_archway(bm_a, col_a, terrain))
 
     pg_feat = next((f for f in features if f["id"] == build_scene.HERO_PLAYGROUND_ID), None)

@@ -13,19 +13,21 @@ fascia on paired dark columns, spanning the drive. Local frame: `campus_frame.so
 
 from __future__ import annotations
 
+import json
 import math
 from typing import Any
 
 import bmesh
+from mathutils import Vector
+from mathutils.geometry import tessellate_polygon
 
 from campus_frame import south_to_xy
+from gate_signage import LETTERING_PATH, _shapes
 
 from .facade_kit import Kit, Rect, along_segment, bay_centres, color
 from .geom_helpers import (
     HERO_PALETTE,
-    add_box_vc,
     add_cylinder_vc,
-    local_to_world_2d,
     srgb_hex_to_linear_rgba,
 )
 
@@ -41,6 +43,8 @@ WEST_RECESS_U = -63.8
 EAST_RECESS_U = -26.0
 RECESS_V: tuple[float, float] = (-11.8, 17.5)  # south and north ends of the set-back stretch
 EAST_RECESS_V_N = 18.5
+SW_BLOCK_U = -54.0  # the south-west block stands forward of the sign wall (owner's photos, Dec 2026)
+SW_BLOCK_OUT_M = 1.5
 PORCH: Rect = (-31.5, -22.5, -35.0, -24.5)
 PORCH_EAVE_M = 5.0
 PORCH_RISE_M = 2.7
@@ -78,7 +82,7 @@ def _outline() -> list[tuple[float, float]]:
     u0, v0, u1, v1 = OUTER[0], OUTER[2], OUTER[1], OUTER[3]
     rs, rn = RECESS_V
     return [
-        (u0, v0), (u1, v0),
+        (u0, v0 - SW_BLOCK_OUT_M), (SW_BLOCK_U, v0 - SW_BLOCK_OUT_M), (SW_BLOCK_U, v0), (u1, v0),
         (u1, rs), (EAST_RECESS_U, rs), (EAST_RECESS_U, EAST_RECESS_V_N), (u1, EAST_RECESS_V_N),
         (u1, v1), (u0, v1),
         (u0, rn), (WEST_RECESS_U, rn), (WEST_RECESS_U, rs), (u0, rs),
@@ -110,9 +114,15 @@ def build_asb(
     z_roof = z_floor + FLOORS * FLOOR_STEP_M
 
     outer = _outline()
-    south_wall = ((OUTER[0], OUTER[2]), (OUTER[1], OUTER[2]))
+    south_wall = ((SW_BLOCK_U, OUTER[2]), (OUTER[1], OUTER[2]))
+    shift = SW_BLOCK_U - OUTER[0]  # ENTRANCE_BAYS are measured from the building's west end
+    door_bays = (ENTRANCE_BAYS[0] - shift, ENTRANCE_BAYS[1] - shift)
     for a, b in zip(outer, outer[1:] + outer[:1]):
-        _outer_wall(kit, a, b, z_bottom, z_floor, z_roof, ENTRANCE_BAYS if (a, b) == south_wall else None)
+        _outer_wall(kit, a, b, z_bottom, z_floor, z_roof, door_bays if (a, b) == south_wall else None)
+    kit.flat((OUTER[0], SW_BLOCK_U, OUTER[2] - SW_BLOCK_OUT_M, OUTER[2]), z_roof, color("asb_cream", 0.92))
+    for u in (OUTER[0] - 0.02, OUTER[1] - 0.62):  # brick quoins up the two front corners
+        v = OUTER[2] - (SW_BLOCK_OUT_M if u < SW_BLOCK_U else 0.0)
+        _quoins(kit, (u, v), (u + 0.64, v), z_floor + 0.45, z_roof + PARAPET_M - 0.28)
     _entrance(kit, terrain, z_floor)
     _west_sign(kit, z_floor)
     _south_sign(kit, z_floor)
@@ -180,11 +190,36 @@ def _outer_wall(kit: Kit, a, b, z_bottom: float, z_floor: float, z_roof: float,
             if gap and gap[0] <= d <= gap[1]:
                 continue  # the entrance replaces these ground-floor windows
             kit.strip_window(a, b, d - WINDOW_W_M / 2.0, d + WINDOW_W_M / 2.0, za + 1.0, za + 2.4, proud=0.08)
-        if bays and gap:
-            _chajja(kit, a, b, cp + 0.05, gap[0] - 0.9, za + 2.78)
-            _chajja(kit, a, b, gap[1] + 0.9, length - cp - 0.05, za + 2.78)
-        elif bays:
-            _chajja(kit, a, b, cp + 0.05, length - cp - 0.05, za + 2.78)
+        for d in bays:
+            if gap and gap[0] - 0.6 <= d <= gap[1] + 0.6:
+                continue
+            _chajja(kit, a, b, d - WINDOW_W_M / 2.0 - 0.35, d + WINDOW_W_M / 2.0 + 0.35, za + 2.78)
+            kit.strip(a, b, d - 0.3, d + 0.3, za + 3.08, za + 3.2, color("asb_verandah"), proud=0.03)
+
+
+def _quoins(kit: Kit, a, b, z0: float, z1: float) -> None:
+    """Alternating long and short brick blocks on a front corner."""
+    step = 0.48
+    for i in range(int((z1 - z0) / step)):
+        inset = 0.0 if i % 2 else 0.1
+        kit.strip(a, b, inset, math.dist(a, b) - inset, z0 + i * step, z0 + i * step + 0.34, color("mba_coping", 1.1),
+                  proud=0.19)
+
+
+def _letters(kit: Kit, a, b, key: str, d_left: float, width: float, z_base: float, proud: float) -> None:
+    """Traced lettering (make_gate_lettering.ps1) laid flat on the wall a->b, `width` metres wide."""
+    loops = json.loads(LETTERING_PATH.read_text(encoding="utf-8"))[key]
+    xs = [p[0] for loop in loops for p in loop]
+    k, x0 = width / (max(xs) - min(xs)), min(xs)
+    y0 = min(p[1] for loop in loops for p in loop)  # outlines sit below the text box origin
+    for shape in _shapes([[(p[0], p[1]) for p in loop] for loop in loops]):
+        points = [p for loop in shape for p in loop]
+        for tri in tessellate_polygon([[Vector((x, y, 0.0)) for x, y in loop] for loop in shape]):
+            p, q, r = (points[i] for i in tri)
+            if (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]) < 0.0:
+                q, r = r, q  # face the viewer
+            kit.tri([(*along_segment(a, b, d_left + (s[0] - x0) * k, proud), z_base + (s[1] - y0) * k) for s in (p, q, r)],
+                    color("asb_cream"))
 
 
 def _west_sign(kit: Kit, z_floor: float) -> None:
@@ -205,8 +240,8 @@ def _south_sign(kit: Kit, z_floor: float) -> None:
     z0 = z_floor + FLOOR_STEP_M + 0.15
     kit.strip(a, b, d0, d1, z0, z0 + 1.35, color("asb_sign"), proud=0.2)
     kit.strip(a, b, d0 + 0.4, d0 + 1.4, z0 + 0.25, z0 + 1.1, color("asb_cream"), proud=0.22)      # crest
-    kit.strip(a, b, d0 + 1.8, d1 - 2.4, z0 + 0.75, z0 + 1.05, color("asb_cream"), proud=0.22)     # AMRITA
-    kit.strip(a, b, d0 + 1.8, d1 - 3.4, z0 + 0.3, z0 + 0.55, color("asb_cream", 0.9), proud=0.22)  # School of Business
+    _letters(kit, a, b, "en_name", d0 + 1.9, 3.8, z0 + 0.64, 0.23)
+    _letters(kit, a, b, "sob_sub", d0 + 1.9, 4.5, z0 + 0.14, 0.23)
     kit.strip(a, b, d1 - 1.7, d1 - 0.5, z0 + 0.25, z0 + 1.1, color("asb_hedge"), proud=0.22)      # green tile
 
 
@@ -319,7 +354,10 @@ def _porch(kit: Kit, z_bottom: float, z_floor: float) -> None:
     eave: Rect = (u0 - o, u1 + o, v0 - o, v1 + o)
     kit.box(eave, z_eave - 0.6, z_eave, color("asb_cream"), color("asb_cream"))
     kit.quad([(u, v, z_eave - 0.6) for u, v in reversed(_ring(eave))], color("asb_cream", 0.78))  # soffit
-    kit.hip_roof(eave, z_eave, PORCH_RISE_M, color("asb_porch_tile"), overhang=0.0)
+    kit.hip_roof(eave, z_eave, PORCH_RISE_M, color("pandal_tile", 0.92), overhang=0.0)
+    cx, cy = south_to_xy((u0 + u1) / 2.0, (v0 + v1) / 2.0)  # white finial on the apex
+    add_cylinder_vc(kit.bm, kit.col, cx, cy, z_eave + PORCH_RISE_M - 0.15, z_eave + PORCH_RISE_M + 0.9, 0.24, 0.03, 6,
+                    color("asb_cream"), color("asb_cream"), offset_xyz=kit.offset)
 
 
 def _court_garden(kit: Kit, terrain: Any) -> None:
@@ -336,32 +374,3 @@ def _court_garden(kit: Kit, terrain: Any) -> None:
     kit.frustum_roof((cu - 1.0, cu + 1.0, cv - 0.8, cv + 0.8), (cu - 0.5, cu + 0.5, cv - 0.4, cv + 0.4), z + 0.05, z + 0.95,
                      color("asb_boulder"))
     kit.flat((cu - 0.5, cu + 0.5, cv - 0.4, cv + 0.4), z + 0.95, color("asb_boulder", 1.1))
-
-
-def append_asb_driveway_planter(
-    bm: bmesh.types.BMesh,
-    col_layer: Any,
-    terrain: Any,
-) -> None:
-    """Stone-masonry median island planter with a heritage lamp post on the ASB drive."""
-    px, py, rot = 132.5, 157.2, 0.088
-    pz = terrain.sample(px, py)
-    c_stone = srgb_hex_to_linear_rgba(HERO_PALETTE["stone_masonry"])
-    c_white = srgb_hex_to_linear_rgba(HERO_PALETTE["stucco_white"])
-    c_grass = srgb_hex_to_linear_rgba(HERO_PALETTE["lawn_green"])
-    c_bronze = srgb_hex_to_linear_rgba(HERO_PALETTE["bronze_gold"])
-
-    # Rounded end stone drums capped in white coping
-    for side in (-1.0, 1.0):
-        ex, ey = local_to_world_2d(px, py, side * 3.55, 0.0, rot)
-        add_cylinder_vc(bm, col_layer, ex, ey, pz - 0.6, pz + 0.65, 1.34, 1.34, 10, c_stone, c_white)
-        add_cylinder_vc(bm, col_layer, ex, ey, pz + 0.65, pz + 0.80, 1.44, 1.44, 10, c_white, c_white)
-
-    add_box_vc(bm, col_layer, px, py, pz - 0.6, pz + 0.65, 3.55, 1.35, c_stone, c_white, rot_rad=rot)
-    add_box_vc(bm, col_layer, px, py, pz + 0.65, pz + 0.82, 3.62, 1.46, c_white, c_white, rot_rad=rot)
-    add_box_vc(bm, col_layer, px, py, pz + 0.82, pz + 0.98, 3.35, 1.06, c_grass, c_grass, rot_rad=rot)
-
-    # Heritage lamp pole in the centre of the planter
-    add_box_vc(bm, col_layer, px, py, pz + 0.80, pz + 1.45, 0.42, 0.42, c_white, c_stone, rot_rad=rot)
-    add_cylinder_vc(bm, col_layer, px, py, pz + 1.42, pz + 4.35, 0.14, 0.08, 8, c_bronze, c_bronze)
-    add_cylinder_vc(bm, col_layer, px, py, pz + 4.35, pz + 4.85, 0.24, 0.12, 8, c_white, c_bronze)
