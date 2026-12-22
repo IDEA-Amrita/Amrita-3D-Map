@@ -32,15 +32,20 @@ HERO_PALETTE: dict[str, str] = {
     "bleacher_white": "#F2F0EA",
     "charcoal_wall": "#3D4249",
     # AB-3 East front (photo-matched): cream stucco, bright orange eaves/pilasters, rust panels, blue curtain glass
-    "ab3_cream": "#F5EFE3",
-    "ab3_salmon": "#F0C9B8",
-    "ab3_jali_dark": "#8E7F76",
-    "ab3_orange": "#E39A7A",
-    "ab3_rust_panel": "#6F86A3",
-    "ab3_glass_blue": "#5E87B8",
+    "ab3_cream": "#FBFAF6",
+    "ab3_sign": "#B47897",
+    "ab3_soffit": "#E8E0D7",
+    "ab3_pilaster": "#EDC9B9",
+    "ab3_pilaster_groove": "#DBB4A3",
+    "ab3_lattice": "#C89888",
+    "ab3_lattice_dark": "#947166",
+    "ab3_jali_dark": "#C4C2BE",
+    "ab3_vent": "#8E8985",
+    "ab3_glass_blue": "#CFDEEB",
+    "ab3_mullion": "#F0F4F6",
     "ab3_garden_stone": "#A69886",
-    "ab3_hedge_green": "#3F8A3A",
-    "ab3_roof_tile": "#C86C4C",
+    "ab3_hedge_green": "#B9CC87",
+    "ab3_roof_tile": "#E7BEAB",
     "ab3_baluster_shadow": "#B9B3A8",
     # AB-2 & Central Library (sampled from Google Maps ground photos and satellite views)
     "ab2_salmon": "#CF7A55",
@@ -186,6 +191,20 @@ HERO_PALETTE: dict[str, str] = {
     "cir_hedge": "#2F6B2A",
     "cir_flower": "#E8C21F",
 }
+
+
+def as_seen(hex_color: str) -> str:
+    """Hex to store so the web app shows `hex_color`.
+
+    Vertex colours pass through a byte colour layer that is linearised once more on export, so a plain hex shows
+    darker and more saturated than it reads. The `ab3_*` palette entries are already lightened this way.
+    """
+    c = hex_color.lstrip("#")
+    out = []
+    for i in (0, 2, 4):
+        u = int(c[i:i + 2], 16) / 255.0
+        out.append(round(255.0 * (u * 12.92 if u <= 0.0031308 else 1.055 * u ** (1 / 2.4) - 0.055)))
+    return "#{:02X}{:02X}{:02X}".format(*(min(255, max(0, v)) for v in out))
 
 
 def srgb_hex_to_linear_rgba(hex_color: str, scale: float = 1.0) -> tuple[float, float, float, float]:

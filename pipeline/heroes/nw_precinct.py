@@ -4,7 +4,7 @@ Auto-discovered by pipeline/heroes/__init__.py BEFORE zz_tidy_site.py.
 Every edit is strictly confined inside NW_HIGHLIGHT_RING (matching the user's highlighted NW polygon):
   - STATIC_Build_NWPrecinct: North Residential Quarters duplexes/villas, carport annex, pale-blue & NE guard
     cottages, Adithi perimeter retaining walls + SE/east utility sheds, missing NW foothill green-roofed hall,
-    minor AB-3 sheds & sunken tank pad, AB-3 East front Gautama Buddha, blue campus signboard, and hedges.
+    minor AB-3 sheds & sunken tank pad, AB-3 East front Gautama Buddha.
   - GROUND_NWPrecinct: Adithi East ochre yard & outdoor courts, SW entry courtyard, softer laterite/gravel
     hill-track overlay north of Adithi, wide stone-paved sidewalk on AB-3 road's east side, bare red-earth
     clearing south of AB-3, cultivated banana/orchard beds NW of AB-2, sandy service apron east of Swimming Pool,

@@ -38,7 +38,7 @@
         "width": 3.5,
         "bottomY": 4.2,
         "height": 3.2,
-        "color": "#f4efe6",
+        "color": "#fbfaf6",
         "roofColor": "#a84b36"
       }
     ],
@@ -202,7 +202,7 @@
       ]
     },
     "way/380829415": {
-      "color": "#f8e0d4",
+      "color": "#fbfaf6",
       "name": "Academic Block 3 (AB-3)",
       "subtitle": "School of Computing & International School of Law",
       "category": "academic",

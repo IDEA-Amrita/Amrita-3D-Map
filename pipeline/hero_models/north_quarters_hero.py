@@ -339,19 +339,15 @@ def _build_wall_run(
 
 
 def _build_ab3_east_props(bm: bmesh.types.BMesh, col: Any, terrain: Any) -> None:
-    """Seated Gautama Buddha statue, blue signboard, and low hedges from ab3_maps_2026_distance.jpg."""
+    """Seated bronze-dark Gautama Buddha on the lawn south of the porches (the rest is `heroes/ab3_forecourt.py`)."""
     rot = AB3_EAST_ROT
-    c_stone = srgb_hex_to_linear_rgba("#C8C5BE")
-    c_plinth = srgb_hex_to_linear_rgba("#525458")
-    c_sign_blue = srgb_hex_to_linear_rgba("#1F5FA8")
-    c_sign_white = srgb_hex_to_linear_rgba("#F2F4F7")
-    c_post = srgb_hex_to_linear_rgba("#383E46")
-    c_hedge = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_hedge_green"])
+    c_stone = srgb_hex_to_linear_rgba("#7E817F")
+    c_plinth = srgb_hex_to_linear_rgba("#5F6163")
 
     # 1. Seated Gautama Buddha statue on the south-east lawn edge (clear cross-legged silhouette + back halo stele)
-    bx, by = local_to_world_2d(AB3_EAST_CX, AB3_EAST_CY, -22.2, -7.2, rot)
+    bx, by = local_to_world_2d(AB3_EAST_CX, AB3_EAST_CY, -25.0, -8.6, rot)
     bz = terrain.sample(bx, by)
-    c_halo = srgb_hex_to_linear_rgba("#D8CEB8")
+    c_halo = srgb_hex_to_linear_rgba("#6E716F")
     add_box_vc(bm, col, bx, by, bz - 0.5, bz + 0.48, 0.96, 0.96, c_plinth, c_stone, rot_rad=rot)
     # Lotus cushion + wide folded lap/knees
     add_cylinder_vc(bm, col, bx, by, bz + 0.48, bz + 0.72, 0.78, 0.72, 8, c_stone, c_stone)
@@ -362,27 +358,9 @@ def _build_ab3_east_props(bm: bmesh.types.BMesh, col: Any, terrain: Any) -> None
     add_cylinder_vc(bm, col, bx, by, bz + 1.70, bz + 2.04, 0.19, 0.18, 10, c_stone, c_stone)
     add_cylinder_vc(bm, col, bx, by, bz + 2.02, bz + 2.18, 0.10, 0.04, 8, c_stone, c_stone)
     # Subtle stone prabhamandala / back stele behind the seated figure (faces East)
-    hx_s, hy_s = local_to_world_2d(AB3_EAST_CX, AB3_EAST_CY, -22.2, -6.82, rot)
+    hx_s, hy_s = local_to_world_2d(AB3_EAST_CX, AB3_EAST_CY, -25.0, -8.22, rot)
     add_box_vc(bm, col, hx_s, hy_s, bz + 0.74, bz + 2.12, 0.48, 0.06, c_halo, c_halo, rot_rad=rot)
     add_box_vc(bm, col, hx_s, hy_s, bz + 2.12, bz + 2.34, 0.32, 0.06, c_halo, c_halo, rot_rad=rot)
-
-    # 2. Blue campus signboard beside AB-3 front garden island
-    sx, sy = local_to_world_2d(AB3_EAST_CX, AB3_EAST_CY, -10.5, -7.3, rot)
-    sz = terrain.sample(sx, sy)
-    for dx in (-0.82, 0.82):
-        px, py = local_to_world_2d(AB3_EAST_CX, AB3_EAST_CY, -10.5 + dx, -7.3, rot)
-        add_box_vc(bm, col, px, py, sz - 0.4, sz + 2.35, 0.07, 0.07, c_post, c_post, rot_rad=rot)
-    add_box_vc(bm, col, sx, sy, sz + 0.95, sz + 2.28, 0.96, 0.08, c_sign_blue, c_sign_blue, rot_rad=rot)
-    hx_face, hy_face = local_to_world_2d(AB3_EAST_CX, AB3_EAST_CY, -10.5, -7.39, rot)
-    add_box_vc(bm, col, hx_face, hy_face, sz + 1.95, sz + 2.20, 0.82, 0.02, c_sign_white, c_sign_white, rot_rad=rot)
-
-    # 3. Low trimmed hedges running in front of Buddha statue & signboard (clear of porches & trees)
-    for lx0, lx1, ly_h in ((-24.2, -12.0, -8.45), (6.5, 11.8, -8.2)):
-        mid = (lx0 + lx1) * 0.5
-        hx_h = (lx1 - lx0) * 0.5
-        hxw, hyw = local_to_world_2d(AB3_EAST_CX, AB3_EAST_CY, mid, ly_h, rot)
-        hz = terrain.sample(hxw, hyw)
-        add_box_vc(bm, col, hxw, hyw, hz - 0.25, hz + 0.62, hx_h, 0.34, c_hedge, c_hedge, rot_rad=rot)
 
 
 def build_nw_structures(bm: bmesh.types.BMesh, col: Any, terrain: Any) -> list[list[tuple[float, float]]]:

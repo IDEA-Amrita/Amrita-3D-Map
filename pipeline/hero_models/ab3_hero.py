@@ -1,13 +1,23 @@
-"""Academic Block 3 (AB-3): top-view-traced footprint (court, light wells, notches), photo-matched East front,
-side elevations & roofscape,
-plus Amrita Playground stepped bleachers + goalposts."""
+"""Academic Block 3 (AB-3): top-view-traced footprint (court, light wells, notches), East front, side elevations
+and roofscape, plus Amrita Playground stepped bleachers + goalposts.
+
+The East front follows the owner's photos of 21 Dec 2026: off-white end blocks with three terracotta lattice panels
+per floor, terraces that step back between them and the arched glass tower, salmon only on the tower's fluted
+pilasters, and two porches: School of Computing on the north side, International School of Law on the south.
+"""
 
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 from typing import Any
 
 import bmesh
+from mathutils import Vector
+from mathutils.geometry import tessellate_polygon
+
+from .facade_kit import Kit, along_segment
 
 from .geom_helpers import (
     HERO_PALETTE,
@@ -60,14 +70,18 @@ AB3_SOLAR_ARRAYS = (
 AB3_WEST_SKYLIGHT = (-1.5, 7.6, 104.3, 111.0)
 
 
-# Photo-matched East front layout (left = South, right = North when facing the building)
-AB3_TOWER_HX = 5.5
-AB3_TOWER_FRONT = -2.6
-AB3_PORCH_LX = 14.5
-AB3_PORCH_HX = 3.2
-AB3_END_LX0 = 20.0
-AB3_END_FRONT = -1.4
-AB3_GARDEN_LY = -6.6
+# East front layout in local metres (lx south -> north, ly west; negative ly is towards the road)
+AB3_RECESS_LX = 16.6       # the end blocks run from here to the corners
+AB3_LATTICE_LX = 19.7      # their lattice-panel part, a little proud of the rest
+AB3_LATTICE_LY = -1.4
+AB3_TOWER_HX = 6.2
+AB3_TOWER_LY = 3.2         # the tower stands about 4 m behind the end blocks
+AB3_TERRACE_LY = 9.5       # wall at the back of the stepped terraces
+AB3_TERRACE_STEPS = (-1.0, 1.7, 4.4)  # front of the ground, first and second floor terraces
+AB3_PORCH_LX = 12.0
+AB3_PORCH_HX = 3.3
+AB3_BED = (-7.6, 7.6, -5.4, AB3_TOWER_LY)  # planting bed in front of the tower
+LETTERING_PATH = Path(__file__).resolve().parents[1] / "data" / "ab3_lettering.json"
 
 
 def _ab3_world(lx: float, ly: float) -> tuple[float, float]:
@@ -84,7 +98,11 @@ def _ab3_ring_world(local: list[tuple[float, float]], ccw: bool) -> list[tuple[f
 
 def _ab3_outer_local() -> list[tuple[float, float]]:
     h, d, ws = AB3_HALF_LEN, AB3_DEPTH, AB3_WEST_SOUTH_LX
-    pts: list[tuple[float, float]] = [(-h, 0.0), (h, 0.0), (h, d)]
+    r, t, back, front = AB3_RECESS_LX, AB3_TOWER_HX, AB3_TERRACE_LY, AB3_TOWER_LY
+    pts: list[tuple[float, float]] = [
+        (-h, 0.0), (-r, 0.0), (-r, back), (-t, back), (-t, front), (t, front), (t, back), (r, back), (r, 0.0), (h, 0.0),
+        (h, d),
+    ]
     for lx0, lx1, ly0 in sorted(AB3_WEST_NOTCHES, key=lambda n: -n[1]):
         pts += [(lx1, d), (lx1, ly0), (lx0, ly0), (lx0, d)]
     pts += [(ws, d), (ws, AB3_EAST_BLOCK_DEPTH), (-h, AB3_EAST_BLOCK_DEPTH)]
@@ -110,29 +128,27 @@ def normalize_ab3_footprint_rings(
 
 
 def ab3_forecourt_rect() -> tuple[float, float, float, float, float]:
-    """World (cx, cy, hx, hy, rot) of the paved sandstone forecourt under both porches and the garden island."""
-    cx, cy = _ab3_world(-1.0, -3.8)
-    return (cx, cy, 18.0, 2.6, AB3_EAST_ROT)
+    """World (cx, cy, hx, hy, rot) of the paved floor under both porches (the asphalt is `heroes/ab3_forecourt.py`)."""
+    cx, cy = _ab3_world(0.0, -2.8)
+    return (cx, cy, 15.6, 1.8, AB3_EAST_ROT)
 
 
 def ab3_front_clear_discs() -> list[tuple[float, float, float]]:
-    """World (x, y, r^2) discs keeping random scatter trees off the AB-3 garden island & twin porches."""
-    discs = [(*_ab3_world(0.0, -6.0), 8.0 * 8.0)]
-    for side in (-1.0, 1.0):
-        discs.append((*_ab3_world(side * AB3_PORCH_LX, -3.5), 5.5 * 5.5))
-    return discs
+    """World (x, y, r^2) discs keeping random scatter trees off the forecourt, the porches and the tower bed."""
+    spots = ((0.0, -3.0, 8.0), (-12.0, -4.0, 6.0), (12.0, -4.0, 6.0), (-5.0, -12.0, 8.0), (-15.0, -14.5, 7.0),
+             (5.0, -10.5, 7.0), (15.0, -8.0, 6.0), (23.0, -5.0, 5.0), (-23.0, -8.0, 5.0))
+    return [(*_ab3_world(lx, ly), r * r) for lx, ly, r in spots]
 
 
 def ab3_front_tree_spots() -> list[tuple[float, float, int, tuple[float, float]]]:
-    """World (x, y, tree_type, scale_range) for the hand-placed AB-3 front garden (0 = palm, 1 = canopy)."""
+    """World (x, y, tree_type, scale_range) of the entrance planting (0 = palm, 1 = canopy): thick palm clumps in
+    front of the tower and the end blocks, and the two big almond trees over the statue lawn."""
     local_spots = (
-        (-3.4, AB3_GARDEN_LY, 0, (0.80, 0.92)),
-        (3.4, AB3_GARDEN_LY, 0, (0.84, 0.96)),
-        (0.0, AB3_GARDEN_LY - 0.7, 1, (0.50, 0.60)),
-        (-8.6, -4.4, 0, (0.98, 1.10)),
-        (8.6, -4.4, 0, (0.98, 1.10)),
-        (-19.4, -4.2, 0, (0.95, 1.08)),
-        (-25.0, -4.6, 1, (0.80, 0.95)),
+        (-5.8, 0.2, 0, (0.60, 0.70)), (-2.0, 0.6, 0, (0.66, 0.76)), (2.0, 0.6, 0, (0.66, 0.76)), (5.8, 0.2, 0, (0.60, 0.70)),
+        (-4.0, -2.9, 0, (0.46, 0.54)), (0.0, -3.0, 0, (0.44, 0.52)), (4.0, -2.9, 0, (0.46, 0.54)),
+        (17.4, -2.2, 0, (0.60, 0.70)), (20.6, -3.4, 0, (0.52, 0.60)),
+        (-17.6, -2.2, 0, (0.60, 0.70)), (-20.8, -3.4, 0, (0.50, 0.58)),
+        (-29.6, -5.4, 1, (0.95, 1.05)), (-32.5, -11.5, 1, (0.95, 1.10)),
     )
     return [(*_ab3_world(lx, ly), t, sc) for lx, ly, t, sc in local_spots]
 
@@ -148,31 +164,19 @@ def append_ab3_hero_details(
     z_eave: float,
     z_top: float,
 ) -> None:
-    """Append the photo-matched AB-3 East front & satellite-matched roofscape."""
+    """Append the East front (owner photos) and the satellite-matched sides and roofscape."""
     del win_lit_bm, win_dark_bm
     rot = AB3_EAST_ROT
     ox, oy, oz = offset_xyz
-    c_cream = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_salmon"])  # Jul 2026 Maps photo: walls repainted salmon-pink
+    c_cream = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_cream"])
     c_white = srgb_hex_to_linear_rgba(HERO_PALETTE["stucco_white"])
-    c_orange = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_orange"])
     c_tile = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_roof_tile"])
-    c_panel = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_rust_panel"])
-    c_glass = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_glass_blue"])
-    c_recess = srgb_hex_to_linear_rgba(HERO_PALETTE["portico_dark"])
     c_baluster = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_jali_dark"])
-    c_step = srgb_hex_to_linear_rgba(HERO_PALETTE["sandstone_plinth"])
-    c_stone = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_garden_stone"])
-    c_lawn = srgb_hex_to_linear_rgba(HERO_PALETTE["lawn_green"])
-    c_hedge = srgb_hex_to_linear_rgba(HERO_PALETTE["ab3_hedge_green"])
-    c_maroon = srgb_hex_to_linear_rgba(HERO_PALETTE["amrita_maroon"])
     c_solar = srgb_hex_to_linear_rgba(HERO_PALETTE["solar_panel"])
     c_solar_line = srgb_hex_to_linear_rgba("#7F8A98")
 
     n_floors = 4
     step_h = max(2.6, (z_eave - z_plinth) / n_floors)
-
-    def _ground(lx: float, ly: float) -> float:
-        return terrain.sample(*_ab3_world(lx, ly))
 
     def _box(
         lx: float, ly: float, z0: float, z1: float, hx: float, hy: float,
@@ -186,159 +190,12 @@ def append_ab3_hero_details(
         wx, wy = _ab3_world(lx, ly)
         return bm.verts.new((wx - ox, wy - oy, z - oz))
 
-    def _lean_to(lx0: float, lx1: float, ly_wall: float, depth: float, z_hi: float, drop: float) -> None:
-        """Sloped orange Mangalore-tile sunshade/eave leaning off a wall, with fascia & soffit."""
-        ly_out = ly_wall - depth
-        z_lo = z_hi - drop
-        add_quad_vc(bm, col_layer, _v(lx0, ly_out, z_lo), _v(lx1, ly_out, z_lo), _v(lx1, ly_wall, z_hi), _v(lx0, ly_wall, z_hi), c_orange)
-        add_quad_vc(bm, col_layer, _v(lx0, ly_out, z_lo - 0.16), _v(lx1, ly_out, z_lo - 0.16), _v(lx1, ly_out, z_lo), _v(lx0, ly_out, z_lo), c_orange)
-        add_quad_vc(bm, col_layer, _v(lx0, ly_wall, z_lo - 0.16), _v(lx1, ly_wall, z_lo - 0.16), _v(lx1, ly_out, z_lo - 0.16), _v(lx0, ly_out, z_lo - 0.16), c_white)
+    _east_front(bm, col_layer, terrain, offset_xyz, z_plinth, step_h, z_top)
 
-    def _balustrade(lx: float, ly: float, z0: float, hx: float, hy: float, h: float = 1.0) -> None:
-        """White parapet balustrade with a recessed band of baluster openings."""
-        _box(lx, ly, z0, z0 + h, hx, hy, c_white)
-        _box(lx, ly - hy - 0.02, z0 + h * 0.25, z0 + h * 0.72, max(0.2, hx - 0.25), 0.03, c_baluster)
-
-    # ---------------------------------------------------------------- 1. Central arched blue-glass tower (G+4)
-    tf, thy = AB3_TOWER_FRONT, 1.6
-    tly = tf + thy
-    z_tower = z_eave + step_h + 0.3
-    _box(0.0, tly, _ground(0.0, tf) - 2.2, z_tower, AB3_TOWER_HX, thy, c_cream)
-    for side in (-1.0, 1.0):
-        _box(side * (AB3_TOWER_HX - 0.55), tly - 0.12, _ground(side * 5.0, tf) - 2.2, z_tower + 0.25, 0.6, thy + 0.12, c_white)
-        # fluted pilaster: shaded grooves down the white pier (photo: fluted pilasters flank the tower)
-        for k in (-0.3, 0.0, 0.3):
-            _box(side * (AB3_TOWER_HX - 0.55) + k, tf - 0.2, _ground(side * 5.0, tf) - 1.0, z_tower, 0.04, 0.03, c_baluster)
-    # projecting white hip cornice under the jali parapet, with the small pediment over the arch
-    _box(0.0, tly - 0.3, z_tower - 0.6, z_tower - 0.1, AB3_TOWER_HX + 0.9, thy + 0.9, c_white)
-    _box(0.0, tly, z_tower - 0.35, z_tower, AB3_TOWER_HX + 0.3, thy + 0.3, c_white)
-    _balustrade(0.0, tly, z_tower, AB3_TOWER_HX + 0.05, thy + 0.05, 0.9)
-    # Small square blue windows flanking the glass on every floor
-    for side in (-1.0, 1.0):
-        for fl in range(5):
-            z0 = z_plinth + fl * step_h + step_h * 0.38
-            _box(side * 3.55, tf - 0.04, z0, z0 + step_h * 0.32, 0.45, 0.06, c_glass)
-    # Tall arched curtain-wall window framed in orange (floors 1-4, semicircular head)
-    g_hx = 2.0
-    g_z0 = z_plinth + step_h * 1.05
-    g_spring = z_eave + 0.2
-    for side in (-1.0, 1.0):
-        _box(side * (g_hx + 0.3), tf - 0.06, g_z0 - 0.3, g_spring, 0.3, 0.08, c_white)
-    _box(0.0, tf - 0.06, g_z0 - 0.35, g_z0, g_hx + 0.6, 0.08, c_white)
-    _box(0.0, tf - 0.05, g_z0, g_spring, g_hx, 0.06, c_glass)
-    # Smooth semicircular glass head (triangle fan) + orange arch ring, both facing outward East (-ly)
-    arch_segs = 12
-    g_face, ring_face = tf - 0.12, tf - 0.16
-    r_in, r_out = g_hx, g_hx + 0.6
-    centre = _v(0.0, g_face, g_spring)
-    for i in range(arch_segs):
-        a0, a1 = math.pi * i / arch_segs, math.pi * (i + 1) / arch_segs
-        add_tri_vc(
-            bm, col_layer,
-            (centre, _v(r_in * math.cos(a0), g_face, g_spring + r_in * math.sin(a0)),
-             _v(r_in * math.cos(a1), g_face, g_spring + r_in * math.sin(a1))),
-            c_glass,
-        )
-        add_quad_vc(
-            bm, col_layer,
-            _v(r_in * math.cos(a0), ring_face, g_spring + r_in * math.sin(a0)),
-            _v(r_out * math.cos(a0), ring_face, g_spring + r_out * math.sin(a0)),
-            _v(r_out * math.cos(a1), ring_face, g_spring + r_out * math.sin(a1)),
-            _v(r_in * math.cos(a1), ring_face, g_spring + r_in * math.sin(a1)),
-            c_white,
-        )
-    # small triangular pediment capping the arch ring
-    ped_z = g_spring + r_out + 0.1
-    add_tri_vc(bm, col_layer, (_v(-1.5, ring_face - 0.02, ped_z), _v(1.5, ring_face - 0.02, ped_z), _v(0.0, ring_face - 0.02, ped_z + 1.1)), c_white)
-    for fl in range(2, 5):
-        zf = z_plinth + fl * step_h
-        if zf < g_spring - 0.3:
-            _box(0.0, tf - 0.12, zf - 0.07, zf + 0.07, g_hx, 0.04, c_white)
-    # Ground-floor entrance recess under the glass
-    _box(0.0, tf - 0.05, z_plinth, z_plinth + step_h * 0.82, 1.6, 0.08, c_recess)
-
-    # ---------------------------------------------------------------- 2. Stepped wings: per-floor tile sunshades
-    for side in (-1.0, 1.0):
-        lx0, lx1 = sorted((side * AB3_TOWER_HX, side * AB3_END_LX0))
-        for fl in range(1, n_floors):
-            _lean_to(lx0, lx1, 0.0, 1.3, z_plinth + fl * step_h + 0.15, 0.6)
-        _lean_to(lx0, lx1, 0.0, 1.35, z_top + 0.15, 0.62)
-        _balustrade(side * (AB3_TOWER_HX + AB3_END_LX0) * 0.5, 0.15, z_top + 0.1, (AB3_END_LX0 - AB3_TOWER_HX) * 0.5, 0.14)
-        # Stepped terraces (Maps photo, front elevation): the lower floors push out in cantilevered balconies with a
-        # white jali parapet, so the wings climb in steps towards the tower instead of a flat wall
-        t_cx, t_hx = side * (AB3_TOWER_HX + AB3_END_LX0) * 0.5, (AB3_END_LX0 - AB3_TOWER_HX) * 0.5 - 0.15
-        for fl, dep in ((2, 2.6), (3, 1.4)):
-            z0 = z_plinth + fl * step_h
-            _box(t_cx, -dep * 0.5, z0 - 0.34, z0 + 0.03, t_hx, dep * 0.5, c_white, emit_bottom=True)
-            _box(t_cx, -dep + 0.12, z0 + 0.03, z0 + 1.05, t_hx, 0.12, c_white)
-            _box(t_cx, -dep - 0.01, z0 + 0.3, z0 + 0.85, t_hx - 0.3, 0.03, c_baluster)
-            for sx in (-1.0, 1.0):
-                _box(t_cx + sx * (t_hx - 0.12), -dep * 0.5, z0 + 0.03, z0 + 1.05, 0.12, dep * 0.5, c_white)
-        # Recessed upper-floor setback pavilion beside the tower (stepped silhouette in the photos)
-        px = side * 9.8
-        _box(px, 4.6, z_top - 0.1, z_top + 3.0, 3.6, 2.6, c_cream, c_white)
-        _lean_to(px - 3.8, px + 3.8, 2.0, 0.9, z_top + 3.05, 0.45)
-        _balustrade(px, 4.6, z_top + 3.0, 3.6, 2.6, 0.75)
-        for dx in (-1.9, 0.0, 1.9):
-            _box(px + dx, 1.97, z_top + 0.8, z_top + 2.1, 0.55, 0.04, c_glass)
-
-    # ---------------------------------------------------------------- 3. Projecting end blocks with rust panel grid
-    end_hx = (AB3_HALF_LEN - AB3_END_LX0) * 0.5
-    end_cx = AB3_END_LX0 + end_hx
-    end_hy = -AB3_END_FRONT * 0.5 + 0.2
-    end_ly = AB3_END_FRONT + end_hy
-    for side in (-1.0, 1.0):
-        ex = side * end_cx
-        _box(ex, end_ly, _ground(ex, AB3_END_FRONT) - 2.2, z_eave + 0.2, end_hx, end_hy, c_cream)
-        for fl in range(n_floors):
-            z0 = z_plinth + fl * step_h + step_h * 0.3
-            for col in (-2.9, 0.0, 2.9):
-                _box(ex + col, AB3_END_FRONT - 0.05, z0, z0 + step_h * 0.42, 0.95, 0.06, c_panel)
-            if fl > 0:
-                _box(ex, AB3_END_FRONT - 0.08, z_plinth + fl * step_h - 0.08, z_plinth + fl * step_h + 0.08, end_hx, 0.06, c_orange)
-        _lean_to(ex - end_hx - 0.2, ex + end_hx + 0.2, AB3_END_FRONT + 0.2, 1.0, z_eave + 0.7, 0.45)
-        _box(ex, end_ly, z_eave + 0.2, z_eave + 0.7, end_hx, end_hy, c_cream, c_white)
-        _balustrade(ex, end_ly, z_eave + 0.7, end_hx, end_hy, 1.0)
-
-    # ---------------------------------------------------------------- 4. Twin entrance porches (G) + white bay above
-    z_porch = z_plinth + step_h * 0.98
-    for side in (-1.0, 1.0):
-        px = side * AB3_PORCH_LX
-        g = _ground(px, -2.7)
-        _box(px, -2.7, g - 0.6, g + 0.22, AB3_PORCH_HX, 2.6, c_step)
-        _box(px, -0.06, z_plinth, z_plinth + step_h * 0.8, 1.9, 0.08, c_recess)
-        for dx in (-AB3_PORCH_HX + 0.45, AB3_PORCH_HX - 0.45):
-            for pl_y in (-4.7, -0.9):
-                _box(px + dx, pl_y, _ground(px + dx, pl_y) - 1.0, z_porch, 0.28, 0.28, c_white)
-        _box(px, -2.75, z_porch, z_porch + 0.34, AB3_PORCH_HX + 0.15, 2.3, c_white, emit_bottom=True)
-        rwx, rwy = _ab3_world(px, -2.85)
-        add_hipped_roof_vc(
-            bm, col_layer, rwx, rwy, z_porch + 0.34, z_porch + 1.45, AB3_PORCH_HX + 0.5, 2.6,
-            c_tile, rot_rad=rot, soffit_rgba=c_white, offset_xyz=offset_xyz,
-        )
-        # White projecting bay over the porch (floor 1) with its own tile sunshade
-        _box(px, -0.75, z_plinth + step_h, z_plinth + step_h * 2.0, 2.4, 0.75, c_white)
-        _box(px, -1.52, z_plinth + step_h * 1.3, z_plinth + step_h * 1.75, 1.9, 0.04, c_glass)
-        _lean_to(px - 2.7, px + 2.7, -1.5, 0.8, z_plinth + step_h * 2.0 + 0.3, 0.38)
-    # Maroon "Amrita School of Computing" fascia sign on the South porch
-    sx = -AB3_PORCH_LX
-    _box(sx, -5.12, z_porch - 0.55, z_porch + 0.3, 1.9, 0.07, c_maroon)
-    _box(sx, -5.2, z_porch - 0.3, z_porch + 0.05, 1.4, 0.02, c_white)
-
-    # ---------------------------------------------------------------- 5. Raised stone-edged garden island
-    g_hx, g_hy = 5.5, 2.2
-    g_samples = [_ground(sx2 * g_hx, AB3_GARDEN_LY + sy * g_hy) for sx2 in (-1, 1) for sy in (-1, 1)]
-    g_z0, g_z1 = min(g_samples) - 0.8, max(g_samples) + 0.55
-    _box(0.0, AB3_GARDEN_LY, g_z0, g_z1, g_hx, g_hy, c_stone, c_lawn)
-    _box(0.0, AB3_GARDEN_LY - g_hy + 0.3, g_z1, g_z1 + 0.5, g_hx - 0.5, 0.22, c_hedge)
-    for sx2, sy in ((-4.5, 1.2), (4.5, 1.2), (-1.7, 0.9), (1.7, 0.9)):
-        swx, swy = _ab3_world(sx2, AB3_GARDEN_LY + sy)
-        add_cylinder_vc(bm, col_layer, swx, swy, g_z1 - 0.05, g_z1 + 0.85, 0.85, 0.32, 6, c_hedge, c_hedge, offset_xyz=offset_xyz)
-
-    # ---------------------------------------------------------------- 6. Side elevations & roofscape (top view)
+    # ---------------------------------------------------------------- Side elevations & roofscape (top view)
     def _lean_edge(
         a: tuple[float, float], b: tuple[float, float], n: tuple[float, float],
-        depth: float, z_hi: float, drop: float, color: tuple[float, float, float, float] = c_orange,
+        depth: float, z_hi: float, drop: float, color: tuple[float, float, float, float] = c_tile,
     ) -> None:
         """Sloped tile sunshade leaning off the wall edge a->b toward unit normal n (local frame)."""
         (ax, ay), (bx, by) = a, b
@@ -351,26 +208,32 @@ def append_ab3_hero_details(
         add_quad_vc(bm, col_layer, _v(oax, oay, z_lo - 0.16), _v(obx, oby, z_lo - 0.16), _v(obx, oby, z_lo), _v(oax, oay, z_lo), color)
         add_quad_vc(bm, col_layer, _v(ax, ay, z_lo - 0.16), _v(bx, by, z_lo - 0.16), _v(obx, oby, z_lo - 0.16), _v(oax, oay, z_lo - 0.16), c_white)
 
+    def _openings(half: float) -> list[float]:
+        count = max(1, int((2.0 * half - 0.6) / 3.0))
+        return [(i - (count - 1) / 2.0) * (2.0 * half / count) for i in range(count)] if half > 0.9 else []
+
     def _parapet(a: tuple[float, float], b: tuple[float, float], n: tuple[float, float], z0: float, h: float = 1.0) -> None:
-        """White roof-edge balustrade on an axis-aligned edge, baluster band facing outward n."""
+        """White roof-edge wall on an axis-aligned edge, scrollwork openings facing outward n."""
         (ax, ay), (bx, by) = a, b
         t = 0.14
         if abs(ax - bx) < 1e-6:
             half = abs(by - ay) * 0.5
             cy_ = (ay + by) * 0.5
             _box(ax - n[0] * t, cy_, z0, z0 + h, t, half, c_white)
-            _box(ax + n[0] * 0.02, cy_, z0 + h * 0.25, z0 + h * 0.72, 0.03, max(0.2, half - 0.25), c_baluster)
+            for off in _openings(half):
+                _box(ax + n[0] * 0.02, cy_ + off, z0 + h * 0.25, z0 + h * 0.76, 0.03, 0.62, c_baluster)
         else:
             half = abs(bx - ax) * 0.5
             cx_ = (ax + bx) * 0.5
             _box(cx_, ay - n[1] * t, z0, z0 + h, half, t, c_white)
-            _box(cx_, ay + n[1] * 0.02, z0 + h * 0.25, z0 + h * 0.72, max(0.2, half - 0.25), 0.03, c_baluster)
+            for off in _openings(half):
+                _box(cx_ + off, ay + n[1] * 0.02, z0 + h * 0.25, z0 + h * 0.76, 0.62, 0.03, c_baluster)
 
     # Long North & South sides and the West (back) elevation: tile sunshade per floor + eave + balustrade
     h, d, ws = AB3_HALF_LEN, AB3_DEPTH, AB3_WEST_SOUTH_LX
     side_edges: list[tuple[tuple[float, float], tuple[float, float], tuple[float, float]]] = [
-        ((h, 0.3), (h, d), (1.0, 0.0)),
-        ((-h, 0.3), (-h, AB3_EAST_BLOCK_DEPTH), (-1.0, 0.0)),
+        ((h, AB3_LATTICE_LY), (h, d), (1.0, 0.0)),
+        ((-h, AB3_LATTICE_LY), (-h, AB3_EAST_BLOCK_DEPTH), (-1.0, 0.0)),
         ((ws, AB3_EAST_BLOCK_DEPTH), (ws, d), (-1.0, 0.0)),
     ]
     west_breaks = sorted(x for n_ in AB3_WEST_NOTCHES for x in n_[:2])
@@ -440,6 +303,307 @@ def append_ab3_hero_details(
     sx0, sx1, sy0, sy1 = AB3_WEST_SKYLIGHT
     _box((sx0 + sx1) * 0.5, (sy0 + sy1) * 0.5, z_top - 0.1, z_top + 1.4, (sx1 - sx0) * 0.5, (sy1 - sy0) * 0.5, c_white)
     _box((sx0 + sx1) * 0.5, (sy0 + sy1) * 0.5, z_top + 1.4, z_top + 1.55, (sx1 - sx0) * 0.5 - 0.9, (sy1 - sy0) * 0.5 - 0.9, c_baluster)
+
+
+class _Front:
+    """The East front in local metres: u = lx (south -> north), v = ly (negative towards the road)."""
+
+    def __init__(self, bm: bmesh.types.BMesh, col: Any, terrain: Any, offset_xyz: tuple[float, float, float],
+                 z_plinth: float, step_h: float, z_top: float) -> None:
+        self.kit = Kit(bm, col, None, None, offset_xyz, to_xy=_ab3_world)
+        self.terrain = terrain
+        self.z0, self.step, self.z_top = z_plinth, step_h, z_top
+        self.c = {k: srgb_hex_to_linear_rgba(HERO_PALETTE[v]) for k, v in {
+            "wall": "ab3_cream", "white": "stucco_white", "tile": "ab3_roof_tile", "salmon": "ab3_pilaster",
+            "lattice": "ab3_lattice", "lattice_dark": "ab3_lattice_dark", "glass": "ab3_glass_blue",
+            "mullion": "ab3_mullion", "vent": "ab3_vent", "scroll": "ab3_jali_dark", "recess": "portico_dark",
+            "sign": "ab3_sign", "groove": "ab3_pilaster_groove", "soffit": "ab3_soffit",
+        }.items()}
+
+    def floor(self, n: float) -> float:
+        return self.z0 + n * self.step
+
+    def ground(self, u: float, v: float) -> float:
+        return self.terrain.sample(*_ab3_world(u, v))
+
+    def tile_skirt(self, u0: float, u1: float, v: float, z: float, depth: float, drop: float, ends: str = "") -> None:
+        """Tiled sunshade sloping out of an east-facing wall; `ends` closes it round the corner on "s" / "n"."""
+        k, c = self.kit, self.c
+        o0, o1 = u0 - (depth if "s" in ends else 0.0), u1 + (depth if "n" in ends else 0.0)
+        lo, vo = z - drop, v - depth
+        k.quad([(o0, vo, lo), (o1, vo, lo), (u1, v, z), (u0, v, z)], c["tile"])
+        k.quad([(o0, vo, lo - 0.16), (o1, vo, lo - 0.16), (o1, vo, lo), (o0, vo, lo)], c["white"])
+        k.quad([(o0, vo, lo - 0.16), (u0, v, lo - 0.16), (u1, v, lo - 0.16), (o1, vo, lo - 0.16)], c["soffit"])
+
+    def side_skirt(self, u: float, v0: float, v1: float, z: float, depth: float, drop: float, out: float,
+                   wrap: float = 0.0) -> None:
+        """The same sunshade on a wall facing south (`out` = -1) or north (+1), from v0 back to v1."""
+        k, c = self.kit, self.c
+        lo, uo, vf = z - drop, u + out * depth, v0 - wrap
+        top = [(uo, vf, lo), (uo, v1, lo), (u, v1, z), (u, v0, z)]
+        rim = [(uo, vf, lo - 0.16), (uo, v1, lo - 0.16), (uo, v1, lo), (uo, vf, lo)]
+        low = [(uo, vf, lo - 0.16), (u, v0, lo - 0.16), (u, v1, lo - 0.16), (uo, v1, lo - 0.16)]
+        for pts, rgba in ((top, c["tile"]), (rim, c["white"]), (low, c["soffit"])):
+            k.quad(pts if out > 0 else pts[::-1], rgba)
+
+    def gablet(self, u: float, v: float, z: float, half: float, rise: float, back: float) -> None:
+        """Small pointed gable riding on a tile skirt: white edge, terracotta centre."""
+        k, c = self.kit, self.c
+        apex, tail = (u, v, z + rise), (u, v + back, z + rise)
+        k.quad([(u - half, v, z), apex, tail, (u - half, v + back, z)][::-1], c["tile"])
+        k.quad([(u + half, v, z), (u + half, v + back, z), tail, apex], c["tile"])
+        k.tri([(u - half, v, z), (u + half, v, z), apex], c["white"])
+        k.tri([(u - half * 0.62, v - 0.03, z + 0.06), (u + half * 0.62, v - 0.03, z + 0.06),
+               (u, v - 0.03, z + 0.06 + rise * 0.6)], c["tile"])
+
+    def parapet(self, a: tuple[float, float], b: tuple[float, float], z: float, height: float = 1.05,
+                posts: bool = True) -> None:
+        """White roof-edge wall with scrollwork openings between piers, facing right of a -> b."""
+        k, c = self.kit, self.c
+        length, t = math.dist(a, b), 0.24
+        ia, ib = along_segment(a, b, 0.0, -t), along_segment(a, b, length, -t)
+        k.strip(a, b, 0.0, length, z, z + height, c["white"])
+        k.quad([(*ib, z), (*ia, z), (*ia, z + height), (*ib, z + height)], c["white"])
+        k.quad([(*a, z + height), (*b, z + height), (*ib, z + height), (*ia, z + height)], c["white"])
+        k.strip(a, b, 0.0, length, z + height - 0.13, z + height, c["wall"], proud=0.06)
+        count = max(1, round((length - 0.6) / 2.1))
+        pitch = (length - 0.6) / count
+        half = min(0.62, pitch * 0.33)
+        for i in range(count):
+            d = 0.3 + pitch * (i + 0.5)
+            k.strip(a, b, d - half, d + half, z + height * 0.24, z + height * 0.78, c["scroll"], proud=0.03)
+        for d in ((0.0, length) if posts else ()):
+            pu, pv = along_segment(a, b, d, -t / 2.0)
+            k.box((pu - 0.24, pu + 0.24, pv - 0.24, pv + 0.24), z, z + height + 0.28, c["white"])
+
+    def letters(self, lines: dict, key: str, u: float, v: float, z: float, height: float, max_width: float) -> None:
+        """One traced line of lettering centred on u, facing the road."""
+        loops = lines[key]
+        xs, ys = [p[0] for loop in loops for p in loop], [p[1] for loop in loops for p in loop]
+        k = min(height / (max(ys) - min(ys)), max_width / (max(xs) - min(xs)))
+        mid, low = (max(xs) + min(xs)) / 2.0, min(ys)
+        for shape in _letter_shapes(loops):
+            points = [p for loop in shape for p in loop]
+            for i, j, m in tessellate_polygon([[Vector((x, y, 0.0)) for x, y in loop] for loop in shape]):
+                p, q, r = points[i], points[j], points[m]
+                if (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]) < 0.0:
+                    q, r = r, q
+                self.kit.tri([(u + (x - mid) * k, v, z + (y - low) * k) for x, y in (p, q, r)], self.c["white"])
+
+
+def _letter_shapes(loops: list) -> list[list]:
+    """Group letter outlines into [outer, hole, ...]."""
+    def inside(p, ring) -> bool:
+        hit = False
+        for (x0, y0), (x1, y1) in zip(ring, ring[1:] + ring[:1]):
+            if (y0 > p[1]) != (y1 > p[1]) and p[0] < (x1 - x0) * (p[1] - y0) / (y1 - y0) + x0:
+                hit = not hit
+        return hit
+
+    outers = [loop for loop in loops if sum(inside(loop[0], o) for o in loops if o is not loop) % 2 == 0]
+    return [[o, *(h for h in loops if not any(h is x for x in outers) and inside(h[0], o))] for o in outers]
+
+
+def _east_front(bm: bmesh.types.BMesh, col: Any, terrain: Any, offset_xyz: tuple[float, float, float],
+                z_plinth: float, step_h: float, z_top: float) -> None:
+    f = _Front(bm, col, terrain, offset_xyz, z_plinth, step_h, z_top)
+    signs = json.loads(LETTERING_PATH.read_text(encoding="utf-8"))
+    _tower(f)
+    for side in (-1.0, 1.0):
+        _end_block(f, side)
+        _terraces(f, side)
+        _porch(f, side, signs)
+
+
+def _tower(f: _Front) -> None:
+    """Five-floor tower: salmon fluted corner pilasters, tall arched window in a white surround, tiled eave."""
+    k, c = f.kit, f.c
+    hx, v0, v1 = AB3_TOWER_HX, AB3_TOWER_LY - 0.35, 13.2
+    z_eave = f.z_top + f.step * 0.95
+    z_base = f.ground(0.0, v0) - 1.5
+    k.box((-hx, hx, v0, v0 + 0.6), z_base, f.z_top, c["wall"])
+    k.box((-hx, hx, v0, v1), f.z_top - 0.4, z_eave, c["wall"])
+    for side in (-1.0, 1.0):
+        a, b = sorted((side * hx, side * (hx - 0.95)))
+        z_cap = z_eave - 1.0
+        k.box((a - 0.08, b + 0.08, v0 - 0.18, v0 + 0.9), f.z0, z_cap, c["salmon"])
+        for n in (0.24, 0.48, 0.72):
+            k.strip((a, v0), (b, v0), n - 0.04, n + 0.04, f.z0, z_cap - 0.1, c["groove"], proud=0.2)
+        k.box((a - 0.2, b + 0.2, v0 - 0.3, v0 + 1.0), z_cap, z_cap + 0.5, c["white"])
+        # slimmer pilaster and floor bands on the tower's side walls
+        wall = ((hx, v0), (hx, v1)) if side > 0 else ((-hx, v1), (-hx, v0))
+        flip = (lambda d: d) if side > 0 else (lambda d: (v1 - v0) - d)
+        d0, d1 = sorted((flip(5.4), flip(6.0)))
+        k.strip(*wall, d0, d1, f.floor(3) - 1.0, z_eave - 0.5, c["salmon"], proud=0.1)
+        d0, d1 = sorted((flip(1.0), flip(6.2)))
+        for n in (3, 4):
+            k.strip(*wall, d0, d1, f.floor(n) - 0.12, f.floor(n) + 0.1, c["salmon"], proud=0.08)
+        for d in (2.6, 8.2):
+            d0, d1 = sorted((flip(d - 0.75), flip(d + 0.75)))
+            k.strip(*wall, d0, d1, f.floor(4) + 0.9, f.floor(4) + 2.5, c["vent"], proud=0.06)
+
+    # arched window
+    half, z_sill, z_spring = 1.9, f.floor(1) + 0.4, z_eave - 2.75
+    front = ((-hx, v0), (hx, v0))
+    k.strip(*front, hx - half, hx + half, z_sill, z_spring, c["glass"], proud=0.05)
+    segs = 12
+    for i in range(segs):
+        t0, t1 = math.pi * i / segs, math.pi * (i + 1) / segs
+        def at(r: float, t: float, proud: float) -> tuple[float, float, float]:
+            return (r * math.cos(t), v0 - proud, z_spring + r * math.sin(t))
+        k.tri([(0.0, v0 - 0.05, z_spring), at(half, t1, 0.05), at(half, t0, 0.05)][::-1], c["glass"])
+        for r0, r1, key, proud in ((half, half + 0.42, "salmon", 0.12), (half + 0.42, half + 0.85, "white", 0.16)):
+            k.quad([at(r0, t0, proud), at(r1, t0, proud), at(r1, t1, proud), at(r0, t1, proud)][::-1], c[key])
+    for side in (-1.0, 1.0):
+        a, b = sorted((side * half, side * (half + 0.85)))
+        k.box((a, b, v0 - 0.2, v0), z_sill - 0.4, z_spring - 0.5, c["white"])
+        for n in (0.28, 0.56):
+            k.strip((a, v0), (b, v0), n - 0.03, n + 0.03, z_sill, z_spring - 0.6, c["soffit"], proud=0.22)
+        k.box((a - 0.1, b + 0.1, v0 - 0.3, v0), z_spring - 0.5, z_spring, c["salmon"])
+        for n in (1, 2, 3):
+            z = f.floor(n) + 0.95 + 0.25 * n
+            u = side * (hx - 2.0)
+            k.strip(*front, hx + u - 0.45, hx + u + 0.45, z, z + 1.75, c["glass"], proud=0.05)
+            k.strip(*front, hx + u - 0.45, hx + u + 0.45, z + 0.84, z + 0.9, c["mullion"], proud=0.07)
+    for u in (-half * 0.6, -half * 0.2, half * 0.2, half * 0.6):
+        k.strip(*front, hx + u - 0.03, hx + u + 0.03, z_sill, z_spring + math.sqrt(half * half - u * u), c["mullion"], proud=0.07)
+    rows = 9
+    for i in range(1, rows + 1):
+        z = z_sill + (z_spring - z_sill) * i / rows
+        k.strip(*front, hx - half, hx + half, z - 0.03, z + 0.03, c["mullion"], proud=0.08)
+
+    # tiled eave all round, gablet over the arch, parapet
+    f.tile_skirt(-hx, hx, v0, z_eave + 0.45, 1.5, 0.75, ends="sn")
+    for out in (-1.0, 1.0):
+        f.side_skirt(out * hx, v0, v1, z_eave + 0.45, 1.5, 0.75, out, wrap=1.5)
+    f.gablet(0.0, v0 - 1.55, z_eave - 0.2, 1.0, 1.0, 1.5)
+    k.box((-hx, hx, v0, v1), z_eave - 0.05, z_eave + 0.45, c["wall"], srgb_hex_to_linear_rgba("#BDB9B1"))
+    f.parapet((-hx, v0), (hx, v0), z_eave + 0.45)
+    f.parapet((hx, v0), (hx, v1), z_eave + 0.45, posts=False)
+    f.parapet((hx, v1), (-hx, v1), z_eave + 0.45)
+    f.parapet((-hx, v1), (-hx, v0), z_eave + 0.45, posts=False)
+
+
+def _end_block(f: _Front, side: float) -> None:
+    """Corner block: three lattice panels per floor, and a plainer strip with vent slits next to the terraces."""
+    k, c = f.kit, f.c
+    lo, hi = sorted((side * AB3_LATTICE_LX, side * (AB3_HALF_LEN + 0.12)))
+    v = AB3_LATTICE_LY
+    z_bottom = min(f.ground(lo, v), f.ground(hi, v)) - 1.5
+    k.box((lo, hi, v, 0.5), z_bottom, f.z_top, c["wall"])
+    a, b, mid = (lo, v), (hi, v), (hi - lo) / 2.0
+    for n in range(4):
+        z = f.floor(n) + f.step * 0.46
+        for d in (mid - 2.95, mid, mid + 2.95):
+            k.strip(a, b, d - 1.3, d + 1.3, z, z + 1.45, c["lattice_dark"], proud=0.03)
+            for i in range(9):  # open terracotta blocks read as an upright weave from the road
+                e = d - 1.3 + 2.6 * (i + 0.5) / 9
+                k.strip(a, b, e - 0.09, e + 0.09, z, z + 1.45, c["lattice"], proud=0.05)
+            for i in range(4):
+                e = z + 1.45 * (i + 0.5) / 4
+                k.strip(a, b, d - 1.3, d + 1.3, e - 0.07, e + 0.07, c["lattice"], proud=0.06)
+
+    # vent strip between the lattice part and the terraces
+    s0, s1 = sorted((side * AB3_RECESS_LX, side * AB3_LATTICE_LX))
+    k.box((s0, s1, -0.12, 0.3), z_bottom, f.z_top, c["wall"])
+    inner = side * AB3_RECESS_LX
+    for n in range(4):
+        z = f.floor(n + 1)
+        k.strip((s0, -0.12), (s1, -0.12), 0.55, 2.55, z - 1.05, z - 0.55, c["vent"], proud=0.04)
+        if n in (1, 2):
+            f.tile_skirt(s0, s1, -0.12, z + 0.2, 1.2, 0.55, ends="s" if side > 0 else "n")
+            f.side_skirt(inner, -0.12, 6.0 if n == 2 else 3.4, z + 0.2, 1.2, 0.55, -side, wrap=1.2)
+    # salmon pilaster on the face towards the terraces
+    wall = ((inner, 9.5), (inner, 0.0)) if side > 0 else ((inner, 0.0), (inner, 9.5))
+    d0, d1 = (5.0, 5.55) if side > 0 else (3.95, 4.5)
+    k.strip(*wall, d0, d1, f.floor(2), f.z_top, c["salmon"], proud=0.08)
+
+    # roof edge: skirt, gablet and parapet (the long sides get theirs with the side elevations)
+    outer = "n" if side > 0 else "s"
+    f.tile_skirt(lo, hi, v, f.z_top + 0.35, 1.35, 0.65, ends=outer)
+    f.tile_skirt(s0, s1, -0.12, f.z_top + 0.35, 1.35, 0.65, ends="s" if side > 0 else "n")
+    f.side_skirt(inner, -0.12, AB3_TERRACE_LY, f.z_top + 0.35, 1.35, 0.65, -side, wrap=1.35)
+    f.gablet((lo + hi) / 2.0, v - 1.4, f.z_top - 0.22, 0.95, 0.95, 1.4)
+    k.box((min(s0, lo), max(s1, hi), v + 0.02, 0.5), f.z_top - 0.05, f.z_top + 0.35, c["wall"])
+    f.parapet((lo, v), (hi, v), f.z_top + 0.35)
+    f.parapet((s0, -0.12), (s1, -0.12), f.z_top + 0.35)
+    f.parapet(wall[0], wall[1], f.z_top + 0.35, posts=False)
+
+
+def _terraces(f: _Front, side: float) -> None:
+    """Three terraces stepping back between the tower and the end block, each with a tiled edge and a parapet."""
+    k, c = f.kit, f.c
+    u0, u1 = sorted((side * AB3_TOWER_HX, side * AB3_RECESS_LX))
+    back = AB3_TERRACE_LY + 0.1
+    for n, v in enumerate(AB3_TERRACE_STEPS):
+        z0 = f.floor(n) if n else min(f.ground(u0, v), f.ground(u1, v)) - 1.0
+        z1 = f.floor(n + 1)
+        a, b, length = (u0, v), (u1, v), u1 - u0
+        k.box((u0, u1, v, back), z0, z1, c["wall"], srgb_hex_to_linear_rgba("#C9C2B6"))
+        if n:  # open corridor behind the parapet of the terrace in front
+            for d in (length * 0.25, length * 0.75):
+                k.strip(a, b, d - 2.2, d + 2.2, z0 + 0.1, z1 - 0.55, c["recess"], proud=0.03)
+        f.tile_skirt(u0, u1, v, z1 + 0.1, 1.5, 0.75)
+        f.gablet((u0 + u1) / 2.0, v - 1.55, z1 - 0.55, 0.95, 0.95, 1.5)
+        f.parapet(a, b, z1 + 0.1)
+    # top floor: the corridor wall at the back, under the main eave
+    a, b = (u0, AB3_TERRACE_LY), (u1, AB3_TERRACE_LY)
+    f.tile_skirt(u0, u1, AB3_TERRACE_LY, f.z_top + 0.35, 2.4, 0.8)
+    f.gablet((u0 + u1) / 2.0, AB3_TERRACE_LY - 2.45, f.z_top - 0.4, 0.95, 0.95, 2.0)
+    k.strip(a, b, 0.0, u1 - u0, f.z_top - 0.1, f.z_top + 0.35, c["wall"])
+    f.parapet(a, b, f.z_top + 0.35)
+
+
+def _porch(f: _Front, side: float, signs: dict) -> None:
+    """Entrance porch: two fluted columns, tiled roof with a gablet, and the maroon school sign on the parapet."""
+    k, c = f.kit, f.c
+    u, hx, v_front, v_back = side * AB3_PORCH_LX, AB3_PORCH_HX, -6.0, AB3_TERRACE_STEPS[0]
+    z_eave = f.floor(1) - 0.3
+    z_floor = f.ground(u, -3.5) + 0.2
+    k.strip((u - hx, v_back), (u + hx, v_back), 0.5, 2 * hx - 0.5, z_floor, z_eave - 0.25, c["recess"], proud=0.04)
+    for du in (-hx + 0.35, hx - 0.35):
+        x, v, g = u + du, v_front + 0.75, f.ground(u + du, v_front + 0.75)
+        k.box((x - 0.46, x + 0.46, v - 0.46, v + 0.46), g - 0.6, g + 0.75, c["white"])
+        k.box((x - 0.3, x + 0.3, v - 0.3, v + 0.3), g + 0.75, z_eave - 0.3, c["white"])
+        for n in (-0.13, 0.0, 0.13):
+            k.strip((x - 0.3, v - 0.3), (x + 0.3, v - 0.3), 0.3 + n - 0.025, 0.3 + n + 0.025, g + 1.0, z_eave - 0.5,
+                    c["soffit"], proud=0.02)
+        k.box((x - 0.42, x + 0.42, v - 0.42, v + 0.42), z_eave - 0.3, z_eave, c["white"])
+    # roof: front and side slopes up to the parapet
+    base = (u - hx - 0.8, u + hx + 0.8, v_front - 0.3, v_back)
+    top = (u - hx, u + hx, -3.6, v_back)
+    z_roof = z_eave + 1.1
+    for wall in ("s", "e", "w"):
+        (a, b), (d, e) = _rect_edge(base, wall), _rect_edge(top, wall)
+        k.quad([(*a, z_eave), (*b, z_eave), (*e, z_roof), (*d, z_roof)], c["tile"])
+        k.quad([(*a, z_eave - 0.18), (*b, z_eave - 0.18), (*b, z_eave), (*a, z_eave)], c["white"])
+    k.quad([(base[0], base[3], z_eave - 0.18), (base[1], base[3], z_eave - 0.18), (base[1], base[2], z_eave - 0.18),
+            (base[0], base[2], z_eave - 0.18)], c["soffit"])
+    k.flat(top, z_roof, srgb_hex_to_linear_rgba("#C9C2B6"))
+    f.gablet(u, base[2] - 0.05, z_eave + 0.02, 1.0, 1.05, 2.4)
+    v = top[2]
+    f.parapet((top[0], v), (top[1], v), z_roof - 0.05, 1.25)
+    f.parapet((top[1], v), (top[1], v_back), z_roof - 0.05, 1.25, posts=False)
+    f.parapet((top[0], v_back), (top[0], v), z_roof - 0.05, 1.25, posts=False)
+
+    z = z_roof + 0.02
+    face = v - 0.16
+    if side > 0:  # Computer Science and Engineering, School of Computing
+        k.box((u - 2.0, u + 2.0, face, v), z, z + 1.95, c["sign"])
+        f.letters(signs, "amrita", u + 0.2, face - 0.02, z + 1.3, 0.36, 2.4)
+        f.letters(signs, "cse", u, face - 0.02, z + 0.86, 0.17, 3.6)
+        f.letters(signs, "computing", u, face - 0.02, z + 0.4, 0.29, 3.6)
+    else:
+        k.box((u - 3.1, u + 3.1, face, v), z, z + 1.5, c["sign"])
+        f.letters(signs, "amrita", u - 1.7, face - 0.02, z + 0.62, 0.4, 2.3)
+        k.strip((u - 3.1, face), (u + 3.1, face), 2.72, 2.75, z + 0.35, z + 1.2, c["white"], proud=0.02)
+        f.letters(signs, "international", u + 1.35, face - 0.02, z + 0.84, 0.33, 3.0)
+        f.letters(signs, "law", u + 1.35, face - 0.02, z + 0.36, 0.33, 3.0)
+
+
+def _rect_edge(rect: tuple[float, float, float, float], side: str) -> tuple[tuple[float, float], tuple[float, float]]:
+    u0, u1, v0, v1 = rect
+    return {"s": ((u0, v0), (u1, v0)), "e": ((u1, v0), (u1, v1)), "w": ((u0, v1), (u0, v0))}[side]
 
 
 def append_playground_bleachers_and_goals(
