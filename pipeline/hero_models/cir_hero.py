@@ -100,6 +100,7 @@ def build_cir(
     for a, b in zip(well, well[1:] + well[:1]):
         _wall(kit, a, b, z_floor, z_floor, z_roof, front_block=False, parapet_back=False)
     kit.polygon(ring, [well], z_roof, color("cir_roof"))
+    _eaves(kit, ring, z_roof)
     _vault(kit, z_roof)
     _roof_plant(kit, z_roof)
     _front_block(kit, z_bottom, z_floor, terrain)
@@ -133,6 +134,9 @@ def _wall(
     kit.strip(a, b, 0.0, length, z_bottom, z_top - 0.2, color("cir_pink"))
     kit.strip(a, b, 0.0, length, z_bottom, z_floor + 0.5, color("cir_step"), proud=0.06)  # plinth
     kit.strip(a, b, 0.0, length, z_top - 0.2, z_top, color("cir_line"))
+    if parapet_back:  # deep pink piers at every corner
+        for d0, d1 in ((0.0, 1.1), (length - 1.1, length)):
+            kit.strip(a, b, d0, d1, z_floor + 0.5, z_roof + 0.1, color("cir_accent"), proud=0.05)
     if parapet_back:
         kit.strip(b, a, 0.0, length, z_roof, z_top, color("cir_pink", 0.85), proud=PARAPET_THICK_M)
         tu, tv = (b[0] - a[0]) / length, (b[1] - a[1]) / length
@@ -161,6 +165,26 @@ def _wall(
                     p = along_segment(a, b, dd, 0.5)
                     kit.box((p[0] - 0.4, p[0] + 0.4, p[1] - 0.4, p[1] + 0.4), lo - 1.1, lo - 0.3,
                             color("cir_ac"), color("cir_ac", 0.9))
+
+
+def _eaves(kit: Kit, ring: list[tuple[float, float]], z_roof: float) -> None:
+    """Weathered sloping eave round the roof edge with a salmon underside, as in the front photo."""
+    reach, n = 1.15, len(ring)
+    outer = []
+    for i in range(n):  # corners pushed out along both walls (every corner is a right angle)
+        prev, here, nxt = ring[i - 1], ring[i], ring[(i + 1) % n]
+        out = [0.0, 0.0]
+        for p, q in ((prev, here), (here, nxt)):
+            length = math.dist(p, q)
+            out[0] += (q[1] - p[1]) / length * reach
+            out[1] -= (q[0] - p[0]) / length * reach
+        outer.append((here[0] + out[0], here[1] + out[1]))
+    z_in, z_out = z_roof + PARAPET_M + 0.02, z_roof + 0.12
+    for i in range(n):
+        j = (i + 1) % n
+        kit.quad([(*outer[i], z_out), (*outer[j], z_out), (*ring[j], z_in), (*ring[i], z_in)], color("cir_eave"))
+        kit.quad([(*ring[i], z_out - 0.12), (*ring[j], z_out - 0.12), (*outer[j], z_out - 0.12), (*outer[i], z_out - 0.12)], color("cir_soffit"))
+        kit.quad([(*outer[i], z_out - 0.12), (*outer[j], z_out - 0.12), (*outer[j], z_out), (*outer[i], z_out)], color("cir_cream"))
 
 
 def _vault(kit: Kit, z_roof: float) -> None:

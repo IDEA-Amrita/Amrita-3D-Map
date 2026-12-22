@@ -1,4 +1,4 @@
-"""Traces the AB-3 porch signs into `data/ab3_lettering.json` (same outline format as `gate_lettering.json`).
+"""Traces the AB-3 porch signs and the sports ground banner into `data/ab3_lettering.json` (same outline format as `gate_lettering.json`).
 
 Dev tool, run only when the wording changes: `pip install fonttools`, then
 `python pipeline/make_ab3_lettering.py <bold sans .ttf/.otf> <serif .ttf/.otf>`.
@@ -22,6 +22,9 @@ LINES = {
     "international": ("INTERNATIONAL", 0, 0.03),
     "law": ("SCHOOL OF LAW", 0, 0.03),
     "board": ("ACADEMIC BLOCK - III", 0, 0.04),
+    "ground1": ("See life as a game,", 0, 0.0),  # sports ground pavilion
+    "ground2": ("where every rise and", 0, 0.0),
+    "ground3": ("fall brings joy", 0, 0.0),
 }
 
 

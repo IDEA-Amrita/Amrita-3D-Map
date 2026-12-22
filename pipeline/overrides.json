@@ -90,6 +90,7 @@
     }
   },
   "exclude_ids": [
+    "overture/ce0284ca-a95",
     "overture/6084e881-52f",
     "way/380925382",
     "overture/891e4fd1-7da",
@@ -534,12 +535,18 @@
         "dining hall"
       ]
     },
+    "way/380829429": {
+      "name": "Kapila Bhavanam",
+      "subtitle": "Hostel",
+      "category": "hostel",
+      "tags": ["kapila", "kapila bhavanam", "hostel"]
+    },
     "overture/db73729f-7f9": {
       "name": "Amrita Guest House Annexe",
-      "subtitle": "3-Storey Transit Rooms & Visiting Parents' Accommodation",
+      "subtitle": "4-Storey Transit Rooms & Visiting Parents' Accommodation",
       "category": "hostel",
-      "floors": 3,
-      "height_m": 10.2,
+      "floors": 4,
+      "height_m": 13.6,
       "tags": [
         "guest house annexe",
         "guest house",

@@ -5,6 +5,7 @@ Works in any building-aligned (u, v) frame given by `to_xy`. Colours are written
 
 from __future__ import annotations
 
+import copy
 import math
 from typing import Any, Callable
 
@@ -31,11 +32,20 @@ class Site:
         self.kit = Kit(self.bm, self.bm.loops.layers.color.new("Color"), None, None, to_xy=to_xy)
         self.terrain, self.to_xy = terrain, to_xy
 
+    def at(self, to_xy: Callable[[float, float], tuple[float, float]]) -> Site:
+        """Same mesh, another frame."""
+        other = copy.copy(self)
+        other.kit, other.to_xy = copy.copy(self.kit), to_xy
+        other.kit.to_xy = to_xy
+        return other
+
     def ground(self, u: float, v: float) -> float:
         return self.terrain.sample(*self.to_xy(u, v))
 
     def sheet(self, outline: Polygon, lift: float, rgba: Any, cell: float = 3.0) -> None:
         """Flat-shaded surface that follows the ground, cut into `cell` squares."""
+        if outline.is_empty:
+            return
         u0, v0, u1, v1 = outline.bounds
         for i in range(math.ceil((u1 - u0) / cell)):
             for j in range(math.ceil((v1 - v0) / cell)):
@@ -47,6 +57,14 @@ class Site:
                     if not part.exterior.is_ccw:
                         ring.reverse()
                     self._fan(ring, lift, rgba)
+
+    def chequer(self, outline: Polygon, lift: float, a: Any, b: Any, cell: float) -> None:
+        """Paving in two alternating colours."""
+        u0, v0, u1, v1 = outline.bounds
+        for i in range(math.ceil((u1 - u0) / cell)):
+            for j in range(math.ceil((v1 - v0) / cell)):
+                square = box(u0 + i * cell, v0 + j * cell, u0 + (i + 1) * cell, v0 + (j + 1) * cell)
+                self.sheet(outline.intersection(square), lift, a if (i + j) % 2 else b, cell=cell)
 
     def _fan(self, ring: list, lift: float, rgba: Any) -> None:
         for tri in tessellate_polygon([[Vector((u, v, 0.0)) for u, v in ring]]):

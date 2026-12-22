@@ -1,16 +1,16 @@
 """Amrita Guest House (2026 Ettimadai architecture): main twin-courtyard rotunda complex,
-west covered breezeway & dining/kitchen annex, and north 3-storey Guest House Annexe.
+west covered breezeway & dining/kitchen annex, and north 4-storey Guest House Annexe.
 
 Ground truth sources:
 - Satellite (`pipeline/refs/guest_house_sat.jpg` / `gargi_guesthouse_sat.jpg`): twin open internal
   courtyards (north with mature shade tree, south open lawn), central circular rotunda, east
   portico, raised NE/SE corner crowns, ~14m west covered breezeway to two-part dining annex, and
-  the tilted (+5.3 deg) U-shaped 3-storey Guest House Annexe north of the main building.
+  the tilted (+5.3 deg) U-shaped 4-storey Guest House Annexe north of the main building.
 - IRL exterior (`pipeline/refs/guest_house_irl.jpg`, `amrita.edu`, EasyTourz / P4Panorama 360 spheres):
   2-storey warm cream/ivory stucco, continuous sloping terracotta Mangalore-tile chajjas, white
   filigree balustrades, sculpted white kumbha porte-cochere pillars with east triangular mukhappu
-  pediment, conical rotunda roof with white double cornice & kalasha finial, and 3-storey cream
-  Guest House Annexe with terracotta window chajjas and east porte-cochere.
+  pediment, conical rotunda roof with white double cornice & kalasha finial, and the Guest
+  House Annexe (rebuilt from ground photos, Dec 2026).
 """
 
 from __future__ import annotations
@@ -20,8 +20,8 @@ from typing import Any
 
 import bmesh
 
-from .facade_kit import Kit, Rect, bay_centres
-from .geom_helpers import add_box_vc, add_cylinder_vc, add_hipped_roof_vc, srgb_hex_to_linear_rgba
+from .facade_kit import Kit, Rect, along_segment, bay_centres, edge_of, side_length
+from .geom_helpers import add_box_vc, add_cylinder_vc, add_hipped_roof_vc, as_seen, srgb_hex_to_linear_rgba
 
 HERO_GUEST_HOUSE_ID = "way/380829427"
 GUEST_HOUSE_DINING_EAST_ID = "overture/ad2c8b1e-452"
@@ -488,6 +488,13 @@ def _build_dining_west(
     return kit.world_pts
 
 
+_ANNEXE = {
+    "wall": "#E6CDBF", "band": "#CFA283", "tile": "#BE9C74", "tile_edge": "#9C7D5C", "plinth": "#CDAE98",
+    "terrace": "#A19C92", "white": "#EDEAE4", "column": "#DCE3E6", "ornament": "#CFDDE2", "door": "#3B2723",
+    "paving": "#8F8B84", "sunshade": "#B79B80", "ac": "#D9DBDA", "vent": "#5F5A55",
+}
+
+
 def _build_guest_house_annexe(
     bm: bmesh.types.BMesh,
     col_layer: Any,
@@ -497,7 +504,8 @@ def _build_guest_house_annexe(
     terrain: Any,
     offset_xyz: tuple[float, float, float],
 ) -> list[tuple[float, float, float]]:
-    """3-storey U-shaped Guest House Annexe (`overture/db73729f-7f9`) with open courtyard, curved east wing & porte-cochere."""
+    """4-storey peach Guest House Annexe (`overture/db73729f-7f9`): courtyard block, curved tile-skirted entrance
+    tower and a porch on white columns, from the owner's photos of 21 Dec 2026 (155548-155642)."""
     # Exact frame anchored to the south wall of the Overture footprint (+5.33 deg)
     origin = (-221.34, -94.37)
     ang = math.atan2(-92.06 + 94.37, -196.58 + 221.34)
@@ -507,75 +515,122 @@ def _build_guest_house_annexe(
     kit = Kit(bm, col_layer, win_lit_bm, win_dark_bm, offset_xyz, to_xy=to_xy)
     zs = [terrain.sample(*to_xy(u, v)) for u in (0.0, 14.0, 26.0) for v in (0.0, 12.0, 24.0)]
     z_bottom, z_floor = min(zs) - 1.5, max(zs) + 0.25
-    step = 3.4
-    z_eave = z_floor + 3 * step
+    floors, step = 4, 3.2
+    z_eave = z_floor + floors * step
+    c = {k: _rgba(as_seen(v)) for k, v in _ANNEXE.items()}
 
-    wall = _rgba(_WALL_CREAM)
-    white = _rgba(_WHITE_TRIM)
-    plinth = _rgba(_PLINTH_STONE)
-    terrace = _rgba(_ROOF_TERRACE)
-    chajja = _rgba(_TILE_CHAJJA)
-    court_floor = _rgba(_PORTE_PAVING)
-    dark = _rgba(_SHADOW_RECESS)
+    def window(a, b, d: float, half: float, lo: float, hi: float, panes: int = 2) -> None:
+        kit.strip(a, b, d - half - 0.08, d + half + 0.08, lo - 0.08, hi + 0.08, c["white"], proud=0.05)
+        for i in range(panes):
+            d0 = d - half + 2 * half * i / panes
+            kit.strip_window(a, b, d0 + 0.04, d0 + 2 * half / panes - 0.04, lo, hi, proud=0.1)
 
     # Courtyard ring bars in local (u, v): open courtyard at u in [7.2, 18.0], v in [8.5, 17.0]
     south_bar: Rect = (0.0, 25.0, 0.0, 8.5)
     west_bar: Rect = (0.0, 7.2, 8.5, 24.0)
     north_bar: Rect = (7.2, 24.5, 17.0, 24.0)
     east_bar: Rect = (18.0, 25.2, 8.5, 17.0)
-    east_wing: Rect = (25.2, 29.4, 9.8, 21.4)  # main east wing leading to curved bay
-
+    east_wing: Rect = (25.2, 29.4, 9.8, 21.4)
     for r in (south_bar, west_bar, north_bar, east_bar, east_wing):
-        kit.box(r, z_bottom, z_floor, plinth, plinth)
-        kit.box(r, z_floor, z_eave, wall, terrace)
-        _parapet(kit, r, z_eave, terrace, white, rim_h=0.52, rim_w=0.34)
+        kit.box(r, z_bottom, z_floor, c["plinth"], c["plinth"])
+        kit.box(r, z_floor, z_eave, c["wall"], c["terrace"])
+        _parapet(kit, r, z_eave, c["terrace"], c["wall"], rim_h=0.8, rim_w=0.22)
+    kit.box((7.2, 18.0, 8.5, 17.0), z_bottom, z_floor - 0.15, c["plinth"], c["paving"])
 
-    # Rounded semi-circular east bay matching satellite (center at u=29.2, v=15.6, radius=5.6)
-    eb_x, eb_y = to_xy(28.0, 15.6)
-    add_cylinder_vc(bm, col_layer, eb_x, eb_y, z_bottom, z_floor, 5.2, 5.2, 12, plinth, offset_xyz=offset_xyz)
-    add_cylinder_vc(bm, col_layer, eb_x, eb_y, z_floor, z_eave + 0.52, 5.0, 5.0, 12, wall, terrace, offset_xyz=offset_xyz)
-    for lv in range(3):
-        za = z_floor + lv * step
-        add_cylinder_vc(bm, col_layer, eb_x, eb_y, za + step - 0.28, za + step, 5.08, 5.08, 12, white, offset_xyz=offset_xyz)
-        add_cylinder_vc(bm, col_layer, eb_x, eb_y, za + step - 0.90, za + step - 0.34, 5.55, 5.02, 12, chajja, offset_xyz=offset_xyz)
-
-    # Open internal courtyard floor (not capped!)
-    kit.box((7.2, 18.0, 8.5, 17.0), z_bottom, z_floor - 0.15, plinth, court_floor)
-
-    # Horizontal moulded floor stringcourses & terracotta window chajjas (3 floors, matching EasyTourz sphere)
-    facade_sides: list[tuple[Rect, tuple[str, ...]]] = [
-        (south_bar, ("s", "e", "w")),
-        (west_bar, ("w",)),
-        (north_bar, ("n", "w")),
-        (east_wing, ("n", "s")),
-    ]
-    for r, sides in facade_sides:
-        _wing_windows(kit, r, sides, z_floor, 3, step=step, pitch=3.4, width=1.35, margin=1.2)
-        for s in sides:
-            length = (r[1] - r[0]) if s in ("s", "n") else (r[3] - r[2])
-            for lv in range(3):
+    # Room fronts: a white two-pane window under its own sunshade, a small vent beside it, some AC units
+    for r, sides in ((south_bar, "sw"), (west_bar, "w"), (north_bar, "n"), ((0.0, 7.2, 17.0, 24.0), "n")):
+        for side in sides:
+            a, b = edge_of(r, side)
+            length = side_length(r, side)
+            for lv in range(floors):
                 za = z_floor + lv * step
-                # Floor slab band + continuous ground-floor / individual window chajja accent
-                kit.panel(r, s, 0.0, length, za + step - 0.28, za + step, white, proud=0.04)
-                kit.shade(r, s, za + step - 0.92, za + step - 0.35, 0.55, chajja)
+                kit.strip(a, b, 0.0, length, za + step - 0.24, za + step, c["band"], proud=0.07)
+                rooms = max(1, round(length / 4.7))
+                for i in range(rooms):
+                    d = length * (i + 0.5) / rooms - 0.4
+                    window(a, b, d, 0.58, za + 0.95, za + 2.3)
+                    kit.strip(a, b, d + 1.15, d + 1.75, za + 1.65, za + 2.25, c["vent"], proud=0.04)
+                    p0, p1 = along_segment(a, b, d - 0.95, 0.0), along_segment(a, b, d + 0.95, 0.0)
+                    q0, q1 = along_segment(a, b, d - 0.95, 0.6), along_segment(a, b, d + 0.95, 0.6)
+                    kit.quad([(*q0, za + 2.45), (*q1, za + 2.45), (*p1, za + 2.62), (*p0, za + 2.62)], c["sunshade"])
+                    kit.quad([(*p0, za + 2.42), (*p1, za + 2.42), (*q1, za + 2.38), (*q0, za + 2.38)], c["sunshade"])
+                    kit.quad([(*q0, za + 2.38), (*q1, za + 2.38), (*q1, za + 2.45), (*q0, za + 2.45)], c["sunshade"])
+                    if (i + lv) % 3 == 1:
+                        m = along_segment(a, b, d + 1.35, 0.25)
+                        kit.box((m[0] - 0.36, m[0] + 0.36, m[1] - 0.25, m[1] + 0.25), za + 0.55, za + 1.15, c["ac"])
+    # Blank panelled walls either side of the tower
+    for a, b in (((25.0, 0.0), (25.0, 8.5)), ((24.5, 21.4), (24.5, 24.0))):
+        length = math.dist(a, b)
+        for lv in range(floors):
+            za = z_floor + lv * step
+            kit.strip(a, b, 0.0, length, za + step - 0.24, za + step, c["band"], proud=0.07)
 
-    # 3 small rooftop skylight/vent housings on South bar (visible on satellite)
-    for su in (6.0, 12.5, 19.0):
-        kit.box((su - 0.85, su + 0.85, 3.3, 5.0), z_eave + 0.5, z_eave + 1.05, white, dark)
+    # Entrance tower: curved shoulders, flat middle bay, a tiled skirt over every floor
+    cu, cv, radius = 28.0, 15.6, 5.2
+    front: Rect = (28.0, 33.6, 13.0, 18.2)
+    tx, ty = to_xy(cu, cv)
+    add_cylinder_vc(bm, col_layer, tx, ty, z_bottom, z_eave + 0.8, radius, radius, 20, c["wall"], c["terrace"], offset_xyz=offset_xyz)
+    kit.box(front, z_bottom, z_eave + 0.8, c["wall"], c["terrace"])
+    for lv in range(floors):
+        z1 = z_floor + (lv + 1) * step
+        add_cylinder_vc(bm, col_layer, tx, ty, z1 - 0.72, z1 - 0.08, radius + 0.75, radius + 0.04, 20, c["tile"], offset_xyz=offset_xyz)
+        add_cylinder_vc(bm, col_layer, tx, ty, z1 - 0.8, z1 - 0.72, radius + 0.75, radius + 0.75, 20, c["tile_edge"], offset_xyz=offset_xyz)
+        for side in ("e", "n", "s"):
+            kit.shade(front, side, z1 - 0.76, z1 - 0.08, 0.75, c["tile"])
+        if lv:
+            a, b = edge_of(front, "e")
+            window(a, b, 2.6, 1.15, z1 - step + 0.95, z1 - step + 2.25, panes=4)
+        for deg in (-62.0, -38.0, 38.0, 62.0):  # windows on the shoulders
+            t = math.radians(deg)
+            mu, mv = cu + (radius + 0.02) * math.cos(t), cv + (radius + 0.02) * math.sin(t)
+            du, dv = -math.sin(t) * 0.75, math.cos(t) * 0.75
+            window((mu - du, mv - dv), (mu + du, mv + dv), 0.75, 0.42, z1 - step + 0.95, z1 - step + 2.25)
 
-    # East 1-storey flat-roofed entrance porte-cochere (`overture/3267b8e2-dbd` zone, u in [32.4, 38.2], v in [12.4, 19.2])
-    porch: Rect = (32.4, 38.2, 12.4, 19.2)
-    porch_z0 = terrain.sample(*to_xy(35.3, 15.8)) + 0.24
-    porch_top = z_floor + 3.6
-    kit.box(porch, porch_z0 - 0.6, porch_z0 + 0.02, plinth, _rgba(_PORTE_PAVING))
-    kit.box(porch, porch_top, porch_top + 0.42, white, terrace)
-    _parapet(kit, porch, porch_top + 0.42, terrace, white, rim_h=0.35, rim_w=0.30)
-    # Paired white square columns on terracotta plinths (matching EasyTourz Annexe sphere)
-    for pu in (32.9, 37.7):
-        for pv in (12.9, 18.7):
-            kit.box((pu - 0.28, pu + 0.28, pv - 0.28, pv + 0.28), porch_z0, porch_z0 + 0.55, _rgba(_TILE_TERRACOTTA), white)
-            kit.box((pu - 0.22, pu + 0.22, pv - 0.22, pv + 0.22), porch_z0 + 0.55, porch_top, white, white)
+    # Ground-floor entrance bay under the porch, with its balcony above and the big carved door
+    entry: Rect = (33.6, 35.6, 12.4, 18.8)
+    kit.box(entry, z_bottom, z_floor + step - 0.1, c["wall"], c["terrace"])
+    for side in ("e", "n", "s"):
+        kit.shade(entry, side, z_floor + step - 0.75, z_floor + step - 0.05, 0.7, c["tile"])
+    _parapet(kit, entry, z_floor + step - 0.1, c["terrace"], c["wall"], rim_h=0.85, rim_w=0.18)
+    a, b = edge_of(entry, "e")
+    kit.strip(a, b, 1.7, 4.7, z_floor, z_floor + 2.35, c["band"], proud=0.05)
+    kit.strip(a, b, 1.85, 4.55, z_floor, z_floor + 2.25, c["door"], proud=0.1)
+    kit.strip(a, b, 3.17, 3.23, z_floor, z_floor + 2.25, c["band"], proud=0.13)
 
+    # Flat-roofed porch on four fluted white columns
+    porch: Rect = (36.6, 42.6, 11.8, 19.4)
+    ground = max(terrain.sample(*to_xy(u, v)) for u in porch[:2] for v in porch[2:]) + 0.24
+    top = z_floor + 3.3
+    kit.box(porch, ground - 1.2, ground + 0.04, c["paving"])
+    kit.box((35.6, 36.9, 13.6, 17.6), ground - 0.8, z_floor - 0.05, c["plinth"], c["band"])
+    kit.box(porch, top, top + 1.25, c["wall"], c["terrace"])
+    under = [(u, v, top - 0.02) for u, v in ((porch[0], porch[3]), (porch[1], porch[3]), (porch[1], porch[2]), (porch[0], porch[2]))]
+    kit.quad(under, c["white"])
+    for side in ("n", "e", "s", "w"):
+        a, b = edge_of(porch, side)
+        length = side_length(porch, side)
+        for z0, z1 in ((0.0, 0.16), (1.09, 1.25)):
+            kit.strip(a, b, 0.0, length, top + z0, top + z1, c["band"], proud=0.09)
+        for d0 in (0.0, length - 0.5):
+            kit.strip(a, b, d0, d0 + 0.5, top + 0.16, top + 1.09, c["band"], proud=0.06)
+        if side == "w":
+            continue
+        for i in range(9):  # white scrollwork crest
+            t0, t1 = math.pi * i / 9, math.pi * (i + 1) / 9
+            r0, r1 = (0.95 if i % 2 else 0.75), (0.75 if i % 2 else 0.95)
+            tri = [(length / 2, 0.18), (length / 2 + r0 * math.cos(t0) * 1.25, 0.18 + r0 * math.sin(t0)),
+                   (length / 2 + r1 * math.cos(t1) * 1.25, 0.18 + r1 * math.sin(t1))]
+            kit.tri([(*along_segment(a, b, d, 0.12), top + h) for d, h in tri], c["ornament"])
+    for u in (porch[0] + 0.55, porch[1] - 0.55):
+        for v in (porch[2] + 0.55, porch[3] - 0.55):
+            kit.box((u - 0.46, u + 0.46, v - 0.46, v + 0.46), ground, ground + 0.18, c["band"])
+            kit.box((u - 0.36, u + 0.36, v - 0.36, v + 0.36), ground + 0.18, ground + 0.95, c["band"], c["white"])
+            wx, wy = to_xy(u, v)
+            add_cylinder_vc(bm, col_layer, wx, wy, ground + 0.95, top - 0.35, 0.29, 0.25, 10, c["column"], offset_xyz=offset_xyz)
+            kit.box((u - 0.34, u + 0.34, v - 0.34, v + 0.34), top - 0.35, top, c["column"])
+
+    for su in (6.0, 12.5, 19.0):  # rooftop vents seen in satellite view
+        kit.box((su - 0.85, su + 0.85, 3.3, 5.0), z_eave + 0.1, z_eave + 0.7, c["white"], c["vent"])
     return kit.world_pts
 
 

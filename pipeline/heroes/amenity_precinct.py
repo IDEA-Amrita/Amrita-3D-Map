@@ -27,7 +27,7 @@ from hero_models.geom_helpers import (
     srgb_hex_to_linear_rgba,
 )
 
-YARD_ASPHALT_HEX = "#52565D"
+YARD_ASPHALT_HEX = "#9EA4AB"  # shows as the same grey as the campus roads
 ASHRAM_ROAD_HEX = "#686E78"
 PAVER_HEX = "#B6B2AA"
 PAVER_TRIM_HEX = "#C27856"

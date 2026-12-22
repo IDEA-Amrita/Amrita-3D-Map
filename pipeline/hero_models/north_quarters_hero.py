@@ -70,10 +70,9 @@ NW_SHEDS: tuple[tuple[float, float, float, float, float, float, str, str], ...] 
     (-104.80, 515.50, 2.95, 11.20, 2.00, 2.7, "#5C8375", "gable_y"),
     # Missing dark-green-roofed upper-NW foothill hall
     (-391.50, 617.50, 27.00, 14.50, 0.0, 4.8, "#3B6850", "hall_green"),
-    # Long green/slate shed SE of AB-3 (overture/dc9ea57a-2db)
-    (-260.09, 356.02, 13.92, 3.30, 1.04, 2.7, "#667F76", "gable_x"),
-    # Small pump kiosk adjacent to the SE AB-3 shed (visible in pool_ab3_sat.jpg)
-    (-250.40, 357.00, 3.10, 3.00, 1.0, 2.5, "#CBC7BE", "flat"),
+    # Small red-roofed hut south-east of AB-3 and the flat kiosk beside it (Google satellite, Dec 2026)
+    (-261.90, 353.20, 8.40, 6.60, 2.0, 2.7, "#C77F6E", "hipped"),
+    (-257.00, 362.60, 3.90, 3.40, 2.0, 2.5, "#CBC7BE", "flat"),
     # Small SW pump hut south-west of AB-3 (overture/f1e06e5f-d91)
     (-312.89, 352.49, 4.36, 4.99, 2.18, 2.6, "#B9B3A8", "utility_flat"),
 )
