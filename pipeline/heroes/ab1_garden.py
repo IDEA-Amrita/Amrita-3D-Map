@@ -28,6 +28,7 @@ LAWN_NORTH_Y = -273.0
 SOUTH_EDGE: tuple[float, float, float] = (202.0, -367.1, 0.0798)
 LAWN_OFFSET_M = 2.0
 LAWN_MAX_EDGE_M = 8.0
+LAWN_LAKE_EDGE_M = 0.9  # fine enough round the lake that no lawn facet rises through the water
 LAWN_STRIPE_M = 6.5
 LAWN_SHADES = ("#8DC63F", "#7AB534")
 
@@ -36,6 +37,20 @@ HEDGE_PROFILE: tuple[tuple[float, float], ...] = ((2.15, -0.2), (2.15, 0.45), (2
 HEDGE_SHADES = ("#5F9E2C", "#8CC845", "#7DBB3B", "#5F9E2C")
 HEDGE_SEGMENT_M = 7.5
 KERB_DASH_M = 3.0
+
+# Rounded bushes filling the planting strip between the kerb and the hedge (owner's marked map): from the path
+# mouths beside the fountain round both lobes of the forecourt and down both sides of the entry road.
+# In the photos the front is one continuous leafy hedge right behind the kerb, with rounded bushes behind it.
+LEAF_HEDGE_PROFILE: tuple[tuple[float, float], ...] = (  # (distance beyond the paving edge, height)
+    (0.62, -0.1), (0.5, 0.55), (0.72, 0.98), (1.3, 1.06), (1.86, 0.96), (2.05, 0.5), (1.95, -0.1),
+)
+LEAF_HEDGE_SHADES = ("#3F6E27", "#578B31", "#77A840", "#7DAF44", "#578B31", "#3F6E27")
+LEAF_HEDGE_STEP_M = 0.7
+BUSH_NORTH_Y = -284.5
+BUSH_ROWS: tuple[tuple[float, float, tuple[float, ...]], ...] = (  # (setback, spacing, radii)
+    (2.75, 1.5, (1.22, 1.08, 1.3, 1.14, 1.02)),
+)
+BUSH_SHADES = (("#3F7D28", "#5A9A34", "#78B544"), ("#4A8A2C", "#67A83A", "#86C24C"), ("#387326", "#528F30", "#6EAB3E"))
 
 # Topiary rows follow these stretches of paving edge (indices into the plaza ring), set back on the lawn
 TOPIARY_EDGES: tuple[tuple[int, int], ...] = ((3, 6), (17, 21))
@@ -52,7 +67,7 @@ TOPIARY: tuple[tuple[float, float, float], ...] = (
 BEDS: tuple[tuple[float, float, float, float, float, str], ...] = (
     (274.0, -326.8, 3.6, 1.5, 10.0, "#E5453C"), (284.5, -337.0, 4.6, 2.1, 70.0, "#F2A52B"),
     (266.0, -355.0, 3.8, 1.8, -15.0, "#E95C9C"), (226.5, -329.5, 3.2, 1.5, -35.0, "#F5D436"),
-    (213.0, -333.0, 4.4, 2.0, 80.0, "#E5453C"), (232.0, -354.5, 4.0, 1.8, 12.0, "#F2A52B"),
+    (224.5, -337.6, 3.4, 1.6, 20.0, "#E5453C"), (232.0, -354.5, 4.0, 1.8, 12.0, "#F2A52B"),
 )
 # Gaps in the hedges where the slab paths (laid by ab1_water_garden) meet the drive
 WEST_GAPS: tuple[tuple[float, float, float], ...] = (
@@ -119,6 +134,12 @@ def build_hero(context: dict[str, Any]) -> None:
         for sub in _split_edge_gaps(edge, gaps):
             garden.hedge([_offset(sub, d) for d, _ in HEDGE_PROFILE])
             garden.kerb(sub)
+            garden.leaf_hedge([p for p in _dense(sub, LEAF_HEDGE_STEP_M) if p[1] < BUSH_NORTH_Y])
+            for shift, (setback, spacing, radii) in enumerate(BUSH_ROWS):
+                for i, (x, y) in enumerate(_spaced(_offset(sub, setback), spacing)):
+                    radius = radii[i % len(radii)]
+                    if y < BUSH_NORTH_Y and not _on_path_mouth(x, y, radius, gaps):
+                        garden.bush(x, y, radius, i + shift)
     for first, last in TOPIARY_EDGES:
         row = _offset((ring + ring[:1])[first:last + 1], TOPIARY_SETBACK_M)
         for i, (x, y) in enumerate(_spaced(row, TOPIARY_SPACING_M)):
@@ -135,6 +156,15 @@ def build_hero(context: dict[str, Any]) -> None:
         (x, y, 1, (1.2, 1.65), BELT_SHADES[i % len(BELT_SHADES)]) for i, (x, y) in enumerate(BELT_SPOTS)
     )
     garden.finish(context["mat_body"])
+
+
+def _on_path_mouth(x: float, y: float, radius: float, gaps: tuple[tuple[float, float, float], ...]) -> bool:
+    """Whether a bush would spill onto a slab path close to where it opens onto the drive."""
+    from heroes.ab1_water_garden import PATH_HALF_M, PATHS, _segment_distance
+
+    if all(math.dist((x, y), gap[:2]) > 7.0 for gap in gaps):
+        return False
+    return any(_segment_distance(x, y, a, b) < PATH_HALF_M + radius for path in PATHS for a, b in zip(path, path[1:]))
 
 
 def _south_y(x: float) -> float:
@@ -252,6 +282,15 @@ def _offset(line: list[Point], distance: float) -> list[Point]:
     return out
 
 
+def _dense(line: list[Point], step: float) -> list[Point]:
+    """The same polyline with extra points so no leg is longer than `step`."""
+    out = [line[0]]
+    for a, b in zip(line, line[1:]):
+        n = max(1, math.ceil(math.dist(a, b) / step))
+        out.extend((a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(1, n + 1))
+    return out
+
+
 def _spaced(line: list[Point], spacing: float) -> list[Point]:
     """Points every `spacing` metres along a polyline."""
     out, carry = [], spacing / 2.0
@@ -288,10 +327,16 @@ class _Garden:
 
     def lawn(self, outline: list[Point]) -> None:
         """Draped lawn, split finely along slopes/embankments and shaded in mown stripes."""
+        from heroes.ab1_water_garden import STREAM
+
+        def by_lake(a: Point, b: Point, c: Point, reach: float) -> bool:
+            cx, cy = (a[0] + b[0] + c[0]) / 3.0, (a[1] + b[1] + c[1]) / 3.0
+            return any(math.hypot(cx - x, cy - y) < w * 1.2 + reach for x, y, w in STREAM)
 
         def split(a: Point, b: Point, c: Point) -> None:
             longest = max(math.dist(a, b), math.dist(b, c), math.dist(c, a))
-            if longest > 3.5:
+            wet = longest > LAWN_LAKE_EDGE_M and by_lake(a, b, c, 0.7 * longest)
+            if longest > 3.5 or wet:
                 for p, q, r in ((a, b, c), (b, c, a), (c, a, b)):
                     if math.dist(p, q) == longest:
                         mid = ((p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0)
@@ -299,7 +344,7 @@ class _Garden:
                             self.terrain.sample(*mid)
                             > 0.5 * (self.terrain.sample(*p) + self.terrain.sample(*q)) + 0.05
                         )
-                        if longest > LAWN_MAX_EDGE_M or mid_clear:
+                        if longest > LAWN_MAX_EDGE_M or mid_clear or wet:
                             split(p, mid, r)
                             split(mid, q, r)
                             return
@@ -368,6 +413,55 @@ class _Garden:
                 add_quad_vc(self.bm, self.col, loops[tier][i], loops[tier][j], loops[tier + 1][j], loops[tier + 1][i],
                             srgb_hex_to_linear_rgba(shade))
             add_tri_vc(self.bm, self.col, (loops[2][i], loops[2][j], apex), srgb_hex_to_linear_rgba("#9AD451"))
+
+    def leaf_hedge(self, edge: list[Point]) -> None:
+        """Continuous clipped hedge with an uneven leafy surface, following the paving edge."""
+        if len(edge) < 2:
+            return
+        rails = [_offset(edge, d) for d, _ in LEAF_HEDGE_PROFILE]
+        shades = [srgb_hex_to_linear_rgba(shade) for shade in LEAF_HEDGE_SHADES]
+        rings = []
+        for i in range(len(edge)):
+            ring = []
+            for k, (_, height) in enumerate(LEAF_HEDGE_PROFILE):
+                x, y = rails[k][i]
+                wobble = math.sin(i * 2.39996 + k * 1.7) * 0.5 + math.sin(i * 0.9 + k * 4.1) * 0.5
+                lift = height + (0.09 * wobble if height > 0.0 else 0.0)
+                ring.append(self.bm.verts.new((x + 0.05 * wobble, y - 0.05 * wobble, self.terrain.sample(x, y) + lift)))
+            rings.append(ring)
+        for near, far in zip(rings, rings[1:]):
+            for k, shade in enumerate(shades):
+                add_quad_vc(self.bm, self.col, far[k], near[k], near[k + 1], far[k + 1], shade)
+        for ring in (rings[0], rings[-1][::-1]):
+            for k in range(1, len(ring) - 1):
+                add_tri_vc(self.bm, self.col, (ring[0], ring[k + 1], ring[k]), shades[1])
+
+    def bush(self, x: float, y: float, radius: float, index: int) -> None:
+        """Full leafy bush: a faceted dome, turned and shaded by `index` so a row does not look stamped."""
+        sides, turn = 6, index * 2.39996  # golden angle
+        low, mid, top = BUSH_SHADES[index % len(BUSH_SHADES)]
+        ground = self.terrain.sample(x, y)
+        loops = []
+        for tier, (spread, height) in enumerate(((0.8, 0.0), (1.0, 0.6), (0.68, 1.15))):
+            loop = []
+            for i in range(sides):
+                angle = turn + 2.0 * math.pi * (i + 0.5 * (tier % 2)) / sides
+                px, py = x + radius * spread * math.cos(angle), y + radius * spread * math.sin(angle)
+                z = self.terrain.sample(px, py) - 0.1 if tier == 0 else ground + radius * height
+                loop.append(self.bm.verts.new((px, py, z)))
+            loops.append(loop)
+        apex = self.bm.verts.new((x, y, ground + radius * 1.4))
+        shades = [srgb_hex_to_linear_rgba(shade) for shade in (low, mid, top)]
+        for i in range(sides):
+            j = (i + 1) % sides
+            # tiers are staggered by half a step, so each band is a zigzag of triangles
+            a, b = loops[0], loops[1]
+            add_tri_vc(self.bm, self.col, (a[i], a[j], b[i]), shades[0])
+            add_tri_vc(self.bm, self.col, (a[j], b[j], b[i]), shades[0])
+            a, b = loops[1], loops[2]
+            add_tri_vc(self.bm, self.col, (a[i], b[j], b[i]), shades[1])
+            add_tri_vc(self.bm, self.col, (a[i], a[j], b[j]), shades[1])
+            add_tri_vc(self.bm, self.col, (b[i], b[j], apex), shades[2])
 
     def bed(self, cx: float, cy: float, half_len: float, half_wid: float, angle: float, flower: str) -> None:
         """Oval red-earth bed filled with low flowering clumps."""

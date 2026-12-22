@@ -1,7 +1,8 @@
 """AB-1's front-facing wing walls, from the owner's Dec 2026 photos and videos.
 
-Every bay is a wide two-mullion window under its own projecting white sunshade, between salmon pilasters that
-rise above the parapet and carry a terracotta cap. The road-facing end of the west arm has a painted mural on its
+Long walls: a pair of windows in every bay under a boxed white ledge with a salmon lip, between slim salmon
+pilasters, topped by one projecting parapet box per bay with a terracotta cap. The short wing ends beside the
+tower are plain white with three single windows a floor and a full-height salmon panel at the tower. The road-facing end of the west arm has a painted mural on its
 ground floor. Only walls seen in that footage are dressed; the back and the courtyards keep the generic windows.
 """
 
@@ -16,17 +17,20 @@ from .geom_helpers import add_quad_vc, srgb_hex_to_linear_rgba
 
 Point = tuple[float, float]
 
-PILASTER_HEX = "#EBB590"
-CAP_HEX = "#D08562"
-SHADE_HEX = "#F4F0E6"
-SHADE_LIP_HEX = "#DDA783"
-FRAME_HEX = "#EFEBE0"
-WALL_HEX = "#F1ECDF"
+PILASTER_HEX = "#EFC8B2"
+CAP_HEX = "#CF8C6E"
+SHADE_HEX = "#FCFAF6"
+SHADE_LIP_HEX = "#EFC8B2"
+FRAME_HEX = "#57504A"
+VENT_HEX = "#6E675E"
+WALL_HEX = "#FAF8F4"
 MURAL_SKY_HEX = "#E8F2DC"
 MURAL_HILL_HEX = "#8DB58A"
 MURAL_INK_HEX = "#37474F"
 
-BAY_PITCH_M = 3.3
+BAY_PITCH_M = 3.6
+WING_END_REACH_M = 22.0  # walls centred this close to the tower axis are the plain wing ends
+TOWER_PANEL_M = 1.9
 END_MARGIN_M = 0.45
 TOWER_AXIS_X = 246.8
 TOWER_CLEAR_HX = 14.5
@@ -66,7 +70,7 @@ def append_ab1_front_facade(
     step = (z_eave - z_plinth) / floors
     pilaster, cap = srgb_hex_to_linear_rgba(PILASTER_HEX), srgb_hex_to_linear_rgba(CAP_HEX)
     shade, lip = srgb_hex_to_linear_rgba(SHADE_HEX), srgb_hex_to_linear_rgba(SHADE_LIP_HEX)
-    frame = srgb_hex_to_linear_rgba(FRAME_HEX)
+    frame, vent = srgb_hex_to_linear_rgba(FRAME_HEX), srgb_hex_to_linear_rgba(VENT_HEX)
 
     for index, (a, b) in enumerate(zip(ring, ring[1:] + ring[:1])):
         length = math.dist(a, b)
@@ -107,28 +111,72 @@ def append_ab1_front_facade(
         if z_plinth - low > 0.3:  # the wall runs down to the ground instead of standing on a tall grey base
             panel(0.0, length, low - 0.3, z_plinth, 0.02, srgb_hex_to_linear_rgba(WALL_HEX))
 
+        flip = _turns_left(a, b, nx, ny)
+
+        def window(u: float, half: float, z0: float, z1: float, lit: bool) -> None:
+            """Dark-framed window with a centre bar and a white sill."""
+            panel(u - half - 0.07, u + half + 0.07, z0 - 0.07, z1 + 0.07, 0.045, frame)
+            _glass(win_lit_bm if lit else win_dark_bm, world, u - half, u + half, z0, z1, flip)
+            panel(u - 0.035, u + 0.035, z0, z1, 0.09, frame)
+
+        if abs(0.5 * (a[0] + b[0]) - TOWER_AXIS_X) < WING_END_REACH_M:
+            _wing_end(a, b, length, floors, step, z_plinth, z_top, min(low, z_plinth) - 0.3, ground, index,
+                      panel, slab, window, (pilaster, cap, shade, lip))
+            continue
+
         for floor in range(floors):
             base = z_plinth + floor * step
-            z0, z1 = base + step * 0.28, base + step * 0.72
+            z0, z1 = base + step * 0.27, base + step * 0.66
             if mural and floor == 0:
                 _paint_mural(panel, END_MARGIN_M, length - END_MARGIN_M, low + 0.9, base + step * 0.92)
             if z0 < ground + 0.1:
                 continue
             for bay in range(bays):
                 u = END_MARGIN_M + (bay + 0.5) * pitch
-                half = 0.5 * pitch - 0.48
-                lit = (index * 11 + floor * 37 + bay * 19) % 10 < 6
-                _glass(win_lit_bm if lit else win_dark_bm, world, u - half, u + half, z0, z1,
-                       _turns_left(a, b, nx, ny))
-                for offset in (-half / 3.0, half / 3.0):
-                    panel(u + offset - 0.05, u + offset + 0.05, z0, z1, 0.09, frame)
-                panel(u - half - 0.08, u + half + 0.08, z0 - 0.14, z0, 0.11, frame)
-                slab(u - half - 0.22, u + half + 0.22, z1 + 0.10, z1 + 0.24, 0.62, shade, lip)
+                edge = 0.5 * pitch - 0.16
+                for side in (-1.0, 1.0):
+                    lit = (index * 11 + floor * 37 + bay * 19 + (side > 0) * 7) % 10 < 6
+                    window(u + side * pitch * 0.215, pitch * 0.165, z0, z1, lit)
+                # white ledge below, boxed spandrel with a salmon lip above
+                slab(u - edge, u + edge, z0 - 0.26, z0 - 0.1, 0.3, shade, shade)
+                slab(u - edge, u + edge, z1 + 0.1, z1 + 0.22, 0.62, lip, lip)
+                slab(u - edge, u + edge, z1 + 0.22, base + step * 1.02, 0.42, shade, shade)
+                panel(u - 0.2, u + 0.2, base + step * 0.88, base + step * 0.91, 0.43, vent)
 
+        for bay in range(bays):  # parapet: one box per bay
+            u, edge = END_MARGIN_M + (bay + 0.5) * pitch, 0.5 * pitch - 0.1
+            slab(u - edge, u + edge, z_eave - 0.1, z_top + 0.3, 0.6, shade, shade)
+            slab(u - edge - 0.06, u + edge + 0.06, z_top + 0.3, z_top + 0.46, 0.72, cap, cap)
         for k in range(bays + 1):
             u = END_MARGIN_M + k * pitch
-            slab(u - 0.18, u + 0.18, min(low, z_plinth) - 0.3, z_top + 0.45, 0.22, cap, pilaster)
-            slab(u - 0.26, u + 0.26, z_top + 0.45, z_top + 0.6, 0.3, cap, cap)
+            slab(u - 0.16, u + 0.16, min(low, z_plinth) - 0.3, z_top + 0.3, 0.5, pilaster, pilaster)
+
+
+def _wing_end(a, b, length, floors, step, z_plinth, z_top, foot, ground, index, panel, slab, window, colours) -> None:
+    """Plain wing end beside the tower: salmon tower panel, corner pilaster, floor bands, three windows a floor."""
+    pilaster, cap, shade, lip = colours
+    tower_at_start = abs(a[0] - TOWER_AXIS_X) < abs(b[0] - TOWER_AXIS_X)
+
+    def along(d: float) -> float:
+        """Distance from the tower end, as a position along the wall."""
+        return d if tower_at_start else length - d
+
+    def span(d0: float, d1: float) -> tuple[float, float]:
+        u0, u1 = along(d0), along(d1)
+        return (min(u0, u1), max(u0, u1))
+
+    slab(*span(0.0, TOWER_PANEL_M), foot, z_top + 0.05, 0.12, pilaster, pilaster)
+    slab(*span(length - 0.55, length), foot, z_top + 0.05, 0.14, pilaster, pilaster)
+    clear = length - TOWER_PANEL_M - 0.55
+    for floor in range(floors):
+        base = z_plinth + floor * step
+        slab(*span(TOWER_PANEL_M, length - 0.55), base + step * 0.92, base + step * 1.0, 0.16, lip, lip)
+        z0, z1 = base + step * 0.27, base + step * 0.66
+        if z0 < ground + 0.1:
+            continue
+        for k in range(3):
+            window(along(TOWER_PANEL_M + clear * (k + 0.5) / 3.0), 0.62, z0, z1, (index * 7 + floor * 5 + k * 3) % 10 < 6)
+    slab(0.0, length, z_plinth + floors * step - 0.02, z_top + 0.2, 0.3, cap, cap)
 
 
 def _turns_left(a: Point, b: Point, nx: float, ny: float) -> bool:

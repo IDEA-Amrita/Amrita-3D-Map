@@ -150,8 +150,8 @@ PALETTE: dict[str, str] = {
     "ab3_orange_trim": "#F2EEE7",
     "roof_ab3_slab": "#A9A69F",
     "roof_ab1_concrete": "#D3CBBD",
-    "ab1_cornice_trim": "#BFA185",
-    "ab1_band_trim": "#D2BEA6",
+    "ab1_cornice_trim": "#CF8C6E",
+    "ab1_band_trim": "#EFC8B2",
     "amh_band_orange": "#E08A5E",
     "roof_amh_slab": "#B9B4AA",
     # Roofs (Mangalore terracotta vs slate)
@@ -2853,6 +2853,8 @@ def _append_amrita_building(
     ox, oy, oz = offset_xyz
     outer_ring = rings[0]
 
+    if fid == HERO_AB1_ID:
+        wall_hex = ab1_facade.WALL_HEX  # painted white in the owner's photos
     c_wall = srgb_hex_to_linear_rgba(wall_hex)
     c_plinth = srgb_hex_to_linear_rgba(wall_hex, scale=0.83)
     c_coping = srgb_hex_to_linear_rgba(PALETTE["parapet_coping"])
