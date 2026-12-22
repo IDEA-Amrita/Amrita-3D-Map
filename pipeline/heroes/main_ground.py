@@ -16,15 +16,14 @@ Generates:
    lanes, long jump runway & sand pit, regulation football pitch with twin full goals + two
    cross-pitch training goals, West cricket square + NW practice nets, NW square awards podium,
    and NW lattice floodlight/mast tower.
-3. East Descending Embankment: 6-tier white/pale-concrete stepped spectator gallery with vertical
+3. East Descending Embankment: 8-tier white stepped spectator gallery with four terracotta
    stair aisles, SE stone-masonry retaining wing + stepped access entrance, crest parapet wall,
    NE team dugout, shaded red-earth top promenade with 8 concrete spectator benches & plinth
    lamps, concrete slab sidewalk along Play Ground Rd, SE chain-link ball-stop fence + directional
    signboards.
 4. North Descending Embankment: 5-tier stepped pale concrete spectator/retaining gallery with 2
    stair flights and crest parapet/walkway along North Play Ground Rd.
-5. South Pavilion Side: 2-storey terracotta-roofed covered Sports Pavilion (`(321.5, -87.2)`) on a
-   stepped podium + South D-curve covered team dugout.
+5. South side: see `main_ground_pavilion.py`.
 6. East Labs Precinct Frontage & Trees: paved concrete & terracotta-tiled forecourts linking Play
    Ground Rd east curb cleanly to Aerospace Hangar, Lab 2 Mechanical, and South Block, slender
    pale-teal rear covered shed, plus dense `Oushadha vanam`, East promenade, East Lab frontage,
@@ -45,11 +44,18 @@ from hero_models.geom_helpers import (
     add_gabled_roof_vc,
     add_quad_vc,
     add_tri_vc,
+    as_seen,
     local_to_world_2d,
     srgb_hex_to_linear_rgba,
 )
 
 HERO_PLAYGROUND_ID = "way/528938316"
+
+
+def _seen(hex_color: str) -> Any:
+    """Colour as it should look on the map (photos of 21 Dec 2026, dry season)."""
+    return srgb_hex_to_linear_rgba(as_seen(hex_color))
+
 
 # Satellite-calibrated sunken track geometry (Blender XY meters)
 TRACK_CENTER_X = 307.2
@@ -155,12 +161,12 @@ def _lerp_rgba(
 
 
 def _grass_color_at(wx: float, wy: float) -> tuple[float, float, float, float]:
-    c_apron = srgb_hex_to_linear_rgba("#84A154")
-    c_apron_warm = srgb_hex_to_linear_rgba("#9AA65B")
-    c_apron_deep = srgb_hex_to_linear_rgba("#73974A")
-    c_infield = srgb_hex_to_linear_rgba("#8CA558")
-    c_infield_earth = srgb_hex_to_linear_rgba("#AA9E60")
-    c_outer_blend = srgb_hex_to_linear_rgba("#64913B")
+    c_apron = _seen("#A09A5C")
+    c_apron_warm = _seen("#B5A468")
+    c_apron_deep = _seen("#87904F")
+    c_infield = _seen("#A79F5F")
+    c_infield_earth = _seen("#B7A06C")
+    c_outer_blend = _seen("#7E8E4A")
 
     wave = 0.5 + 0.5 * math.sin(wx * 0.045 + 0.6) * math.cos(wy * 0.042 - 0.3)
     col = _lerp_rgba(c_apron_deep, c_apron_warm, wave)
@@ -461,11 +467,11 @@ def _build_east_embankment_and_gallery(
     panel_segs: list[tuple[tuple[float, float], tuple[float, float], float, float]],
 ) -> None:
     """East descending 6-tier white spectator gallery, SE stone steps, promenade, benches, sidewalk & fence."""
-    c_tread = srgb_hex_to_linear_rgba("#DDDAD2")
-    c_riser = srgb_hex_to_linear_rgba("#C5C1B7")
-    c_parapet = srgb_hex_to_linear_rgba("#CFCBC2")
-    c_stone = srgb_hex_to_linear_rgba("#7B766C")
-    c_earth = srgb_hex_to_linear_rgba("#A87D5C")
+    c_tread = _seen("#E9E5DA")
+    c_riser = _seen("#CFCABD")
+    c_parapet = _seen("#E2DED2")
+    c_stone = _seen("#5B6167")
+    c_earth = _seen("#B08059")
     c_pave = srgb_hex_to_linear_rgba("#BCB8AF")
     c_bench = srgb_hex_to_linear_rgba("#E4E0D8")
     c_bench_leg = srgb_hex_to_linear_rgba("#99948B")
@@ -474,23 +480,29 @@ def _build_east_embankment_and_gallery(
     c_sign_red = srgb_hex_to_linear_rgba("#9E342D")
     c_dugout = srgb_hex_to_linear_rgba("#383E46")
 
+    c_stair, c_stair_riser = _seen("#C17A52"), _seen("#A9623F")
     v_start, v_end = -56.0, 52.0
-    n_bays = 12
     u_inner = 55.8
-    n_tiers = 6
-    tier_d = 1.03
+    n_tiers = 8
+    tier_d = 6.18 / n_tiers
+    # Five stands about 20 m long, each cut in two so it follows the promenade's slope
+    stair_half = 0.95
+    aisles = [v_start + (v_end - v_start) * i / 5 for i in range(1, 5)]
+    cuts = [v_start, *(v + d for v in aisles for d in (-stair_half, stair_half)), v_end]
+    bays: list[tuple[float, float, bool]] = []
+    for ci, (c0, c1) in enumerate(zip(cuts, cuts[1:])):
+        if ci % 2:
+            bays.append((c0, c1, True))
+        else:
+            bays += [(c0, (c0 + c1) / 2, False), ((c0 + c1) / 2, c1, False)]
 
     def _crest_z(vv: float) -> float:
         wx, wy = _local_to_world(64.5, vv)
         return max(z_top + 2.75, terrain.sample(wx, wy) + 0.16)
 
-    for bi in range(n_bays):
-        va = v_start + (v_end - v_start) * (bi / n_bays)
-        vb = v_start + (v_end - v_start) * ((bi + 1) / n_bays)
-        vc = 0.5 * (va + vb)
-        zc_bay = _crest_z(vc)
+    for va, vb, is_stair in bays:
+        zc_bay = _crest_z(0.5 * (va + vb))
         step_h = (zc_bay - z_top) / n_tiers
-        is_stair = bi in (0, 6, 11)
         if not is_stair:
             for ti in range(n_tiers):
                 ua = u_inner + ti * tier_d
@@ -525,14 +537,25 @@ def _build_east_embankment_and_gallery(
                     bm, col_layer,
                     bm.verts.new((*pts_r1, z_lo - 0.15)), bm.verts.new((*pts_r0, z_lo - 0.15)),
                     bm.verts.new((*pts_r0, z_hi)), bm.verts.new((*pts_r1, z_hi)),
-                    c_riser,
+                    c_stair_riser,
                 )
                 add_quad_vc(
                     bm, col_layer,
                     bm.verts.new((*pts_r1, z_hi)), bm.verts.new((*pts_r0, z_hi)),
                     bm.verts.new((*pts_t0, z_hi)), bm.verts.new((*pts_t1, z_hi)),
-                    c_pave,
+                    c_stair,
                 )
+
+    mv = aisles[1] + 7.0
+    crest = _crest_z(mv)
+    for hw, d0, d1, z0, z1, rgba in (
+        (4.0, 1.6, 6.2, z_top - 0.2, crest + 0.1, c_tread), (1.35, 1.5, 1.6, z_top + 0.5, crest - 0.15, _seen("#4F9FCB")),
+        (0.5, 1.44, 1.5, z_top + 1.0, crest - 0.45, _seen("#6E9A4C")), (0.22, 1.4, 1.44, z_top + 1.3, crest - 0.7, _seen("#D08B3E")),
+    ):
+        wx, wy = _local_to_world(u_inner + (d0 + d1) / 2, mv)
+        add_box_vc(bm, col_layer, wx, wy, z0, z1, (d1 - d0) / 2, hw, rgba, rgba, rot_rad=TRACK_ROT_RAD)
+    wx, wy = _local_to_world(u_inner + 4.0, mv)
+    add_box_vc(bm, col_layer, wx, wy, crest, crest + 8.5, 0.05, 0.05, c_post, c_post, rot_rad=TRACK_ROT_RAD)
 
     for vend in (v_start, v_end):
         wx, wy = _local_to_world(u_inner + 3.1, vend)
@@ -603,9 +626,9 @@ def _build_east_embankment_and_gallery(
 
 def _build_north_gallery(bm: bmesh.types.BMesh, col_layer: Any, terrain: Any, z_top: float) -> None:
     """5-tier stepped pale concrete spectator gallery along North descending embankment."""
-    c_tread = srgb_hex_to_linear_rgba("#DDDAD2")
-    c_riser = srgb_hex_to_linear_rgba("#C5C1B7")
-    c_parapet = srgb_hex_to_linear_rgba("#CFCBC2")
+    c_tread = _seen("#E3DFD4")
+    c_riser = _seen("#5B6167")
+    c_parapet = _seen("#E2DED2")
     c_pave = srgb_hex_to_linear_rgba("#BCB8AF")
 
     u_start, u_end = -38.0, 44.0
@@ -657,42 +680,12 @@ def _build_south_pavilion_and_west_structures(
     terrain: Any,
     z_top: float,
 ) -> None:
-    """South 2-storey red-roofed Sports Pavilion (`gmaps26_fb_photo_0.jpg`), South dugout, NW podium & tower."""
-    c_wall = srgb_hex_to_linear_rgba("#EAE5DC")
-    c_roof = srgb_hex_to_linear_rgba("#B6533B")
+    """Long-jump pit, NW podium & tower (the pavilion and dugouts are in `main_ground_pavilion.py`)."""
     c_podium = srgb_hex_to_linear_rgba("#C8C3B9")
-    c_recess = srgb_hex_to_linear_rgba("#2B3540")
     c_col = srgb_hex_to_linear_rgba("#F2EFE8")
     c_steel = srgb_hex_to_linear_rgba("#6E7780")
     c_sand = srgb_hex_to_linear_rgba("#DFD0B2")
     c_runway = srgb_hex_to_linear_rgba("#BC7E55")
-
-    px, py, prot = 320.5, -85.6, 0.165
-    phx, phy = 8.0, 3.1
-    gz_p = max(z_top, terrain.sample(px, py) - 0.05)
-    add_box_vc(bm, col_layer, px, py, gz_p - 1.4, gz_p + 1.0, phx + 0.4, phy + 0.6, c_podium, c_podium, rot_rad=prot)
-    for si in range(3):
-        sx, sy = local_to_world_2d(px, py, 0.0, phy + 0.8 + si * 0.45, prot)
-        add_box_vc(bm, col_layer, sx, sy, gz_p - 0.5, gz_p + 0.25 * (3 - si), 4.5, 0.25, c_podium, c_col, rot_rad=prot)
-    add_box_vc(bm, col_layer, px, py, gz_p + 1.0, gz_p + 3.4, phx, phy, c_wall, c_wall, rot_rad=prot)
-    bx_s, by_s = local_to_world_2d(px, py, 0.0, -phy * 0.42, prot)
-    add_box_vc(bm, col_layer, bx_s, by_s, gz_p + 3.4, gz_p + 5.8, phx, phy * 0.55, c_wall, c_wall, rot_rad=prot)
-    for sx in (-1.0, 1.0):
-        ex, ey = local_to_world_2d(px, py, sx * (phx - 0.28), 0.25, prot)
-        add_box_vc(bm, col_layer, ex, ey, gz_p + 3.4, gz_p + 5.8, 0.28, phy * 0.85, c_wall, c_wall, rot_rad=prot)
-    rx, ry = local_to_world_2d(px, py, 0.0, 0.2, prot)
-    add_box_vc(bm, col_layer, rx, ry, gz_p + 3.4, gz_p + 5.65, phx - 0.55, phy * 0.42, c_recess, c_recess, rot_rad=prot)
-    for ci in (-6.5, -2.2, 2.2, 6.5):
-        cx_p, cy_p = local_to_world_2d(px, py, ci, phy - 0.28, prot)
-        add_box_vc(bm, col_layer, cx_p, cy_p, gz_p + 1.0, gz_p + 5.85, 0.22, 0.22, c_col, c_col, rot_rad=prot)
-    fx_r, fy_r = local_to_world_2d(px, py, 0.0, phy - 0.18, prot)
-    add_box_vc(bm, col_layer, fx_r, fy_r, gz_p + 4.15, gz_p + 4.30, phx - 0.3, 0.08, c_col, c_col, rot_rad=prot)
-    add_gabled_roof_vc(bm, col_layer, px, py, gz_p + 5.8, gz_p + 7.6, phx + 1.1, phy + 1.1, c_roof, c_wall, rot_rad=prot, ridge_along_x=True, soffit_rgba=c_podium)
-
-    dux, duy = _local_to_world(0.0, -61.5)
-    add_box_vc(bm, col_layer, dux, duy - 0.65, z_top, z_top + 2.05, 4.2, 0.15, c_recess, c_recess, rot_rad=TRACK_ROT_RAD)
-    add_box_vc(bm, col_layer, dux, duy, z_top + 2.05, z_top + 2.25, 4.4, 1.1, c_podium, c_steel, rot_rad=TRACK_ROT_RAD)
-    add_box_vc(bm, col_layer, dux, duy, z_top, z_top + 0.45, 3.8, 0.45, c_col, c_col, rot_rad=TRACK_ROT_RAD)
 
     _add_rect_local(bm, col_layer, -58.5, -18.0, 0.7, 13.5, z_top + LAYER_2, c_runway)
     _add_rect_local(bm, col_layer, -58.5, -34.5, 1.65, 3.8, z_top + LAYER_3, c_sand)  # pit overlaps the runway end
@@ -873,13 +866,13 @@ def build_hero(context: dict[str, Any]) -> None:
     panel_segs: list[tuple[tuple[float, float], tuple[float, float], float, float]] = []
 
     c_skirt = srgb_hex_to_linear_rgba("#8A857C")
-    c_track = srgb_hex_to_linear_rgba("#BC7E55")
-    c_track_edge = srgb_hex_to_linear_rgba("#9C6440")
-    c_lane = srgb_hex_to_linear_rgba("#E6DCCB")
-    c_wear = srgb_hex_to_linear_rgba("#AA9868")
-    c_wear_light = srgb_hex_to_linear_rgba("#A2A064")
-    c_pitch_line = srgb_hex_to_linear_rgba("#E4E6DC")
-    c_goal = srgb_hex_to_linear_rgba("#F6F4EE")
+    c_track = _seen("#B4754C")
+    c_track_edge = _seen("#96603F")
+    c_lane = _seen("#E9E1D3")
+    c_wear = _seen("#B58D62")
+    c_wear_light = _seen("#B79A66")
+    c_pitch_line = _seen("#C9C49A")
+    c_goal = _seen("#E9E7E0")
 
     # 1. Subdivided sunken turf slab shaped strictly over MAIN_GROUND_BOWL_RING (keeps Oushadha vanam wooded!)
     ring = list(terrain_utils.MAIN_GROUND_BOWL_RING)
@@ -945,8 +938,8 @@ def build_hero(context: dict[str, Any]) -> None:
     _add_stadium_strip(bm, col_layer, TRACK_INNER_RADIUS, TRACK_OUTER_RADIUS, z_track, c_track, skirt_z=z_top + 0.005, skirt_rgba=c_track_edge, arc_segs=14)
     _add_rect_local(bm, col_layer, -0.5 * (TRACK_INNER_RADIUS + TRACK_OUTER_RADIUS), 62.25, 0.5 * TRACK_WIDTH, 23.75, z_top + LAYER_1, c_track)  # chute runs under the bend
     z_lane = z_top + LAYER_3
-    for lane_r in (TRACK_INNER_RADIUS + 0.35, TRACK_INNER_RADIUS + TRACK_WIDTH * 0.50, TRACK_OUTER_RADIUS - 0.35):
-        _add_stadium_strip(bm, col_layer, lane_r - 0.08, lane_r + 0.08, z_lane, c_lane, arc_segs=14)
+    for lane_r in (TRACK_INNER_RADIUS + 0.35 + (TRACK_WIDTH - 0.7) * i / 8 for i in range(9)):
+        _add_stadium_strip(bm, col_layer, lane_r - 0.06, lane_r + 0.06, z_lane, c_lane, arc_segs=14)
 
     # 3. Football pitch markings + twin main goals + 2 compact cross-pitch training goals (`gmaps26_fb_photo_0.jpg`)
     z_pitch = z_top + LAYER_2

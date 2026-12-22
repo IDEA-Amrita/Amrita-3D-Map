@@ -127,7 +127,7 @@ PALETTE: dict[str, str] = {
     # Roads, curbs & broad-gauge railway
     "road_asphalt": "#9EA4AB",
     "curb_black": "#2C3035",
-    "curb_yellow": "#E5C544",
+    "curb_white": "#ECE9E0",
     "rail_ballast": "#8A8378",
     "rail_sleeper": "#5A4F46",
     "rail_steel": "#B8C0C8",
@@ -147,7 +147,7 @@ PALETTE: dict[str, str] = {
     "balcony_recess": "#5E544C",
     "portico_column": "#373B42",
     "ab3_accent_brick": "#A54E37",
-    "ab3_orange_trim": "#EA8540",
+    "ab3_orange_trim": "#F2EEE7",
     "roof_ab3_slab": "#A9A69F",
     "roof_ab1_concrete": "#D3CBBD",
     "ab1_cornice_trim": "#CF8C6E",
@@ -2040,7 +2040,7 @@ def build_roads_object(
 
     c_asphalt = srgb_hex_to_linear_rgba(PALETTE["road_asphalt"])
     c_curb_black = srgb_hex_to_linear_rgba(PALETTE["curb_black"])
-    c_curb_yellow = srgb_hex_to_linear_rgba(PALETTE["curb_yellow"])
+    c_curb_white = srgb_hex_to_linear_rgba(PALETTE["curb_white"])
 
     # 1. Unified junction-free asphalt surfaces from Shapely unary_union polygons
     for poly_rings_raw in merged_data.get("asphaltPolygons", []):
@@ -2061,7 +2061,7 @@ def build_roads_object(
                 fine_zone=_cir_road_zone(),
             )
 
-    # 2. Alternating Indian black/yellow curb dashes + grounded outer curb skirts
+    # 2. Alternating black/white curb dashes (as painted on campus) + grounded outer curb skirts
     dash_len = 4.6
     curb_in_off = 0.0
     curb_out_off = 0.42
@@ -2149,7 +2149,7 @@ def build_roads_object(
                 q1 = (p_start[0] + t1 * (p_end[0] - p_start[0]), p_start[1] + t1 * (p_end[1] - p_start[1]))
                 nq0 = (n_start[0] + t0 * (n_end[0] - n_start[0]), n_start[1] + t0 * (n_end[1] - n_start[1]))
                 nq1 = (n_start[0] + t1 * (n_end[0] - n_start[0]), n_start[1] + t1 * (n_end[1] - n_start[1]))
-                col_rgba = c_curb_black if (dash_idx % 2 == 0) else c_curb_yellow
+                col_rgba = c_curb_black if (dash_idx % 2 == 0) else c_curb_white
                 mx, my = 0.5 * (q0[0] + q1[0]), 0.5 * (q0[1] + q1[1])
                 mu, mv = campus_frame.xy_to_uv(mx, my)
                 in_ab2_courtyard_curb = (

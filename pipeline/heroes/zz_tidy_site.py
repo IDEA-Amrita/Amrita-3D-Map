@@ -20,6 +20,7 @@ import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
+import terrain_utils
 from hero_models.road_mask import RoadMask, inside as _inside
 
 # (x0, y0, x1, y1) of lattice planting that was already jittered slightly, so it cannot be detected by rows
@@ -149,6 +150,11 @@ def _height(surface: BVHTree, x: float, y: float) -> float | None:
     return None if hit is None else hit.z
 
 
+def _on_sports_turf(p: Vector) -> bool:
+    ring = terrain_utils.MAIN_GROUND_BOWL_RING
+    return terrain_utils.point_in_ring_2d(p.x, p.y, ring) or terrain_utils.dist_point_to_ring_2d(p.x, p.y, ring) < 0.5
+
+
 SAMPLES = [(i / 6.0 + 0.04, j / 6.0 + 0.04) for i in range(6) for j in range(6 - i)]
 
 
@@ -181,6 +187,8 @@ def _settle(obj: bpy.types.Object, terrain: BVHTree, road: BVHTree | None) -> tu
                 if surface is not None and point.z > surface - ROAD_TUCK_M:
                     tuck[i] = max(tuck.get(i, 0.0), point.z - surface + ROAD_TUCK_M)
         elif 0.0 < need <= MAX_LIFT_M:
+            if obj.name == "GROUND_MainSports" and all(_on_sports_turf(p) for p in (a, b, c)):
+                continue  # one big flat slab: lifting its rim would pull turf up over the running track
             for i in tri.vertices:
                 lift[i] = max(lift.get(i, 0.0), need)
     inverse = matrix.inverted()

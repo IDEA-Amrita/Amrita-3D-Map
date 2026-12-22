@@ -28,11 +28,11 @@
     "buildings": 57,
     "namedBuildings": 56,
     "bridges": 2,
-    "inspectables": 128,
-    "trees": 4397,
-    "palms": 630,
-    "canopy": 3767,
-    "overtureBuildings": 37,
+    "inspectables": 127,
+    "trees": 4434,
+    "palms": 629,
+    "canopy": 3805,
+    "overtureBuildings": 36,
     "overturePlaces": 17,
     "unmatchedPois": 2
   },
@@ -133,14 +133,14 @@
       "floors": 4,
       "heightM": 14.4,
       "center": [
-        -335.611,
+        -337.615,
         24.096,
-        -398.365
+        -398.242
       ],
-      "boundingRadius": 69.57,
+      "boundingRadius": 69.46,
       "latLon": [
-        10.906279,
-        76.89753
+        10.906277,
+        76.897511
       ],
       "rawTags": {
         "addr:city": "Ettimadai",
@@ -518,14 +518,14 @@
         "hostel"
       ],
       "departments": [],
-      "floors": 3,
-      "heightM": 10.2,
+      "floors": 4,
+      "heightM": 13.6,
       "center": [
         -206.96,
-        1.696,
+        3.396,
         80.738
       ],
-      "boundingRadius": 24.55,
+      "boundingRadius": 29.31,
       "latLon": [
         10.901975,
         76.898707
@@ -535,7 +535,7 @@
         "source": "Google Open Buildings",
         "overture_id": "db73729f-7f9d-42a6-8513-db2af17af452"
       },
-      "subtitle": "3-Storey Transit Rooms & Visiting Parents' Accommodation",
+      "subtitle": "4-Storey Transit Rooms & Visiting Parents' Accommodation",
       "nearestNodeId": 380
     },
     {
@@ -888,7 +888,7 @@
         13.6,
         -191.018
       ],
-      "boundingRadius": 53.12,
+      "boundingRadius": 57.15,
       "latLon": [
         10.904416,
         76.899097
@@ -1181,36 +1181,6 @@
       "nearestNodeId": 608
     },
     {
-      "id": "way/380829429",
-      "meshName": "BLDG_way_380829429",
-      "name": "Hostel",
-      "source": "osm",
-      "isNamed": true,
-      "category": "hostel",
-      "tags": [
-        "university",
-        "hostel"
-      ],
-      "departments": [],
-      "floors": 3,
-      "heightM": 10.8,
-      "center": [
-        -5.917,
-        17.012,
-        -187.215
-      ],
-      "boundingRadius": 29.59,
-      "latLon": [
-        10.904382,
-        76.900546
-      ],
-      "rawTags": {
-        "building": "university",
-        "name": "Hostel"
-      },
-      "nearestNodeId": 353
-    },
-    {
       "id": "way/1080744354",
       "meshName": "BLDG_way_1080744354",
       "name": "IT Canteen",
@@ -1244,6 +1214,39 @@
       },
       "subtitle": "AB-2 IT Canteen: single-storey dining hall with garden seating",
       "nearestNodeId": 824
+    },
+    {
+      "id": "way/380829429",
+      "meshName": "BLDG_way_380829429",
+      "name": "Kapila Bhavanam",
+      "source": "osm",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "kapila",
+        "kapila bhavanam",
+        "hostel",
+        "university"
+      ],
+      "departments": [],
+      "floors": 3,
+      "heightM": 10.8,
+      "center": [
+        -5.917,
+        17.012,
+        -187.215
+      ],
+      "boundingRadius": 29.59,
+      "latLon": [
+        10.904382,
+        76.900546
+      ],
+      "rawTags": {
+        "building": "university",
+        "name": "Hostel"
+      },
+      "subtitle": "Hostel",
+      "nearestNodeId": 353
     },
     {
       "id": "way/380925373",
@@ -2453,7 +2456,7 @@
         13.6,
         -191.018
       ],
-      "boundingRadius": 53.12,
+      "boundingRadius": 57.15,
       "latLon": [
         10.904416,
         76.899097
@@ -3763,14 +3766,14 @@
       "floors": 4,
       "heightM": 14.4,
       "center": [
-        -335.611,
+        -337.615,
         24.096,
-        -398.365
+        -398.242
       ],
-      "boundingRadius": 69.57,
+      "boundingRadius": 69.46,
       "latLon": [
-        10.906279,
-        76.89753
+        10.906277,
+        76.897511
       ],
       "rawTags": {
         "addr:city": "Ettimadai",
@@ -3790,6 +3793,38 @@
         [
           -274.3,
           -373.4
+        ],
+        [
+          -275.1,
+          -385.5
+        ],
+        [
+          -284.6,
+          -384.8
+        ],
+        [
+          -285.3,
+          -395.2
+        ],
+        [
+          -279.0,
+          -395.6
+        ],
+        [
+          -279.9,
+          -408.0
+        ],
+        [
+          -286.2,
+          -407.6
+        ],
+        [
+          -286.9,
+          -417.9
+        ],
+        [
+          -277.4,
+          -418.6
         ],
         [
           -278.3,
@@ -4677,13 +4712,15 @@
     {
       "id": "way/380829429",
       "meshName": "BLDG_way_380829429",
-      "name": "Hostel",
+      "name": "Kapila Bhavanam",
       "source": "osm",
       "isNamed": true,
       "category": "hostel",
       "tags": [
-        "university",
-        "hostel"
+        "kapila",
+        "kapila bhavanam",
+        "hostel",
+        "university"
       ],
       "departments": [],
       "floors": 3,
@@ -4702,6 +4739,7 @@
         "building": "university",
         "name": "Hostel"
       },
+      "subtitle": "Hostel",
       "kind": "building",
       "boundsXZ": [
         -26.1,
@@ -7594,14 +7632,14 @@
         "hostel"
       ],
       "departments": [],
-      "floors": 3,
-      "heightM": 10.2,
+      "floors": 4,
+      "heightM": 13.6,
       "center": [
         -206.96,
-        1.696,
+        3.396,
         80.738
       ],
-      "boundingRadius": 24.55,
+      "boundingRadius": 29.31,
       "latLon": [
         10.901975,
         76.898707
@@ -7611,7 +7649,7 @@
         "source": "Google Open Buildings",
         "overture_id": "db73729f-7f9d-42a6-8513-db2af17af452"
       },
-      "subtitle": "3-Storey Transit Rooms & Visiting Parents' Accommodation",
+      "subtitle": "4-Storey Transit Rooms & Visiting Parents' Accommodation",
       "kind": "building",
       "boundsXZ": [
         -222.3,
@@ -8032,60 +8070,6 @@
         "building": "yes",
         "source": "Google Open Buildings",
         "overture_id": "37ecb9f6-ebf7-4b08-8550-c08b388d6eb1"
-      }
-    },
-    {
-      "id": "overture/ce0284ca-a95",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (overture/ce0284ca-a95)",
-      "source": "overture",
-      "isNamed": false,
-      "category": "default",
-      "tags": [
-        "default"
-      ],
-      "departments": [],
-      "floors": 2,
-      "heightM": 7.2,
-      "center": [
-        70.186,
-        11.01,
-        -190.331
-      ],
-      "boundingRadius": 15.25,
-      "latLon": [
-        10.90441,
-        76.901242
-      ],
-      "boundsXZ": [
-        58.6,
-        -197.4,
-        81.8,
-        -183.3
-      ],
-      "footprintXZ": [
-        [
-          59.5,
-          -183.3
-        ],
-        [
-          81.8,
-          -185.0
-        ],
-        [
-          80.8,
-          -197.4
-        ],
-        [
-          58.6,
-          -195.7
-        ]
-      ],
-      "rawTags": {
-        "building": "yes",
-        "source": "Google Open Buildings",
-        "overture_id": "ce0284ca-a955-4d6c-b175-e9c0aa701b1b"
       }
     },
     {

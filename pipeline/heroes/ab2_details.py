@@ -18,7 +18,7 @@ import bpy
 from campus_frame import rect_uv, ring_to_xy, uv_to_xy
 from heroes.guest_house_garden import _araucaria_pine, _heritage_lamp_post  # noqa: PLC2701
 from hero_models import ab2_hero, library_hero
-from hero_models.facade_kit import Kit, Rect, along_segment, bay_centres
+from hero_models.facade_kit import Kit, Rect, along_segment, bay_centres, color
 from hero_models.geom_helpers import srgb_hex_to_linear_rgba
 from hero_models.lettering import draw_text
 
@@ -316,7 +316,7 @@ def _library_verandahs(site: _Site) -> None:
     z_floor = library_hero._levels(site.terrain)[2]  # noqa: SLF001
     for u0, u1 in ((37.9, 42.9), (57.1, 61.6)):
         z = z_floor + 3.25
-        site.kit.quad([(u0, -9.9, z), (u1, -9.9, z), (u1, -7.8, z + 0.85), (u0, -7.8, z + 0.85)], _c("#A94F38"))
+        site.kit.quad([(u0, -9.9, z), (u1, -9.9, z), (u1, -7.8, z + 0.85), (u0, -7.8, z + 0.85)], color("library_tile"))
         site.kit.quad([(u0, -7.8, z + 0.81), (u1, -7.8, z + 0.81), (u1, -9.9, z - 0.04), (u0, -9.9, z - 0.04)], _c("#E8E4DA"))
         site.kit.strip((u0, -9.9), (u1, -9.9), 0.0, u1 - u0, z - 0.18, z, _c("#E8E4DA"), proud=0.0)
         for u in (u0 + 0.4, (u0 + u1) / 2.0, u1 - 0.4):

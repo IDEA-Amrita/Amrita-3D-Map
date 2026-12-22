@@ -353,6 +353,7 @@ def build_merged_roads_and_lamps() -> tuple[Path, Path]:
         obstacle_polys.append(Polygon(campus_frame.ring_to_xy(campus_frame.rect_uv(u0, u1, v0, v1))))
     obstacle_polys.append(box(-312.0, 232.0, -238.0, 288.0))
     obstacle_polys.append(box(-248.0, 312.0, -142.0, 376.0))
+    obstacle_polys.append(box(-268.0, 384.0, -252.0, 416.0))  # AB-3 forecourt mouth
 
     # Sample streetlamps along outer main-road curb edges
     obstacle_union = unary_union(obstacle_polys).buffer(0) if obstacle_polys else None
