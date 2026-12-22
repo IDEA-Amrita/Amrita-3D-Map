@@ -6,6 +6,7 @@ import { useGLTF } from "@react-three/drei";
 import ScreenLabel from "./ScreenLabel";
 import * as THREE from "three";
 import { pavingShader, terrainShader } from "@/lib/ground";
+import { waterShader } from "@/lib/water";
 import { resolveDebugHit } from "@/lib/debugPicking";
 import {
   CATEGORY_META,
@@ -311,6 +312,19 @@ export default function CampusModel({
           : meta.id;
         obj.userData.buildingId = canonicalId;
         cloneMeshMaterialsIntoMap(obj, canonicalId, recordsMap, restoreQueue);
+        return;
+      }
+
+      if (obj.name.startsWith("WATER_")) {
+        obj.castShadow = false;
+        obj.receiveShadow = true;
+        const prevMaterial = obj.material as THREE.MeshStandardMaterial;
+        const water = prevMaterial.clone();
+        water.roughness = 0.12;
+        water.onBeforeCompile = waterShader;
+        water.customProgramCacheKey = () => "garden-water";
+        obj.material = water;
+        restoreQueue.push({ mesh: obj, prevMaterial, cloned: [water] });
         return;
       }
 

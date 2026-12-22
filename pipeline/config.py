@@ -31,8 +31,8 @@ RENDERS_DIR: Path = PIPELINE_DIR / "renders"
 REFS_DIR: Path = PIPELINE_DIR / "refs"
 
 # Export budget limits
-MAX_TRIANGLES: int = 240_000
-MAX_GLB_BYTES: int = 1536 * 1024  # 1.5 MB (1,536 KB)
+MAX_TRIANGLES: int = 320_000
+MAX_GLB_BYTES: int = 2560 * 1024  # 2.5 MB (2,560 KB)
 
 # External API settings
 OVERTURE_STAC_URL: str = "https://stac.overturemaps.org/catalog.json"

@@ -115,6 +115,7 @@ class _PrecinctBuilder:
         step_m: float = 5.2,
         trim_w: float = 0.0,
         trim_hex: str = PAVER_TRIM_HEX,
+        draw: bool = True,
     ) -> None:
         """Draped flat-normal ribbon following `pts` closely above terrain."""
         if len(pts) < 2:
@@ -139,7 +140,7 @@ class _PrecinctBuilder:
                     max(ay, by) + half_w + 1.5,
                 )
             )
-        if len(dense) < 2:
+        if len(dense) < 2 or not draw:
             return
 
         # Vertex normals (left-hand perpendicular to tangent)
@@ -437,15 +438,9 @@ class _PrecinctBuilder:
             hex_col=PAVER_HEX,
             step_m=3.5,
         )
-        # Three precast white concrete campus benches & two square lamp plinths along Hall Rd sidewalk
+        # Two square lamp plinths along Hall Rd sidewalk
         c_bench = self._rgba("#ECEAE2")
-        c_leg = self._rgba("#9C9A94")
         c_plinth = self._rgba("#8F8D88")
-        for bx, by in ((320.7, -274.5), (322.2, -295.8), (323.0, -302.5)):
-            gz = self.terrain.sample(bx, by) + 0.20
-            add_box_vc(self.bm, self.col, bx, by, gz + 0.38, gz + 0.50, 0.26, 0.95, c_bench, c_bench, rot_rad=0.09)
-            for dy_l in (-0.65, 0.65):
-                add_box_vc(self.bm, self.col, bx, by + dy_l, gz - 0.05, gz + 0.38, 0.20, 0.10, c_leg, c_leg, rot_rad=0.09)
         for lx, ly in ((321.1, -278.5), (321.9, -291.8)):
             gz = self.terrain.sample(lx, ly) + 0.20
             add_box_vc(self.bm, self.col, lx, ly, gz - 0.05, gz + 0.58, 0.22, 0.22, c_plinth, c_bench, rot_rad=0.09)
@@ -489,7 +484,7 @@ class _PrecinctBuilder:
         )
 
     def build_shankaracharya_park(self) -> None:
-        """Shaded Shankaracharya Park red-earth paths, Shankaracharya Statue plinth, and benches SW of AB-1.
+        """Shaded Shankaracharya Park SW of AB-1. Registers its paths; ab1_water_garden draws them.
 
         All elements sit strictly West of `ab1_garden.LAWN_WEST_X = 203.0` and clear of `BELT_SPOTS`.
         """
@@ -498,61 +493,47 @@ class _PrecinctBuilder:
             [(171.8, -323.5), (180.5, -320.0), (190.2, -316.2), (199.5, -308.0), (202.2, -298.5)],
             half_w=1.10,
             lift=0.18,
-            hex_col=RED_EARTH_HEX,
+            hex_col="#ADA89E",
             step_m=3.8,
             trim_w=0.18,
-            trim_hex=EARTH_EDGE_HEX,
+            trim_hex="#8F8A80",
+            draw=False,
         )
         self.draped_strip(
             [(177.8, -321.0), (178.5, -295.0), (178.5, -270.0), (180.0, -256.5)],
             half_w=1.05,
             lift=0.18,
-            hex_col=RED_EARTH_HEX,
+            hex_col="#ADA89E",
             step_m=3.8,
             trim_w=0.16,
-            trim_hex=EARTH_EDGE_HEX,
+            trim_hex="#8F8A80",
+            draw=False,
         )
         self.draped_strip(
             [(178.5, -321.0), (179.0, -334.5), (175.0, -349.5), (171.8, -354.5)],
             half_w=1.05,
             lift=0.18,
-            hex_col=RED_EARTH_HEX,
+            hex_col="#ADA89E",
             step_m=3.8,
             trim_w=0.16,
-            trim_hex=EARTH_EDGE_HEX,
+            trim_hex="#8F8A80",
+            draw=False,
         )
         # Short spur terminating cleanly at the west edge of the Shankaracharya Statue plinth (`r=2.35`)
         self.draped_strip(
             [(179.0, -334.5), (188.6, -340.5)],
             half_w=1.05,
             lift=0.18,
-            hex_col=RED_EARTH_HEX,
+            hex_col="#ADA89E",
             step_m=3.8,
             trim_w=0.16,
-            trim_hex=EARTH_EDGE_HEX,
+            trim_hex="#8F8A80",
+            draw=False,
         )
 
-        # Low-poly Shankaracharya Statue circular white-marble plinth & seated figure at (191.0, -340.5)
+        # the statue itself is built by ab1_water_garden
         sx, sy = 191.0, -340.5
-        gz = self.terrain.sample(sx, sy)
-        c_m = self._rgba(MARBLE_HEX)
-        c_ms = self._rgba(MARBLE_SHADE_HEX)
-        add_cylinder_vc(self.bm, self.col, sx, sy, gz - 0.4, gz + 0.35, 2.35, 2.30, 10, c_ms, c_m)
-        add_cylinder_vc(self.bm, self.col, sx, sy, gz + 0.35, gz + 1.05, 1.35, 1.25, 8, c_m, c_m)
-        add_box_vc(self.bm, self.col, sx, sy, gz + 1.05, gz + 1.42, 0.72, 0.56, c_ms, c_m, rot_rad=0.4)
-        add_box_vc(self.bm, self.col, sx, sy, gz + 1.42, gz + 2.15, 0.38, 0.30, c_m, c_m, rot_rad=0.4)
-        add_cylinder_vc(self.bm, self.col, sx, sy, gz + 2.15, gz + 2.52, 0.21, 0.16, 6, c_m, c_m)
         self._add_rect_collider(sx, sy, 2.9, 2.9)
-
-        # Three low-poly park benches cleanly alongside the paths (facing toward the paths)
-        c_wood = self._rgba(BENCH_WOOD_HEX)
-        c_leg = self._rgba(STEEL_DARK_HEX)
-        for bx, by, brot in ((181.8, -304.5, 1.57), (182.2, -329.0, 1.45), (183.0, -343.5, 0.25)):
-            bgz = self.terrain.sample(bx, by)
-            add_box_vc(self.bm, self.col, bx, by, bgz, bgz + 0.44, 0.85, 0.28, c_leg, c_wood, rot_rad=brot)
-            rx, ry = local_to_world_2d(bx, by, 0.0, -0.22, brot)
-            add_box_vc(self.bm, self.col, rx, ry, bgz + 0.44, bgz + 0.86, 0.85, 0.06, c_wood, c_wood, rot_rad=brot)
-            self._add_rect_collider(bx, by, 1.1, 0.6, rot=brot)
 
     def build_se_canteen_precinct(self) -> None:
         """SE Main Canteen Perimeter: detailed `way/546394565` terracotta hall, slim `9f77c37c-c6e` utility shed,
