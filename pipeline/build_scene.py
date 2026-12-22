@@ -56,6 +56,7 @@ from hero_models import (  # noqa: E402
     HERO_SHRINE_ID,
     HERO_WORKSHOPS_EAST_ID,
     HERO_WORKSHOPS_WEST_ID,
+    ab1_facade,
     ab1_hero,
     adithi_hero,
     ab2_hero,
@@ -3095,6 +3096,8 @@ def _append_amrita_building(
                 edge_len = math.hypot(bx - ax, by - ay)
                 if edge_len < 4.0:
                     continue
+                if fid == HERO_AB1_ID and r_idx == 0 and ab1_facade.is_front_wall((ax, ay), (bx, by), list(ring)):
+                    continue  # dressed by the AB-1 facade module instead
                 tx, ty = (bx - ax) / edge_len, (by - ay) / edge_len
                 nx, ny = ty, -tx  # Outward normal
                 usable = edge_len - 1.4
@@ -3193,6 +3196,10 @@ def _append_amrita_building(
         ab1_hero.append_ab1_hero_details(
             bm=bm, col_layer=col_layer, win_lit_bm=win_lit_bm, win_dark_bm=win_dark_bm,
             terrain=terrain, offset_xyz=offset_xyz, z_plinth=z_plinth, z_eave=z_eave, z_top=z_top,
+        )
+        ab1_facade.append_ab1_front_facade(
+            bm, col_layer, win_lit_bm, win_dark_bm, terrain, offset_xyz, list(rings[0]),
+            z_plinth, z_eave, z_top, vis_floors,
         )
 
     elif fid == HERO_AB3_ID:
@@ -3767,6 +3774,9 @@ def build_buildings(
 
     meta_buildings.sort(key=lambda b: (not b["isNamed"], b["name"].lower(), b["id"]))
     return meta_buildings, inspectables, solid_colliders, courtyard_polys, terrain_courtyard_polys, courtyard_lawns
+
+
+RAIL_TREE_CLEAR_M = 7.0  # from each track's centre line, enough that no crown overhangs the rails
 
 
 def generate_trees_data(
@@ -4418,6 +4428,13 @@ def main() -> None:
         hand_tree_spots=hero_ctx["hand_tree_spots"],
         tree_zones=hero_ctx["tree_zones"],
     )
+    # hand-placed and zone trees skip the scatter's railway test, so clear the tracks once more at the end
+    before = len(trees)
+    trees = [t for t in trees if all(
+        dist_point_to_segment_sq(t[0], -t[2], *a, *b) >= RAIL_TREE_CLEAR_M ** 2
+        for line in rail_excl_lines for a, b in zip(line, line[1:])
+    )]
+    print(f"Cleared {before - len(trees)} trees off the railway tracks")
 
     config.CAMPUS_GLB_PATH.parent.mkdir(parents=True, exist_ok=True)
     config.CAMPUS_META_PATH.parent.mkdir(parents=True, exist_ok=True)

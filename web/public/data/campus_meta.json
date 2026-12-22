@@ -29,9 +29,9 @@
     "namedBuildings": 56,
     "bridges": 2,
     "inspectables": 129,
-    "trees": 4346,
-    "palms": 637,
-    "canopy": 3709,
+    "trees": 4302,
+    "palms": 635,
+    "canopy": 3667,
     "overtureBuildings": 38,
     "overturePlaces": 17,
     "unmatchedPois": 2
@@ -291,36 +291,6 @@
       "nearestNodeId": 793
     },
     {
-      "id": "way/380829421",
-      "meshName": "BLDG_way_380829421",
-      "name": "Agasthya Bhavanam",
-      "source": "osm",
-      "isNamed": true,
-      "category": "hostel",
-      "tags": [
-        "hostel"
-      ],
-      "departments": [],
-      "floors": 5,
-      "heightM": 18.0,
-      "center": [
-        -478.483,
-        10.007,
-        19.958
-      ],
-      "boundingRadius": 62.74,
-      "latLon": [
-        10.902521,
-        76.896223
-      ],
-      "rawTags": {
-        "building": "yes",
-        "name": "Agasthya Bhavanam",
-        "tourism": "hostel"
-      },
-      "nearestNodeId": 120
-    },
-    {
       "id": "way/380829422",
       "meshName": "BLDG_way_380829422",
       "name": "Agasthya & Gauthama Bhavanam Mess",
@@ -354,6 +324,36 @@
         "name": "Agastya/Gautama Bhavanam Mess"
       },
       "nearestNodeId": 309
+    },
+    {
+      "id": "way/380829421",
+      "meshName": "BLDG_way_380829421",
+      "name": "Agasthya Bhavanam",
+      "source": "osm",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "hostel"
+      ],
+      "departments": [],
+      "floors": 5,
+      "heightM": 18.0,
+      "center": [
+        -478.483,
+        10.007,
+        19.958
+      ],
+      "boundingRadius": 62.74,
+      "latLon": [
+        10.902521,
+        76.896223
+      ],
+      "rawTags": {
+        "building": "yes",
+        "name": "Agasthya Bhavanam",
+        "tourism": "hostel"
+      },
+      "nearestNodeId": 120
     },
     {
       "id": "way/380702842",

@@ -54,16 +54,7 @@ BEDS: tuple[tuple[float, float, float, float, float, str], ...] = (
     (266.0, -355.0, 3.8, 1.8, -15.0, "#E95C9C"), (226.5, -329.5, 3.2, 1.5, -35.0, "#F5D436"),
     (213.0, -333.0, 4.4, 2.0, 80.0, "#E5453C"), (232.0, -354.5, 4.0, 1.8, 12.0, "#F2A52B"),
 )
-# Connected stone walkway (AB-1 NE plaza -> Hall Rd / Main Canteen) & winding red-earth lawn paths
-STONE_PATHS: tuple[tuple[Point, ...], ...] = (
-    ((269.5, -279.0), (284.0, -279.2), (299.5, -278.0), (315.5, -278.0)),
-)
-PATHS: tuple[tuple[Point, ...], ...] = (
-    ((284.0, -279.2), (290.0, -300.0), (291.5, -319.5), (290.5, -340.5), (288.5, -360.8)),
-    ((291.5, -319.5), (282.0, -315.5), (272.65, -312.9)),
-    ((224.2, -283.0), (217.0, -287.5), (210.0, -294.5), (202.2, -298.5)),
-    ((199.5, -308.0), (203.0, -324.0), (204.5, -340.5), (221.0, -345.5), (235.5, -345.5), (246.0, -346.5)),
-)
+# Gaps in the hedges where the slab paths (laid by ab1_water_garden) meet the drive
 WEST_GAPS: tuple[tuple[float, float, float], ...] = (
     (222.8, -283.8, 2.6),  # Path C mouth -> Shankaracharya Park
     (245.8, -346.5, 2.2),  # Path D mouth -> AB-1 entry road
@@ -72,8 +63,6 @@ EAST_GAPS: tuple[tuple[float, float, float], ...] = (
     (271.8, -279.1, 2.4),  # Stone Path A mouth -> Hall Rd / Main Canteen
     (272.3, -312.9, 2.1),  # Path B spur mouth -> East garden
 )
-PATH_HALF_M = 0.55
-STONE_PATH_HALF_M = 1.05
 # (x, y, tree type, scale range, shade): 4 and 5 are the light garden greens in the web viewer
 TREE_SPOTS: tuple[tuple[float, float, int, tuple[float, float], int], ...] = (
     # large trees closing in both sides of the garden
@@ -140,10 +129,6 @@ def build_hero(context: dict[str, Any]) -> None:
         garden.ball(x, _south_y(x) + 1.5, 0.8)
     for bed in BEDS:
         garden.bed(*bed)
-    for spath in STONE_PATHS:
-        garden.stone_path(list(spath))
-    for path in PATHS:
-        garden.path(list(path))
     garden.flag()
     context["hand_tree_spots"].extend(TREE_SPOTS)
     context["hand_tree_spots"].extend(
@@ -279,21 +264,6 @@ def _spaced(line: list[Point], spacing: float) -> list[Point]:
     return out
 
 
-def _smooth(points: list[Point], steps: int = 4) -> list[Point]:
-    """Catmull-Rom curve through the points."""
-    padded = [points[0], *points, points[-1]]
-    out = [points[0]]
-    for p0, p1, p2, p3 in zip(padded, padded[1:], padded[2:], padded[3:]):
-        for i in range(1, steps + 1):
-            t = i / steps
-            out.append(tuple(
-                0.5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t
-                       + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t ** 3)
-                for k in (0, 1)
-            ))
-    return out
-
-
 class _Garden:
     def __init__(self, terrain: Any) -> None:
         self.terrain = terrain
@@ -418,15 +388,6 @@ class _Garden:
                     for i in range(4)]
             for a, b in zip(base, base[1:] + base[:1]):
                 self.tri(((*a, 0.34), (*b, 0.34), (x, y, 0.82)), shade)
-
-    def path(self, points: list[Point], half_w: float = PATH_HALF_M, hex_col: str = "#B99068", lift: float = 0.28) -> None:
-        line = _smooth(points)
-        left, right = _offset(line, -half_w), _offset(line, half_w)
-        for i in range(len(line) - 1):
-            self.quad(((*right[i], lift), (*right[i + 1], lift), (*left[i + 1], lift), (*left[i], lift)), hex_col)
-
-    def stone_path(self, points: list[Point]) -> None:
-        self.path(points, half_w=STONE_PATH_HALF_M, hex_col="#B6B2AA", lift=0.30)
 
     def flag(self) -> None:
         """Pole centered on the entrance canopy roof with a rippling white flag flying east.

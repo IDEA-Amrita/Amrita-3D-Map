@@ -303,8 +303,8 @@ def append_ab1_hero_details(
     g3_z0, g3_z1 = fl(3) + 0.28, z_eave - 0.32
     box(ax, cb - 0.03, g3_z0, g3_z1, chx - 0.5, 0.05, c_glass)
     add_glass_panel(win_lit_bm, ax, cb - 0.10, g3_z0 + 0.05, g3_z1 - 0.05, chx - 0.6, 0.0, facing_south=True)
-    for mx in (-3.67, -1.83, 0.0, 1.83, 3.67):
-        box(ax + mx, cb - 0.11, g3_z0, g3_z1, 0.07, 0.07, c_white)
+    for i in range(11):
+        box(ax - 4.6 + i * 0.92, cb - 0.11, g3_z0, g3_z1, 0.05, 0.07, c_white)
     z_tr = g3_z0 + 0.62 * (g3_z1 - g3_z0)
     box(ax, cb - 0.11, z_tr - 0.06, z_tr + 0.06, chx - 0.5, 0.07, c_white)
 
@@ -427,6 +427,21 @@ def append_ab1_hero_details(
     e1 = bm.verts.new((ax + 1.05 - ox, ey - oy, z_top + 0.95 - oz))
     e2 = bm.verts.new((ax - ox, ey - oy, z_top + 2.25 - oz))
     add_tri_vc(bm, col_layer, (e0, e1, e2), c_emblem)
+
+    # White rake boards along the gable and dark kalasam finials on the ridge and apex (front photos)
+    c_finial = srgb_hex_to_linear_rgba("#4A3628")
+    for s in (-1.0, 1.0):
+        foot, apex = (ax + s * (chx + 1.0), z_top - 0.05), (ax, z_top + 4.3)
+        rake = [bm.verts.new((x - ox, gable_y1 - 0.12 - oy, z - oz)) for x, z in (
+            foot, (foot[0] - s * 0.55, foot[1]), (apex[0], apex[1] - 0.4), apex)]
+        add_quad_vc(bm, col_layer, *(rake if s > 0 else rake[::-1]), c_white)
+    ridge = hw + 0.8 - roof_hy
+    finials = [(ax + ridge * t, roof_cy, z_top + 4.55) for t in (-1.0, -0.5, 0.0, 0.5, 1.0)]
+    for fx, fy_, fz in (*finials, (ax, gable_y1, z_top + 4.3)):
+        add_cylinder_vc(bm, col_layer, fx, fy_, fz, fz + 0.45, 0.26, 0.12, 6, c_finial, c_finial,
+                        offset_xyz=offset_xyz)
+        add_cylinder_vc(bm, col_layer, fx, fy_, fz + 0.45, fz + 1.05, 0.14, 0.02, 6, c_finial, None,
+                        offset_xyz=offset_xyz)
 
     # ---------------- Rooftop solar rows (layout read from the top view) ----------------
     z_s0, z_s1 = z_top - 0.05, z_top + 0.32

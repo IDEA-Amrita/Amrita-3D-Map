@@ -6,6 +6,7 @@ import { swayShader } from "@/lib/ambient";
 
 const NO_SHADER = () => {};
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { buildCoconutPalm, buildRoyalPalm } from "@/lib/palms";
 import type { TreePlacement, TreesData } from "@/types/campus";
 
 interface InstancedTreesProps {
@@ -21,6 +22,8 @@ interface InstancedTreesProps {
 // Shades 0-3 are the campus-wide greens; 4 and 5 are the lighter planting of the AB-1 garden
 const PALM_SHADES = ["#5A8A3A", "#689A40", "#4E7C34", "#79A24A", "#80B440", "#97C84C"];
 // 0-5 greens; 6 flowering flame tree (red-orange crowns in the satellite imagery); 7 dry-season olive crown
+/** The palms in front of AB-1 (x0, x1, z0, z1) are royal palms; everywhere else they are coconut palms. */
+const ROYAL_PALM_AREA = [195, 300, 268, 372] as const;
 const CANOPY_SHADES = ["#477536", "#5E8C3C", "#76A044", "#3D6832", "#86B040", "#9FBE48", "#CE6330", "#98903F"];
 
 function toFlatNonIndexed(geom: THREE.BufferGeometry): THREE.BufferGeometry {
@@ -67,63 +70,6 @@ function roughen(geom: THREE.BufferGeometry, amount: number): void {
     const k = 1 + amount * Math.sin(x * 4.1 + y * 2.3) * Math.sin(y * 3.7 + z * 4.9);
     position.setXYZ(i, x * k, y * k, z * k);
   }
-}
-
-function buildPalmGeometries(simple: boolean): {
-  trunk: THREE.BufferGeometry;
-  crown: THREE.BufferGeometry;
-} {
-  // Slightly curved palm trunk (~8.2m tall)
-  const trunkParts: THREE.BufferGeometry[] = [];
-  const segSpecs: Array<[number, number, number, number, number, number]> = simple
-    ? [
-        [0.25, 0.19, 4.0, 0.1, 2.0, 0.0],
-        [0.19, 0.13, 4.2, 0.35, 6.0, -0.1],
-      ]
-    : [
-        [0.25, 0.21, 2.8, 0.06, 1.3, 0.0],
-        [0.21, 0.17, 2.8, 0.22, 4.0, -0.05],
-        [0.17, 0.13, 2.8, 0.42, 6.6, -0.14],
-      ];
-  for (let i = 0; i < segSpecs.length; i++) {
-    const [rB, rT, h, x, y, tiltZ] = segSpecs[i];
-    const g = new THREE.CylinderGeometry(rT, rB, h, simple ? 4 : 6, 1, simple);
-    g.rotateZ(tiltZ);
-    g.translate(x, y, 0);
-    trunkParts.push(toFlatNonIndexed(g));
-    g.dispose();
-  }
-
-  // Arched palm fronds radiating from top of trunk
-  const crownParts: THREE.BufferGeometry[] = [];
-  const frondCount = simple ? 4 : 7;
-  for (let i = 0; i < frondCount; i++) {
-    const ang = (Math.PI * 2 * i) / frondCount + (i % 2) * 0.14;
-    const inner = new THREE.BoxGeometry(0.42, 0.08, 1.55);
-    inner.translate(0, 0, 0.85);
-    inner.rotateX(-0.24);
-
-    const outer = new THREE.BoxGeometry(0.28, 0.06, 1.25);
-    outer.translate(0, -0.04, 2.05);
-    outer.rotateX(0.32);
-
-    for (const part of [inner, outer]) {
-      part.rotateY(ang);
-      part.translate(0.50, 7.95, 0);
-      crownParts.push(toFlatNonIndexed(part));
-      part.dispose();
-    }
-  }
-
-  const head = new THREE.IcosahedronGeometry(0.38, 0);
-  head.translate(0.50, 7.75, 0);
-  crownParts.push(toFlatNonIndexed(head));
-  head.dispose();
-
-  return {
-    trunk: mergeGeometries(trunkParts, false),
-    crown: shadeFoliage(mergeGeometries(crownParts, false), 0.3),
-  };
 }
 
 function buildCanopyGeometries(simple: boolean, lush: boolean): {
@@ -179,35 +125,44 @@ export default function InstancedTrees({
 }: InstancedTreesProps) {
   const palmTrunkRef = useRef<THREE.InstancedMesh | null>(null);
   const palmCrownRef = useRef<THREE.InstancedMesh | null>(null);
+  const royalTrunkRef = useRef<THREE.InstancedMesh | null>(null);
+  const royalCrownRef = useRef<THREE.InstancedMesh | null>(null);
   const canopyTrunkRef = useRef<THREE.InstancedMesh | null>(null);
   const canopyCrownRef = useRef<THREE.InstancedMesh | null>(null);
 
   const geometries = useMemo(() => {
-    const palm = buildPalmGeometries(simple);
+    const palm = buildCoconutPalm(lush);
+    const royal = buildRoyalPalm(lush);
     const canopy = buildCanopyGeometries(simple, lush);
-    return { palm, canopy };
+    return { palm, royal, canopy };
   }, [simple, lush]);
 
   useEffect(() => {
     return () => {
       geometries.palm.trunk.dispose();
       geometries.palm.crown.dispose();
+      geometries.royal.trunk.dispose();
+      geometries.royal.crown.dispose();
       geometries.canopy.trunk.dispose();
       geometries.canopy.crown.dispose();
     };
   }, [geometries]);
 
-  const { palms, canopies } = useMemo(() => {
+  const { palms, royals, canopies } = useMemo(() => {
     const palmList: TreePlacement[] = [];
+    const royalList: TreePlacement[] = [];
     const canopyList: TreePlacement[] = [];
+    const [x0, x1, z0, z1] = ROYAL_PALM_AREA;
     for (const item of treesData?.trees ?? []) {
-      if (item[5] === 0) {
-        palmList.push(item);
-      } else {
+      if (item[5] !== 0) {
         canopyList.push(item);
+      } else if (item[0] >= x0 && item[0] <= x1 && item[2] >= z0 && item[2] <= z1) {
+        royalList.push(item);
+      } else {
+        palmList.push(item);
       }
     }
-    return { palms: palmList, canopies: canopyList };
+    return { palms: palmList, royals: royalList, canopies: canopyList };
   }, [treesData]);
 
   useLayoutEffect(() => {
@@ -245,8 +200,9 @@ export default function InstancedTrees({
     };
 
     applyList(palms, palmTrunkRef.current, palmCrownRef.current, PALM_SHADES);
+    applyList(royals, royalTrunkRef.current, royalCrownRef.current, PALM_SHADES);
     applyList(canopies, canopyTrunkRef.current, canopyCrownRef.current, CANOPY_SHADES);
-  }, [palms, canopies, geometries]);
+  }, [palms, royals, canopies, geometries]);
 
   if (!treesData || treesData.trees.length === 0) {
     return null;
@@ -254,29 +210,40 @@ export default function InstancedTrees({
 
   return (
     <group name="INSTANCED_TREES">
-      {palms.length > 0 && (
-        <>
-          <instancedMesh
-            ref={palmTrunkRef}
-            args={[geometries.palm.trunk, undefined, palms.length]}
-            frustumCulled={false}
-          >
-            <meshStandardMaterial color="#7E6449" roughness={0.92} />
-          </instancedMesh>
-          <instancedMesh
-            ref={palmCrownRef}
-            args={[geometries.palm.crown, undefined, palms.length]}
-            castShadow={castShadows}
-            frustumCulled={false}
-          >
-            <meshStandardMaterial key={sway ? "sway" : "still"}
-              vertexColors
-              color="#ffffff"
-              roughness={0.82}
-              onBeforeCompile={sway ? swayShader : NO_SHADER}
-              customProgramCacheKey={() => (sway ? "tree-sway" : "tree-still")} />
-          </instancedMesh>
-        </>
+      {(
+        [
+          ["coconut", palms, geometries.palm, palmTrunkRef, palmCrownRef],
+          ["royal", royals, geometries.royal, royalTrunkRef, royalCrownRef],
+        ] as const
+      ).map(
+        ([kind, list, shape, trunkRef, crownRef]) =>
+          list.length > 0 && (
+            <group key={kind}>
+              {/* trunk and fronds sway together, so the crown never leaves the trunk */}
+              <instancedMesh ref={trunkRef} args={[shape.trunk, undefined, list.length]} frustumCulled={false}>
+                <meshStandardMaterial key={sway ? "sway" : "still"}
+                  vertexColors
+                  color="#ffffff"
+                  roughness={0.92}
+                  onBeforeCompile={sway ? swayShader : NO_SHADER}
+                  customProgramCacheKey={() => (sway ? "tree-sway" : "tree-still")} />
+              </instancedMesh>
+              <instancedMesh
+                ref={crownRef}
+                args={[shape.crown, undefined, list.length]}
+                castShadow={castShadows}
+                frustumCulled={false}
+              >
+                <meshStandardMaterial key={sway ? "sway" : "still"}
+                  vertexColors
+                  side={THREE.DoubleSide}
+                  color="#ffffff"
+                  roughness={0.82}
+                  onBeforeCompile={sway ? swayShader : NO_SHADER}
+                  customProgramCacheKey={() => (sway ? "tree-sway" : "tree-still")} />
+              </instancedMesh>
+            </group>
+          ),
       )}
 
       {canopies.length > 0 && (
