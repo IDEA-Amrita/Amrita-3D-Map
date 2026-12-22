@@ -244,14 +244,15 @@ class Kit:
     ) -> None:
         """Open corridor floors: white railing, shaded recess, slab edge, tile sunshades and posts."""
         length = side_length(rect, side)
-        rail, recess, slab = color("stucco_white"), color("verandah_shadow"), color("stucco_cream")
-        tile, post = color("ab2_tile"), post_rgba or color("timber_post")
+        rail, recess, slab = color("ab2_white"), color("ab2_recess"), color("ab2_cream")
+        tile, post = color("ab2_tile"), post_rgba or color("ab2_white")
         if z_floor > z_bottom + 0.05:
             self.panel(rect, side, 0.0, length, z_bottom, z_floor, color("sandstone_plinth"))
         for i in range(floors):
             za = z_floor + i * step
             zb = za + step
             self.panel(rect, side, 0.0, length, za, za + 1.0, rail)
+            self.panel(rect, side, 0.0, length, za + 0.72, za + 0.82, color("ab2_line"), proud=0.03)
             self.panel(rect, side, 0.0, length, za + 1.0, zb - 0.4, recess)
             self.panel(rect, side, 0.0, length, zb - 0.4, zb, slab)
             if i < floors - 1:
@@ -280,7 +281,7 @@ class Kit:
         outer = (u0 - over["w"], u1 + over["e"], v0 - over["s"], v1 + over["n"])
         inner = (u0 + w["w"], u1 - w["e"], v0 + w["s"], v1 - w["n"])
         z_cap = z_eave + rise
-        tile, soffit = color("ab2_tile"), color("stucco_white")
+        tile, soffit = color("ab2_tile"), color("ab2_white")
         for side in SIDES:
             oa, ob = edge_of(outer, side)
             ia, ib = edge_of(inner, side)
@@ -289,7 +290,7 @@ class Kit:
                 wa, wb = edge_of(rect, side)
                 self.quad([(*oa, z_eave), (*wa, z_eave), (*wb, z_eave), (*ob, z_eave)], soffit)
             else:
-                self.quad([(*oa, z_eave), (*ob, z_eave), (*ib, z_cap), (*ia, z_cap)], color("stucco_cream"))
+                self.quad([(*oa, z_eave), (*ob, z_eave), (*ib, z_cap), (*ia, z_cap)], color("ab2_cream"))
         self.flat(inner, z_cap, cap)
         return z_cap
 
