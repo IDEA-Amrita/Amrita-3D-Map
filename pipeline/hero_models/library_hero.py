@@ -1,6 +1,8 @@
 """Central Library: sunken basement lightwell moat, 4-tier facade, bridge portico and atrium skylight.
 
-The plan and elevations follow `pipeline/refs/ab2_library_sources.md`:
+The plan follows `pipeline/refs/ab2_library_sources.md`; the fronts, colours and porch follow the owner's photos of
+21 Dec 2026 (peach ground floor, mint above, grey-white corner bays, a third storey over a tile skirt on the two front
+pavilions, and a tiled drive-through porch):
   - Full sunken Basement floor exposed along the South, SW, West-court & SE perimeter moat
   - Pale ice-blue recessed window panels framed by warm cream-beige horizontal/corner bands
   - Ground + 1st floor pavilions capped by lower terracotta hip roofs, with setback upper Clerestory tier
@@ -16,7 +18,7 @@ import bmesh
 
 from campus_frame import ring_to_xy, uv_to_xy
 
-from .facade_kit import SIDES, Kit, Rect, along_segment, color, edge_of, side_length
+from .facade_kit import SIDES, Kit, Rect, along_segment, bay_centres, color, edge_of, side_length
 
 FLOORS = 2
 FLOOR_STEP_M = 3.55
@@ -36,6 +38,9 @@ PAVILIONS: tuple[tuple[Rect, str, float, float, bool], ...] = (
     ((70.0, 82.8, 23.0, 32.0), "se", 2.4, 1.6, True),  # east bay
 )
 
+# Front pavilions (u0, v0) that carry a third storey above a tile skirt
+THIRD_STOREY = {(16.8, -14.4), (61.7, -13.3)}
+
 # Open recessed 3D basement entrance doorways: (rect_u0, rect_v0, side) -> ((d0, d1), ...)
 _BASEMENT_DOORS: dict[tuple[float, float, str], tuple[tuple[float, float], ...]] = {
     (37.8, -7.8, "s"): ((10.2, 14.2),),  # Centered directly under the Entrance Bridge / stairs (u=48.0..52.0)
@@ -48,6 +53,7 @@ BODY_RISE_M = 4.1
 SKYLIGHT_RISE_M = 3.3
 
 ENTRANCE: Rect = (43.0, 57.0, -16.8, -7.8)
+PORCH: Rect = (41.6, 58.4, -36.2, -22.3)  # drive-through porch over the drop-off loop
 STEPS_END_V = -22.5
 PATH_END_V = -62.5
 SIGN_UV: tuple[float, float] = (44.0, -59.0)
@@ -95,7 +101,10 @@ def build_central_library(
 
     for rect, sides, rise, drop, moat_exposed in PAVILIONS:
         _walls(kit, rect, sides, z_terrace, z_moat, z_floor, z_eave - drop, moat_exposed)
-        kit.hip_roof(rect, z_eave - drop, rise, tile, overhang=0.9)
+        if (rect[0], rect[2]) in THIRD_STOREY:
+            _third_storey(kit, rect, sides, z_eave - drop, z_upper)
+        else:
+            kit.hip_roof(rect, z_eave - drop, rise, tile, overhang=0.9)
 
     # South-central moat & West basement-ramp courtyard returns
     _walls(kit, (37.7, 37.8, -14.4, -7.8), "e", z_terrace, z_moat, z_floor, z_eave - 0.1, True)
@@ -296,18 +305,50 @@ def _walls(
             kit.panel(rect, side, 0.0, length, base_z, z_floor, color("sandstone_plinth"))
 
         # Main Ground + 1st floors: pale ice-blue panels with cream-beige framing
-        kit.panel(rect, side, 0.0, length, z_floor, z_eave - 0.35, blue)
-        kit.panel(rect, side, 0.0, length, z_eave - 0.35, z_eave, frieze)
-        if length >= 10.0:
-            kit.panel(rect, side, 0.0, 1.2, z_floor, z_eave - 0.35, band, proud=0.04)
-            kit.panel(rect, side, length - 1.2, length, z_floor, z_eave - 0.35, band, proud=0.04)
+        z_split = z_floor + FLOOR_STEP_M + 0.35  # peach below, mint above
+        kit.panel(rect, side, 0.0, length, z_floor, z_split, band)
+        kit.panel(rect, side, 0.0, length, z_split, z_eave, blue)
+        if length >= 14.0:
+            kit.panel(rect, side, length * 0.38, length * 0.7, z_floor + 0.1, z_split - 1.0, blue, proud=0.04)
+            for d0, d1 in ((0.0, 3.9), (length - 3.9, length)):  # grey-white corner bays, full height
+                kit.panel(rect, side, d0, d1, base_z + 0.02, z_eave, color("lib_corner"), proud=0.1)
 
         for level in range(FLOORS):
             za = z_floor + level * FLOOR_STEP_M
             if za + 1.0 >= z_eave - 0.7:
                 continue
-            kit.panel(rect, side, 0.0, length, za + FLOOR_STEP_M - 0.45, za + FLOOR_STEP_M, band, proud=0.08)
-            kit.window_row(rect, side, za + 0.85, min(za + 2.75, z_eave - 0.5), 3.6, 1.75, margin=1.3)
+            _framed_windows(kit, rect, side, za + 0.95, min(za + 2.6, z_eave - 0.6), 3.6, 1.5, 1.2)
+
+
+def _framed_windows(kit: Kit, rect: Rect, side: str, z0: float, z1: float, pitch: float, width: float, margin: float) -> None:
+    """Windows set in a white reveal, with brown timber frames."""
+    reveal, frame = color("lib_reveal"), color("lib_frame")
+    for d in bay_centres(side_length(rect, side), pitch, width, margin):
+        a, b = d - width / 2.0, d + width / 2.0
+        kit.panel(rect, side, a - 0.16, b + 0.16, z0 - 0.16, z1 + 0.16, reveal, proud=0.13)
+        kit.panel(rect, side, a, b, z0, z1, frame, proud=0.15)
+        third = width / 3.0
+        for i in range(3):
+            kit.window(rect, side, a + i * third + 0.07, a + (i + 1) * third - 0.07, z0 + 0.09, z1 - 0.09, proud=0.18)
+
+
+def _third_storey(kit: Kit, rect: Rect, sides: str, z_eave: float, z_top: float) -> None:
+    """Tile skirt, then a slightly set-back mint storey under its own low hipped roof."""
+    u0, u1, v0, v1 = rect
+    out, inset, z_sill = 1.0, 0.9, z_eave + 0.55
+    outer = (u0 - out, u1 + out, v0 - out, v1 + out)
+    inner = (u0 + inset, u1 - inset, v0 + inset, v1 - inset)
+    kit.frustum_roof(outer, inner, z_eave - 0.1, z_sill, color("library_tile"))
+    kit.quad([(outer[0], outer[3], z_eave - 0.1), (outer[1], outer[3], z_eave - 0.1), (outer[1], outer[2], z_eave - 0.1),
+              (outer[0], outer[2], z_eave - 0.1)], color("lib_porch"))
+    for side in SIDES:
+        length = side_length(inner, side)
+        kit.panel(inner, side, 0.0, length, z_sill - 0.1, z_top, color("lib_blue"))
+        for d0, d1 in ((0.0, 3.0), (length - 3.0, length)):
+            kit.panel(inner, side, d0, d1, z_sill - 0.1, z_top, color("lib_corner"), proud=0.05)
+        if side in sides:
+            _framed_windows(kit, inner, side, z_sill + 0.65, z_top - 0.7, 3.6, 1.4, 1.0)
+    kit.hip_roof(inner, z_top, 3.0, color("library_tile"), overhang=0.8)
 
 
 def _build_clerestory_body(kit: Kit, z_eave: float, z_upper: float) -> None:
@@ -362,14 +403,32 @@ def _entrance(kit: Kit, terrain: Any, z_terrace: float, z_moat: float, z_floor: 
         kit.box((lu0, lu1, v0 + 1.2, v1 - 0.2), z_floor, z_floor + 0.72, wood, wood)
         kit.box((lu0 + 0.1, lu1 - 0.1, v0 + 1.3, v1 - 0.3), z_floor + 0.72, z_floor + 1.05, color("lib_hedge"))
 
-    # Portico columns, wood-slat soffit fascia, "CENTRAL LIBRARY" board & light-grey roof canopy
-    z_beam = z_floor + 3.95
-    for u in (u0 + 0.65, u0 + 3.9, u1 - 3.9, u1 - 0.65):
-        kit.box((u - 0.32, u + 0.32, v0 + 0.5, v0 + 1.14), z_floor, z_beam, white)
-    kit.box(ENTRANCE, z_beam, z_beam + 0.85, white)
-    kit.panel(ENTRANCE, "s", 0.1, side_length(ENTRANCE, "s") - 0.1, z_beam - 0.22, z_beam + 0.05, wood, proud=0.06)
-    kit.panel(ENTRANCE, "s", 4.1, side_length(ENTRANCE, "s") - 4.1, z_beam + 0.20, z_beam + 0.68, color("portico_dark"), proud=0.08)
-    kit.hip_roof(ENTRANCE, z_beam + 0.85, 2.0, color("ab2_tile"), overhang=0.8)
+    # Covered way over the bridge and steps: mint side walls, white posts, a dark plank ceiling and a tiled roof
+    z_beam = z_floor + 3.3
+    way: Rect = (u0, u1, PORCH[3], v1)
+    mint, porch_white = color("lib_blue"), color("lib_porch")
+    for wu in (u0, u1 - 0.2):
+        kit.box((wu, wu + 0.2, v0 - 3.4, v1), z_floor - 1.6, z_floor + 0.95, mint, porch_white)
+    for u in (u0 + 0.25, u1 - 0.25):
+        for v in (v1 - 1.2, v0 + 2.6, v0 - 1.0):
+            kit.box((u - 0.24, u + 0.24, v - 0.24, v + 0.24), z_floor - 0.4, z_beam, porch_white)
+    kit.box(way, z_beam, z_beam + 0.4, color("lib_soffit"))
+    kit.quad([(u, v, z_beam) for u, v in ((u0, v1), (u1, v1), (u1, way[2]), (u0, way[2]))], color("lib_soffit"))
+    uc = (u0 + u1) / 2.0
+    for eave_u, sign in ((u0 - 0.9, 1.0), (u1 + 0.9, -1.0)):
+        pts = [(eave_u, way[2], z_beam + 0.2), (uc, way[2], z_beam + 2.0), (uc, v1, z_beam + 2.0), (eave_u, v1, z_beam + 0.2)]
+        kit.quad(pts[::-1] if sign > 0 else pts, color("library_tile"))
+
+    # Drive-through porch: paired white columns, deep white beam and a big weathered tile roof
+    pu0, pu1, pv0, pv1 = PORCH
+    z_porch = z_floor + 3.35
+    for u in (pu0 + 0.6, pu1 - 0.6):
+        for v in (pv0 + 0.6, pv0 + 2.6, pv1 - 2.6, pv1 - 0.6):
+            z_ground = terrain.sample(*uv_to_xy(u, v)) - 0.5
+            kit.box((u - 0.38, u + 0.38, v - 0.38, v + 0.38), z_ground, z_porch, porch_white)
+    kit.box(PORCH, z_porch, z_porch + 1.1, porch_white)
+    kit.quad([(u, v, z_porch) for u, v in ((pu0, pv1), (pu1, pv1), (pu1, pv0), (pu0, pv0))], color("lib_porch"))
+    kit.hip_roof(PORCH, z_porch + 1.1, 2.9, color("lib_porch_tile"), overhang=1.1)
 
     # Glass entrance doors recessed inside the bridge foyer
     door = (u0 + 4.2, u1 - 4.2, -7.8, 0.5)
@@ -387,7 +446,7 @@ def _entrance(kit: Kit, terrain: Any, z_terrace: float, z_moat: float, z_floor: 
         z_prev = z_floor if i == 0 else z_floor - (z_floor - z_landing) * i / count
         kit.quad([(45.0, v_hi, z_top), (55.0, v_hi, z_top), (55.0, v_hi, z_prev), (45.0, v_hi, z_prev)], stone)
         kit.flat((45.0, 55.0, v_lo, v_hi), z_top, step_top_col)
-    kit.box((49.4, 50.6, STEPS_END_V - 1.5, v0 + 0.2), z_terrace - 0.3, z_landing + 0.55, wood, color("lib_hedge"))
+    kit.box((49.7, 50.3, STEPS_END_V + 0.6, v0 + 0.2), z_terrace - 0.3, z_landing + 0.55, wood, color("lib_hedge"))
     for cu in (44.4, 55.0):
         kit.box((cu, cu + 0.6, STEPS_END_V, v0), z_terrace - 0.4, z_landing + 0.48, white, stone)
 
@@ -420,6 +479,6 @@ def library_front_tree_spots() -> list[tuple[float, float, int, tuple[float, flo
     spots: list[tuple[float, float, int, tuple[float, float]]] = []
     for v, kind, scale in ((-20.0, 1, (0.9, 1.05)), (-34.0, 0, (0.85, 1.0)), (-44.0, 1, (0.85, 1.0)),
                            (-53.0, 0, (0.8, 0.95))):
-        for u in (41.8, 58.2):
+        for u in ((38.0, 62.0) if v > -40.0 else (41.8, 58.2)):  # clear of the drive-through porch
             spots.append((*uv_to_xy(u, v), kind, scale))
     return spots

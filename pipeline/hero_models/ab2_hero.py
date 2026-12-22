@@ -17,7 +17,6 @@ from campus_frame import ring_to_xy, uv_to_xy
 from .facade_kit import SIDES, Kit, Rect, color, edge_of, side_length
 from .lettering import draw_text
 from .geom_helpers import (
-    HERO_PALETTE,
     add_box_vc,
     add_cylinder_vc,
     local_to_world_2d,
@@ -86,12 +85,12 @@ VOLUMES: tuple[Volume, ...] = (
     Volume((-39.0, -32.0, 12.0, 31.0), "link", {"w": "o", "e": "v"}, "hip"),
     Volume((-39.0, 2.5, 31.0, 38.8), "link", {"s": "v", "e": "o"}, "hip"),
     Volume((-49.0, 2.5, 38.8, 51.0), "link", {"n": "v", "w": "o", "e": "o"}, "skirt",
-           {"n": 1.0, "w": 1.4, "e": 1.4}, post="stucco_white"),
+           {"n": 1.0, "w": 1.4, "e": 1.4}, post="ab2_white"),
     Volume((-49.0, -39.0, 24.0, 38.8), "link", {"s": "o", "w": "o"}, "skirt", {"s": 0.8, "w": 0.8}),
     # East corridor and the long north wing behind the Central Library
-    Volume(EAST_CORRIDOR, "north", {"e": "o", "w": "v", "s": "o"}, "hip", rise=2.0, post="stucco_white"),
+    Volume(EAST_CORRIDOR, "north", {"e": "o", "w": "v", "s": "o"}, "hip", rise=2.0, post="ab2_white"),
     Volume((2.5, 85.5, 73.0, 86.5), "north", {"n": "o", "s": "v", "e": "o", "w": "o"}, "skirt",
-           {"s": 4.2, "n": 0.8, "e": 1.6, "w": 1.6}, post="stucco_white"),
+           {"s": 4.2, "n": 0.8, "e": 1.6, "w": 1.6}, post="ab2_white"),
     Volume((46.0, 54.0, 86.5, 94.0), "north", {"n": "o", "e": "o", "w": "o"}, "skirt",
            {"n": 0.6, "e": 0.6, "w": 0.6}),
 )
@@ -180,14 +179,14 @@ def _build_volume(kit: Kit, vol: Volume, z_bottom: float, z_floor: float) -> Non
     step = FLOOR_STEP_M + vol.eave_extra / floors
     z_eave = z_floor + floors * step
     is_repainted_south_end = vol.group == "south" and vol.rect[2] <= -49.5 and (vol.rect[0] <= -79.5 or vol.rect[1] >= 6.0)
-    wall = color("ab2_coral") if is_repainted_south_end else color("stucco_cream")
-    band = color("stucco_white") if is_repainted_south_end else color("ab2_coral")
+    wall = color("ab2_coral") if is_repainted_south_end else color("ab2_cream")
+    band = color("ab2_white") if is_repainted_south_end else color("ab2_coral")
     is_south_front = vol.group == "south" and vol.rect[2] <= -49.5
     for side in SIDES:
         style = vol.faces.get(side)
         if style == "v":
             if is_south_front and side == "s":
-                kit.verandah_facade(vol.rect, side, z_bottom, z_floor, floors, step, pitch=6.2, post_rgba=color("stucco_white"))
+                kit.verandah_facade(vol.rect, side, z_bottom, z_floor, floors, step, pitch=6.2, post_rgba=color("ab2_white"))
             else:
                 posts = color(vol.post) if vol.post else None
                 kit.verandah_facade(vol.rect, side, z_bottom, z_floor, floors, step, pitch=5.8, post_rgba=posts)
@@ -217,7 +216,7 @@ def _build_volume(kit: Kit, vol: Volume, z_bottom: float, z_floor: float) -> Non
 def _paint_coral_grid(kit: Kit, rect: Rect, side: str, z_floor: float, z_eave: float) -> None:
     """Crisp white plaster vertical grid scoring on 2026 repainted coral-terracotta bays."""
     length = side_length(rect, side)
-    white = color("stucco_white")
+    white = color("ab2_white")
     for frac in (0.34, 0.67):
         d = length * frac
         kit.panel(rect, side, d - 0.08, d + 0.08, z_floor, z_eave, white, proud=0.04)
@@ -235,10 +234,10 @@ def _build_se_mural(kit: Kit, rect: Rect, z_floor: float, z_eave: float) -> None
 def _build_tower(kit: Kit, rect: Rect, z_floor: float) -> None:
     z_roofline = z_floor + 4 * FLOOR_STEP_M
     z_top = z_roofline + 3.8
-    white, tile = color("stucco_white"), color("ab2_tile")
+    white, tile = color("ab2_white"), color("ab2_tile")
     for side in SIDES:
         length = side_length(rect, side)
-        kit.panel(rect, side, 0.0, length, z_roofline, z_top, color("stucco_cream"), proud=0.05)
+        kit.panel(rect, side, 0.0, length, z_roofline, z_top, color("ab2_cream"), proud=0.05)
         kit.window_row(rect, side, z_roofline + 1.6, z_top - 0.7, 2.4, 1.1, margin=1.0, proud=0.12)
         (au, av), (bu, bv) = edge_of(rect, side)
         nu, nv = {"s": (0.0, -0.18), "e": (0.18, 0.0), "n": (0.0, 0.18), "w": (-0.18, 0.0)}[side]
@@ -259,7 +258,7 @@ def _build_front_portal(kit: Kit, z_floor: float) -> None:
     rect: Rect = (-50.5, -27.0, -56.0, -34.0)
     length = side_length(rect, "s")
     top = z_floor + 4 * FLOOR_STEP_M + 0.45
-    coral, white = color("ab2_coral"), color("stucco_white")
+    coral, white = color("ab2_coral"), color("ab2_white")
     for d0, d1 in ((0.0, 5.6), (length - 5.6, length)):
         kit.panel(rect, "s", d0, d1, z_floor, top, coral, proud=0.12)
         for level in range(4):
@@ -282,11 +281,17 @@ def _build_south_porch(kit: Kit, z_floor: float, terrain: Any) -> None:
     z_beam = z_floor + 4.25
     z_gal0 = z_beam + 0.95
     z_gal1 = z_gal0 + 2.55
-    coral, cream, white = color("ab2_coral"), color("stucco_cream"), color("stucco_white")
+    coral, cream, white = color("ab2_coral"), color("ab2_cream"), color("ab2_white")
     for v in PORCH_COLUMN_ROWS:
         z_ground = terrain.sample(*uv_to_xy((u0 + u1) / 2.0, v)) - 0.6
-        for u in (u0 + 0.85, u0 + 4.5, u1 - 4.5, u1 - 0.85):
-            kit.box((u - 0.42, u + 0.42, v - 0.42, v + 0.42), z_ground, z_beam, coral)
+        # each side is a salmon pier and a cream one, both with a tall opening through them
+        for sign, edge in ((1.0, u0), (-1.0, u1)):
+            for d0, d1, rgba in ((0.0, 3.1, coral), (3.1, 6.0, cream)):
+                for a, b in ((d0, d0 + 0.75), (d1 - 0.75, d1)):
+                    ua, ub = sorted((edge + sign * a, edge + sign * b))
+                    kit.box((ua, ub, v - 0.42, v + 0.42), z_ground, z_beam, rgba)
+                ua, ub = sorted((edge + sign * d0, edge + sign * d1))
+                kit.box((ua, ub, v - 0.42, v + 0.42), z_beam - 0.9, z_beam, rgba)
     kit.box(SOUTH_PORCH, z_beam, z_gal0, coral)
     kit.quad([(u, v, z_beam) for u, v in ((u0, v1), (u1, v1), (u1, v0), (u0, v0))], color("ab2_coral"))
     # White plaque centered on the porte-cochere lintel with crisp thin terracotta lettering band
@@ -320,7 +325,7 @@ def _build_footbridge_passage(kit: Kit, terrain: Any) -> None:
     for side, v_mid in (("e", 63.9), ("w", 66.6)):
         d_mid = v_mid - v0 if side == "e" else v1 - v_mid
         z = terrain.sample(*uv_to_xy(u1 if side == "e" else u0, v_mid))
-        kit.panel(EAST_CORRIDOR, side, d_mid - 2.4, d_mid + 2.4, z - 0.3, z + 3.7, color("stucco_white"), proud=0.12)
+        kit.panel(EAST_CORRIDOR, side, d_mid - 2.4, d_mid + 2.4, z - 0.3, z + 3.7, color("ab2_white"), proud=0.12)
         kit.panel(EAST_CORRIDOR, side, d_mid - 1.8, d_mid + 1.8, z - 0.3, z + 3.2, color("recess_shadow"), proud=0.18)
 
 
@@ -331,7 +336,7 @@ def _build_skylight_vault(kit: Kit, z_floor: float) -> None:
     um = 0.5 * (u0 + u1)
     half_u = 0.5 * (u1 - u0)
     rise = 2.4
-    vault_col, end_col = color("skylight_vault"), color("stucco_white")
+    vault_col, end_col = color("skylight_vault"), color("ab2_white")
     segs = 6
     pts = [
         (um - half_u * math.cos(math.pi * i / segs), z_cap + rise * math.sin(math.pi * i / segs))
@@ -376,7 +381,7 @@ def append_nataraja_fountain(bm: bmesh.types.BMesh, col_layer: Any, terrain: Any
     """Stepped circular granite fountain carrying the bronze Mahadev Nataraja, facing the front road."""
     cx, cy = ab2_statue_xy()
     z = terrain.sample(cx, cy)
-    granite, granite_top = color("granite_dark"), color("granite_light")
+    granite, granite_top = color("ab2_granite_side"), color("ab2_granite_top")
     for tier, radius in enumerate((7.8, 6.2, 4.6)):
         add_cylinder_vc(
             bm, col_layer, cx, cy, z - 0.6 + tier * 0.45 if tier == 0 else z + tier * 0.45 - 0.05,
@@ -385,8 +390,11 @@ def append_nataraja_fountain(bm: bmesh.types.BMesh, col_layer: Any, terrain: Any
     water_z = z + 1.38
     add_cylinder_vc(bm, col_layer, cx, cy, water_z - 0.05, water_z, 3.9, 3.9, 20,
                     color("channel_water"), color("channel_water"))
-    bronze = color("bronze_patina")
-    add_cylinder_vc(bm, col_layer, cx, cy, water_z, water_z + 1.5, 1.7, 1.15, 10, bronze, bronze)
+    bronze = color("ab2_bronze")
+    # double-lotus pedestal: a flared foot, a narrow waist and an opening bowl
+    for z0, z1, r0, r1 in ((0.0, 0.2, 1.75, 1.7), (0.2, 0.72, 1.6, 0.95), (0.72, 0.92, 0.85, 0.85), (0.92, 1.4, 0.95, 1.5),
+                           (1.4, 1.5, 1.5, 1.45)):
+        add_cylinder_vc(bm, col_layer, cx, cy, water_z + z0, water_z + z1, r0, r1, 14, bronze, bronze)
     _append_nataraja_figure(bm, col_layer, cx, cy, water_z + 1.45, bronze)
 
 
@@ -428,7 +436,7 @@ def _append_nataraja_figure(
             tri(front[j], front[i], back[i])
             tri(front[j], back[i], back[j])
 
-    segments, outer, inner = 20, 3.0, 2.6
+    segments, outer, inner = 32, 3.0, 2.72
     for i in range(segments):
         a0, a1 = math.tau * i / segments, math.tau * (i + 1) / segments
         bar(
@@ -443,14 +451,19 @@ def _append_nataraja_figure(
             tri(pt(base[0][0], base[0][1], 0.0), pt(tip[0], tip[1], 0.0), pt(base[1][0], base[1][1], 0.0))
             tri(pt(base[1][0], base[1][1], 0.0), pt(tip[0], tip[1], 0.0), pt(base[0][0], base[0][1], 0.0))
     limbs = (
-        (0.35, -2.65, 0.15, -1.25, 0.2), (0.15, -1.25, 0.0, -0.45, 0.28),  # standing leg
-        (0.0, -0.45, -1.15, -0.55, 0.22), (-1.15, -0.55, -1.7, -1.35, 0.17),  # raised leg
-        (0.0, -0.55, 0.0, 0.95, 0.42),  # torso
-        (0.0, 1.0, 0.0, 1.65, 0.28),  # head
-        (0.0, 1.65, 0.0, 2.15, 0.14),  # crown
-        (0.2, 0.7, 1.55, 1.55, 0.13), (-0.2, 0.7, -1.55, 1.5, 0.13),  # raised arms
-        (0.2, 0.45, -0.9, -0.05, 0.12), (0.25, 0.4, 1.2, 0.1, 0.12),  # lower arms
+        (0.42, -2.75, 0.62, -1.65, 0.15), (0.62, -1.65, 0.12, -0.62, 0.22),  # standing leg, knee bent outwards
+        (0.05, -0.55, -0.85, -0.42, 0.21), (-0.85, -0.42, -1.45, -1.15, 0.14), (-1.45, -1.15, -1.75, -1.1, 0.09),  # raised leg
+        (0.05, -0.75, 0.0, -0.3, 0.36), (0.0, -0.3, 0.0, 0.25, 0.25), (0.0, 0.25, 0.0, 0.8, 0.36),  # hips, waist, chest
+        (0.0, 0.85, 0.0, 1.0, 0.13), (0.0, 1.0, 0.0, 1.45, 0.21), (0.0, 1.45, 0.0, 1.95, 0.15), (0.0, 1.95, 0.0, 2.2, 0.07),
+        (0.3, 0.68, 1.05, 0.62, 0.11), (1.05, 0.62, 1.85, 1.25, 0.09),  # raised arms
+        (-0.3, 0.68, -1.05, 0.62, 0.11), (-1.05, 0.62, -1.85, 1.25, 0.09),
+        (0.3, 0.55, 0.75, 0.05, 0.1), (0.75, 0.05, 0.3, 0.28, 0.08),  # front arms: blessing hand and the crossing arm
+        (0.25, 0.5, -0.55, 0.2, 0.1), (-0.55, 0.2, -1.15, -0.12, 0.08),
     )
+    for side in (-1.0, 1.0):  # flying locks of hair fan out from the head to the ring
+        for k in range(5):
+            bar(side * 0.2, zc + 1.25 - 0.1 * k, side * (1.75 - 0.05 * k), zc + 1.05 - 0.24 * k, 0.025)
+    bar(-0.75, zc - 2.72, 0.95, zc - 2.72, 0.12)  # the dwarf under the foot
     for a0, h0, a1, h1, half in limbs:
         bar(a0, zc + h0, a1, zc + h1, half)
 
