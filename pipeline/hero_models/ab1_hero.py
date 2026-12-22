@@ -44,10 +44,12 @@ from .geom_helpers import (
 #     further 2.6 m forward (y=-271.0); porte-cochere from the central block to y=-285.3.
 # ---------------------------------------------------------------------------------------------------------------
 AB1_OUTER: tuple[tuple[float, float], ...] = (
-    (261.0, -268.4), (232.6, -268.4), (232.6, -262.0), (222.7, -271.4), (202.1, -255.3), (178.5, -255.3),
+    # tower: only the middle reaches the front line, the open verandas wrap both front corners
+    (252.8, -268.4), (240.8, -268.4), (240.8, -265.0), (235.4, -265.0), (235.4, -262.0), (232.6, -262.0), (222.7, -271.4), (202.1, -255.3), (178.5, -255.3),
     (178.5, -242.6), (200.5, -242.6), (222.2, -214.6), (211.3, -204.7), (220.5, -194.5), (239.7, -211.7),
     (260.2, -191.2), (269.8, -200.8), (257.9, -212.7), (283.6, -230.8), (309.8, -230.8), (309.8, -243.5),
-    (292.5, -243.5), (282.9, -253.2), (271.2, -267.5), (261.0, -262.4),
+    (292.5, -243.5), (282.9, -253.2), (271.2, -267.5), (261.0, -262.4), (258.2, -262.4),
+    (258.2, -265.0), (252.8, -265.0),
 )
 AB1_COURTS: tuple[tuple[tuple[float, float], ...], ...] = (
     ((232.5, -223.8), (214.0, -247.8), (228.3, -258.0), (235.3, -258.0), (235.3, -226.3)),  # West court
@@ -59,6 +61,7 @@ AB1_AXIS_X = 246.8
 AB1_TOWER_FRONT_Y = -268.4  # side-bay front / twin-column line
 AB1_TOWER_HX = 14.2
 AB1_TOWER_SIDE_BACK_Y = (-262.0, -262.4)  # where the SW / SE wing end faces meet the tower's West / East walls
+AB1_VERANDA_BACK_Y = -265.0  # rear wall of the open front verandas
 AB1_CENTRAL_HX = 6.0
 AB1_CENTRAL_FRONT_Y = -271.0
 
@@ -219,9 +222,13 @@ def append_ab1_hero_details(
     c_roof_white = srgb_hex_to_linear_rgba("#DAD6CD")
     c_letter = srgb_hex_to_linear_rgba("#454950")
     c_step = srgb_hex_to_linear_rgba("#B9B2A6")
-    c_tile = srgb_hex_to_linear_rgba("#CF7350")
-    c_emblem = srgb_hex_to_linear_rgba("#7A5C46")
-    c_band = srgb_hex_to_linear_rgba("#C8714E")
+    c_tile = srgb_hex_to_linear_rgba("#EDB4AC")
+    c_tile_dark = srgb_hex_to_linear_rgba("#E6AAA1")
+    c_shade = srgb_hex_to_linear_rgba("#CBC4B8")
+    c_wood = srgb_hex_to_linear_rgba("#C09468")
+    c_pane = srgb_hex_to_linear_rgba("#8FA3A8")
+    c_moulding = srgb_hex_to_linear_rgba("#DDD8CC")
+    c_emblem = srgb_hex_to_linear_rgba("#CFC4AE")
     c_hedge = srgb_hex_to_linear_rgba("#3E7231")
     c_hedge_top = srgb_hex_to_linear_rgba("#5E8A3A")
     c_solar = srgb_hex_to_linear_rgba("#273A55")
@@ -261,6 +268,26 @@ def append_ab1_hero_details(
             add_quad_vc(bm, col_layer, bm.verts.new((*pl, za)), bm.verts.new((*pr, za)),
                         bm.verts.new((*pr, zb)), bm.verts.new((*pl, zb)), c_white)
 
+    def slope(e0: Any, e1: Any, r1: Any, r0: Any, courses: int = 9) -> None:
+        """Roof plane from eave e0->e1 up to ridge r0->r1, laid in alternating tile courses."""
+        def at(p: Any, q: Any, t: float) -> Any:
+            return bm.verts.new(tuple(p[k] + (q[k] - p[k]) * t - (ox, oy, oz)[k] for k in range(3)))
+
+        for i in range(courses):
+            t0, t1 = i / courses, (i + 1) / courses
+            tone = c_tile_dark if i % 2 else c_tile
+            if i == courses - 1 and math.dist(r0, r1) < 0.01:
+                add_tri_vc(bm, col_layer, (at(e0, r0, t0), at(e1, r1, t0), at(r0, r0, 0.0)), tone)
+            else:
+                add_quad_vc(bm, col_layer, at(e0, r0, t0), at(e1, r1, t0), at(e1, r1, t1), at(e0, r0, t1), tone)
+
+    def post(cx: float, cy: float, z0: float, z1: float, radius: float = 0.24) -> None:
+        """Round veranda post with a square base and capital."""
+        box(cx, cy, z0, z0 + 0.24, radius + 0.1, radius + 0.1, c_white)
+        add_cylinder_vc(bm, col_layer, cx, cy, z0 + 0.24, z1 - 0.22, radius, radius * 0.9, 8, c_white, None,
+                        offset_xyz=offset_xyz)
+        box(cx, cy, z1 - 0.22, z1, radius + 0.12, radius + 0.12, c_white)
+
     # ---------------- Entrance tower (marked top view: side bays at fy, central block 2.6 m further) --------------
     hw = AB1_TOWER_HX
     chx = AB1_CENTRAL_HX
@@ -278,41 +305,56 @@ def append_ab1_hero_details(
         box(ax + s * pair_c, fy - 0.45, z_eave - 0.55, z_eave - 0.20, 0.92, 0.46, c_white)
         column(ax + s * (hw - 0.25), back_y - 0.55, z_eave + 0.05, z_floor=z_drive)
 
-    # b) Front side bays: deep shaded verandas, floor slab edges and baluster railings on Floors 1-3
-    for s in (-1.0, 1.0):
-        bx = ax + s * bay_c
-        box(bx, fy - 0.07, z_plinth + 0.3, z_eave - 0.12, bay_h, 0.08, c_recess)
-        for k in (1, 2, 3):
-            box(bx, fy - 0.22, fl(k) - 0.24, fl(k), bay_h + 0.05, 0.22, c_white)
-            balustrade((ax + s * (chx + 0.2), fy - 0.36), (ax + s * (pair_c - 0.55), fy - 0.36), fl(k), (0.0, -1.0))
-
-    # c) Exposed tower side walls between the wing end faces and the front: verandas + railings per floor
+    # b, c) Open verandas wrapping both front corners: real floors, shaded rear walls with doors, balustrades
+    vb = AB1_VERANDA_BACK_Y
     for s, back_y in ((-1.0, AB1_TOWER_SIDE_BACK_Y[0]), (1.0, AB1_TOWER_SIDE_BACK_Y[1])):
         xf = ax + s * hw
-        side_cy, side_hy = 0.5 * (back_y + fy), 0.5 * (back_y - fy)
-        box(xf + s * 0.07, side_cy, z_plinth + 0.3, z_eave - 0.12, 0.08, side_hy - 0.95, c_recess)
+        floor_cx, floor_hx = ax + s * 0.5 * (chx + hw + 0.3), 0.5 * (hw + 0.3 - chx)
+        floor_cy, floor_hy = 0.5 * (back_y + fy - 0.5), 0.5 * (back_y - fy + 0.5)
+        box(floor_cx, floor_cy, terrain.sample(floor_cx, fy) - 1.2, z_plinth, floor_hx, floor_hy, c_step)
         for k in (1, 2, 3):
-            box(xf + s * 0.20, side_cy, fl(k) - 0.24, fl(k), 0.20, side_hy, c_white)
-            balustrade((xf + s * 0.34, back_y - 1.05), (xf + s * 0.34, fy - 0.95), fl(k), (s, 0.0))
+            box(floor_cx, floor_cy, fl(k) - 0.26, fl(k), floor_hx, floor_hy, c_white, bottom=True)
+            balustrade((ax + s * (chx + 0.2), fy - 0.36), (ax + s * (pair_c - 0.55), fy - 0.36), fl(k), (0.0, -1.0))
+            balustrade((xf + s * 0.16, back_y - 1.05), (xf + s * 0.16, fy - 0.95), fl(k), (s, 0.0))
+        for k in range(4):
+            top = (fl(k + 1) if k < 3 else z_eave) - 0.26
+            box(ax + s * 8.7, vb - 0.03, fl(k) + 0.02, top, 2.7, 0.04, c_shade)
+            box(ax + s * 11.44, 0.5 * (vb + back_y), fl(k) + 0.02, top, 0.04, 0.5 * (back_y - vb), c_shade)
+            box(ax + s * 7.4, vb - 0.09, fl(k) + 0.02, fl(k) + 2.2, 0.55, 0.04, c_window_brown)
+            box(ax + s * 9.9, vb - 0.09, fl(k) + 0.95, fl(k) + 2.2, 0.95, 0.04, c_glass)
 
     # d) Projecting central block: Floor 3 glass wall, Floor 2 wide 2-pane window, Floor 1 blue gridded window above the
     #    porte terrace, ground-floor glazed lobby behind the dark pillars, balcony slabs across the bays
     box(ax, 0.5 * (fy + cb), z_plinth, z_eave, chx, 0.5 * (fy - cb), c_white)
     for s in (-1.0, 1.0):  # shaded side openings of the projecting block
-        box(ax + s * (chx + 0.06), 0.5 * (fy + cb), z_plinth + 0.3, z_eave - 0.12, 0.07, 0.5 * (fy - cb) - 0.45, c_recess)
-    g3_z0, g3_z1 = fl(3) + 0.28, z_eave - 0.32
-    box(ax, cb - 0.03, g3_z0, g3_z1, chx - 0.5, 0.05, c_glass)
-    add_glass_panel(win_lit_bm, ax, cb - 0.10, g3_z0 + 0.05, g3_z1 - 0.05, chx - 0.6, 0.0, facing_south=True)
-    for i in range(11):
-        box(ax - 4.6 + i * 0.92, cb - 0.11, g3_z0, g3_z1, 0.05, 0.07, c_white)
-    z_tr = g3_z0 + 0.62 * (g3_z1 - g3_z0)
-    box(ax, cb - 0.11, z_tr - 0.06, z_tr + 0.06, chx - 0.5, 0.07, c_white)
+        box(ax + s * (chx + 0.06), 0.5 * (fy + cb), z_plinth + 0.3, z_eave - 0.12, 0.07, 0.5 * (fy - cb) - 0.45, c_shade)
+    # Floor 3: full-width gridded glass wall between round posts, opening wooden sashes in the bottom row
+    g3_z0, g3_z1 = fl(3) + 0.12, z_eave - 0.12
+    glass_hx = chx - 0.05
+    box(ax, cb - 0.03, g3_z0, g3_z1, glass_hx, 0.05, c_pane)
+    add_glass_panel(win_lit_bm, ax, cb - 0.10, g3_z0 + 0.05, g3_z1 - 0.05, glass_hx - 0.1, 0.0, facing_south=True)
+    for i in range(13):
+        box(ax - glass_hx + i * glass_hx / 6.0, cb - 0.12, g3_z0, g3_z1, 0.04, 0.06, c_moulding)
+    for t in (0.0, 0.34, 0.67, 1.0):
+        zt = g3_z0 + t * (g3_z1 - g3_z0)
+        box(ax, cb - 0.12, zt - 0.04, zt + 0.04, glass_hx, 0.06, c_moulding)
+    for mx in (-1.5, -0.5, 0.5, 1.5):
+        box(ax + mx, cb - 0.13, g3_z0 + 0.05, g3_z0 + 0.95, 0.42, 0.05, c_wood)
 
-    w2_z0, w2_z1 = fl(2) + 1.0, fl(2) + 2.55
-    box(ax, cb - 0.03, w2_z0, w2_z1, 2.85, 0.05, c_window_brown)
-    add_glass_panel(win_dark_bm, ax, cb - 0.10, w2_z0 + 0.05, w2_z1 - 0.05, 2.75, 0.0, facing_south=True)
-    box(ax, cb - 0.11, w2_z0, w2_z1, 0.08, 0.07, c_white)
-    box(ax, cb - 0.08, w2_z0 - 0.16, w2_z0, 3.0, 0.10, c_white)
+    # Floor 2: wide wooden-gridded window in a white moulded surround
+    w2_z0, w2_z1 = fl(2) + 0.85, fl(2) + 2.65
+    box(ax, cb - 0.03, w2_z0 - 0.3, w2_z1 + 0.3, 4.05, 0.08, c_moulding)
+    box(ax, cb - 0.08, w2_z0, w2_z1, 3.65, 0.06, c_glass_blue)
+    add_glass_panel(win_dark_bm, ax, cb - 0.16, w2_z0 + 0.05, w2_z1 - 0.05, 3.55, 0.0, facing_south=True)
+    for mx in (-3.6, -3.0, -2.4, -1.8, 1.8, 2.4, 3.0, 3.6):
+        box(ax + mx, cb - 0.18, w2_z0, w2_z1, 0.045, 0.05, c_wood)
+    for zt in (w2_z0 + 0.04, w2_z1 - 0.04):
+        box(ax, cb - 0.18, zt - 0.05, zt + 0.05, 3.65, 0.05, c_wood)
+    for s in (-1.0, 1.0):
+        for t in (0.34, 0.67):
+            zt = w2_z0 + t * (w2_z1 - w2_z0)
+            box(ax + s * 2.7, cb - 0.18, zt - 0.03, zt + 0.03, 0.9, 0.05, c_wood)
+    box(ax, cb - 0.12, w2_z0 - 0.42, w2_z0 - 0.28, 4.25, 0.16, c_white)
 
     slab_front = cb - 0.3
     for k in (2, 3):
@@ -320,6 +362,11 @@ def append_ab1_hero_details(
         for s in (-1.0, 1.0):  # railings on the balcony parts of the slabs either side of the central block
             balustrade((ax + s * (chx + 0.15), slab_front + 0.12), (ax + s * 8.5, slab_front + 0.12), fl(k) + 0.05,
                        (0.0, -1.0), spacing=0.5)
+    # Posts at the balcony corners and beside the glass wall
+    for s in (-1.0, 1.0):
+        post(ax + s * 8.25, slab_front + 0.32, fl(2) + 0.05, fl(3) - 0.45)
+        post(ax + s * 6.35, slab_front + 0.32, fl(2) + 0.05, fl(3) - 0.45)
+        post(ax + s * 6.35, slab_front + 0.32, fl(3) + 0.05, z_top - 0.5)
 
     # ---------------- Porte-cochere (sign fascia, dark soffit + brackets, stepped granite podium & twin pillars) -
     py0, py1 = AB1_PORTE_Y0, AB1_PORTE_Y1
@@ -336,16 +383,6 @@ def append_ab1_hero_details(
     c_collar = srgb_hex_to_linear_rgba("#3E3B38")
     c_step_cheek = srgb_hex_to_linear_rgba("#DAD5CA")
     c_foyer_mullion = srgb_hex_to_linear_rgba("#4B3A2E")
-
-    w1_z0, w1_z1 = max(fl(1) + 0.45, pz1 + 0.72), max(pz1 + 1.55, fl(2) - 0.35)
-    if w1_z1 - w1_z0 > 0.55:
-        box(ax, cb - 0.03, w1_z0, w1_z1, 2.45, 0.05, c_glass_blue)
-        add_glass_panel(win_lit_bm, ax, cb - 0.10, w1_z0 + 0.05, w1_z1 - 0.05, 2.35, 0.0, facing_south=True)
-        for mx in (-1.22, 0.0, 1.22):
-            box(ax + mx, cb - 0.11, w1_z0, w1_z1, 0.06, 0.06, c_white)
-        zm = 0.5 * (w1_z0 + w1_z1)
-        box(ax, cb - 0.11, zm - 0.05, zm + 0.05, 2.45, 0.06, c_white)
-        box(ax, cb - 0.10, w1_z0 - 0.14, w1_z0, 2.6, 0.12, c_white)
 
     lob_z1 = max(z_podium + 1.8, min(pz0 - 0.45, z_plinth + 3.45))
     box(ax, cb - 0.03, z_podium, lob_z1, 4.6, 0.05, c_glass)
@@ -395,53 +432,69 @@ def append_ab1_hero_details(
     _append_sign_text(bm, col_layer, "AMRITA VISHWA VIDYAPEETHAM", 0.5, ax, py1 - 0.025, 0.5 * (pz0 + pz1) - 0.05,
                       c_letter, offset_xyz)
 
-    # e) Terracotta full-height band on the SE wing end face where it meets the tower (front + aerial photos)
-    jx, jy = ax + hw, AB1_TOWER_SIDE_BACK_Y[1]
-    dxe, dye = 271.2 - jx, -267.5 - jy
-    de = math.hypot(dxe, dye)
-    tx_e, ty_e = dxe / de, dye / de
-    bx_e, by_e = jx + tx_e * 0.75 + ty_e * 0.10, jy + ty_e * 0.75 - tx_e * 0.10  # offset outward (away from the wing)
-    box(bx_e, by_e, terrain.sample(bx_e, by_e) - 0.5, z_eave, 0.6, 0.09, c_band, rot=math.atan2(ty_e, tx_e))
-
     # f) Low hedge/flower planters at the tower base either side of the porte (aerial photo)
     for s in (-1.0, 1.0):
         hx_c = ax + s * 10.4
         g = terrain.sample(hx_c, fy - 1.1)
         box(hx_c, fy - 1.1, g - 0.5, g + 0.55, 1.6, 0.5, c_hedge, c_hedge_top)
 
-    # g) Terracotta hipped roof over the whole (projecting) tower + front gable over the central block with emblem
+    # g) Salmon-tiled hipped roof over the tower, a second hip over the central block, and its small white dormer
     roof_y0, roof_y1 = -256.0, fy - 0.8
     roof_cy, roof_hy = 0.5 * (roof_y0 + roof_y1), 0.5 * (roof_y0 - roof_y1)
-    box(ax, roof_cy, z_top - 0.55, z_top, hw + 0.5, roof_hy - 0.2, c_white)
-    add_hipped_roof_vc(
-        bm, col_layer, ax, roof_cy, z_top - 0.05, z_top + 4.6, hw + 0.8, roof_hy, c_tile,
-        soffit_rgba=c_cream, offset_xyz=offset_xyz,
-    )
-    gable_y0, gable_y1 = -262.0, cb - 0.8
-    add_gabled_roof_vc(
-        bm, col_layer, ax, 0.5 * (gable_y0 + gable_y1), z_top - 0.05, z_top + 4.3, chx + 1.0, 0.5 * (gable_y0 - gable_y1),
-        c_tile, c_white, ridge_along_x=False, soffit_rgba=c_cream, offset_xyz=offset_xyz,
-    )
-    ey = gable_y1 - 0.06
-    e0 = bm.verts.new((ax - 1.05 - ox, ey - oy, z_top + 0.95 - oz))
-    e1 = bm.verts.new((ax + 1.05 - ox, ey - oy, z_top + 0.95 - oz))
-    e2 = bm.verts.new((ax - ox, ey - oy, z_top + 2.25 - oz))
-    add_tri_vc(bm, col_layer, (e0, e1, e2), c_emblem)
+    ex, z_e, z_r, ridge = hw + 0.8, z_top - 0.05, z_top + 4.4, 8.6
+    a0, a1, a2, a3 = (ax - ex, roof_y1, z_e), (ax + ex, roof_y1, z_e), (ax + ex, roof_y0, z_e), (ax - ex, roof_y0, z_e)
+    r0, r1 = (ax - ridge, roof_cy, z_r), (ax + ridge, roof_cy, z_r)
+    slope(a0, a1, r1, r0)
+    slope(a1, a2, r1, r1)
+    slope(a2, a3, r0, r1)
+    slope(a3, a0, r0, r0)
+    box(ax, roof_cy, z_top - 0.55, z_e, hw + 0.5, roof_hy - 0.2, c_white, bottom=True)
+    box(ax, roof_cy, z_e - 0.12, z_e + 0.02, ex, roof_hy, c_white, bottom=True)
 
-    # White rake boards along the gable and dark kalasam finials on the ridge and apex (front photos)
-    c_finial = srgb_hex_to_linear_rgba("#4A3628")
+    fx_, front_y, back_y, apex_y, z_a = 7.8, cb - 1.0, -262.0, -267.4, z_top + 4.6
+    b0, b1, b2, b3 = ((ax - fx_, front_y, z_e), (ax + fx_, front_y, z_e), (ax + fx_, back_y, z_e), (ax - fx_, back_y, z_e))
+    apex, tail = (ax, apex_y, z_a), (ax, back_y, z_a)
+    slope(b0, b1, apex, apex)
+    slope(b1, b2, tail, apex)
+    slope(b3, b0, apex, tail)
+    box(ax, 0.5 * (front_y + fy), z_top - 0.55, z_e, fx_ - 0.35, 0.5 * (fy - front_y) - 0.3, c_white, bottom=True)
+    box(ax, 0.5 * (front_y + fy), z_e - 0.12, z_e + 0.02, fx_, 0.5 * (fy - front_y), c_white, bottom=True)
+    # dentils under both front eaves
+    for i in range(31):
+        dx = -fx_ + 0.3 + i * (2 * fx_ - 0.6) / 30
+        box(ax + dx, front_y + 0.12, z_e - 0.3, z_e - 0.12, 0.09, 0.08, c_white)
     for s in (-1.0, 1.0):
-        foot, apex = (ax + s * (chx + 1.0), z_top - 0.05), (ax, z_top + 4.3)
-        rake = [bm.verts.new((x - ox, gable_y1 - 0.12 - oy, z - oz)) for x, z in (
-            foot, (foot[0] - s * 0.55, foot[1]), (apex[0], apex[1] - 0.4), apex)]
+        for i in range(14):
+            box(ax + s * (fx_ + 0.3 + i * 0.5), roof_y1 + 0.12, z_e - 0.3, z_e - 0.12, 0.09, 0.08, c_white)
+
+    def on_front(h: float) -> float:
+        """y of the central front slope at height h above the eave."""
+        return front_y + (apex_y - front_y) * h / (z_a - z_e)
+
+    dorm_z0, dorm_z1, dorm_hx = 1.05, 2.75, 2.35
+    dy_ = on_front(dorm_z0) - 0.15
+    def dv(x: float, y: float, h: float) -> Any:
+        return bm.verts.new((ax + x - ox, y - oy, z_e + h - oz))
+
+    add_tri_vc(bm, col_layer, (dv(-dorm_hx, dy_, dorm_z0), dv(dorm_hx, dy_, dorm_z0), dv(0.0, dy_, dorm_z1)), c_white)
+    add_tri_vc(bm, col_layer, (dv(-1.25, dy_ - 0.06, dorm_z0 + 0.22), dv(1.25, dy_ - 0.06, dorm_z0 + 0.22),
+                               dv(0.0, dy_ - 0.06, dorm_z1 - 0.5)), c_emblem)
+    box(ax, dy_ - 0.05, z_e + dorm_z0 - 0.12, z_e + dorm_z0 + 0.08, dorm_hx + 0.25, 0.14, c_white)
+    for s in (-1.0, 1.0):
+        roof_quad = [dv(s * (dorm_hx + 0.3), dy_ - 0.25, dorm_z0 - 0.1), dv(0.0, dy_ - 0.25, dorm_z1 + 0.12),
+                     dv(0.0, on_front(dorm_z1 + 0.12), dorm_z1 + 0.12), dv(s * (dorm_hx + 0.3), on_front(dorm_z0 - 0.1), dorm_z0 - 0.1)]
+        add_quad_vc(bm, col_layer, *(roof_quad if s < 0 else roof_quad[::-1]), c_tile)
+        rake = [dv(s * (dorm_hx + 0.3), dy_ - 0.26, dorm_z0 - 0.1), dv(0.0, dy_ - 0.26, dorm_z1 + 0.12),
+                dv(0.0, dy_ - 0.26, dorm_z1 - 0.16), dv(s * (dorm_hx - 0.1), dy_ - 0.26, dorm_z0 - 0.1)]
         add_quad_vc(bm, col_layer, *(rake if s > 0 else rake[::-1]), c_white)
-    ridge = hw + 0.8 - roof_hy
-    finials = [(ax + ridge * t, roof_cy, z_top + 4.55) for t in (-1.0, -0.5, 0.0, 0.5, 1.0)]
-    for fx, fy_, fz in (*finials, (ax, gable_y1, z_top + 4.3)):
-        add_cylinder_vc(bm, col_layer, fx, fy_, fz, fz + 0.45, 0.26, 0.12, 6, c_finial, c_finial,
-                        offset_xyz=offset_xyz)
-        add_cylinder_vc(bm, col_layer, fx, fy_, fz + 0.45, fz + 1.05, 0.14, 0.02, 6, c_finial, None,
-                        offset_xyz=offset_xyz)
+
+    # Dark kalasam finials, three either side of the central roof
+    c_finial = srgb_hex_to_linear_rgba("#4A3628")
+    for t in (-8.4, -5.55, -2.7, 2.7, 5.55, 8.4):
+        fx, fz = ax + t, z_r - 0.05
+        for z0_, z1_, r0_, r1_ in ((0.0, 0.3, 0.16, 0.3), (0.3, 0.55, 0.3, 0.12), (0.55, 0.8, 0.22, 0.14), (0.8, 1.35, 0.12, 0.02)):
+            add_cylinder_vc(bm, col_layer, fx, roof_cy, fz + z0_, fz + z1_, r0_, r1_, 6, c_finial, None,
+                            offset_xyz=offset_xyz)
 
     # ---------------- Rooftop solar rows (layout read from the top view) ----------------
     z_s0, z_s1 = z_top - 0.05, z_top + 0.32
