@@ -14,14 +14,11 @@ import bmesh
 
 from campus_frame import ring_to_xy, uv_to_xy
 
-from .ab3_hero import wall_lettering
 from .facade_kit import SIDES, Kit, Rect, color, edge_of, side_length
+from .lettering import draw_text
 from .geom_helpers import (
-    HERO_PALETTE,
     add_box_vc,
     add_cylinder_vc,
-    add_glass_panel,
-    add_hipped_roof_vc,
     local_to_world_2d,
     srgb_hex_to_linear_rgba,
 )
@@ -43,6 +40,7 @@ class Volume:
     solar: tuple[Rect, ...] = ()
     eave_extra: float = 0.0
     rise: float = 2.4
+    post: str | None = None  # palette name for verandah columns
 
 
 EAST_CORRIDOR: Rect = (2.5, 9.2, 33.0, 73.0)
@@ -80,19 +78,19 @@ VOLUMES: tuple[Volume, ...] = (
            {"s": 3.2, "n": 1.0, "e": 1.4}, ((-19.0, 0.0, 4.2, 10.6),)),
     Volume((-29.5, 3.0, -24.5, -10.0), "south", {"s": "o", "n": "v"}, "skirt",
            {"s": 3.2, "n": 1.4}, ((-27.0, -5.0, -20.2, -12.0),)),
-    Volume((3.0, 9.3, -24.5, 2.0), "south", {"s": "o", "e": "o", "n": "o", "w": "v"}, "skirt",
-           {"s": 1.6, "e": 2.4, "n": 1.4, "w": 1.4}),
+    Volume((3.0, 9.3, -24.5, 2.0), "south", {"s": "o", "e": "v", "n": "o", "w": "v"}, "skirt",
+           {"s": 1.6, "e": 2.4, "n": 1.4, "w": 1.4}, post="portico_dark"),
     Volume((-29.5, -22.0, -10.0, 0.0), "south", {"e": "v"}, "skirt", {"e": 0.8}),
     # Corridor wing climbing north to the Mass Communication block
     Volume((-39.0, -32.0, 12.0, 31.0), "link", {"w": "o", "e": "v"}, "hip"),
     Volume((-39.0, 2.5, 31.0, 38.8), "link", {"s": "v", "e": "o"}, "hip"),
-    Volume((-49.0, 2.5, 38.8, 51.0), "link", {"n": "o", "w": "o", "e": "o"}, "skirt",
-           {"n": 1.0, "w": 1.4, "e": 1.4}),
+    Volume((-49.0, 2.5, 38.8, 51.0), "link", {"n": "v", "w": "o", "e": "o"}, "skirt",
+           {"n": 1.0, "w": 1.4, "e": 1.4}, post="ab2_white"),
     Volume((-49.0, -39.0, 24.0, 38.8), "link", {"s": "o", "w": "o"}, "skirt", {"s": 0.8, "w": 0.8}),
     # East corridor and the long north wing behind the Central Library
-    Volume(EAST_CORRIDOR, "north", {"e": "o", "w": "o", "s": "o"}, "hip", rise=2.0),
+    Volume(EAST_CORRIDOR, "north", {"e": "o", "w": "v", "s": "o"}, "hip", rise=2.0, post="ab2_white"),
     Volume((2.5, 85.5, 73.0, 86.5), "north", {"n": "o", "s": "v", "e": "o", "w": "o"}, "skirt",
-           {"s": 4.2, "n": 0.8, "e": 1.6, "w": 1.6}),
+           {"s": 4.2, "n": 0.8, "e": 1.6, "w": 1.6}, post="ab2_white"),
     Volume((46.0, 54.0, 86.5, 94.0), "north", {"n": "o", "e": "o", "w": "o"}, "skirt",
            {"n": 0.6, "e": 0.6, "w": 0.6}),
 )
@@ -190,7 +188,8 @@ def _build_volume(kit: Kit, vol: Volume, z_bottom: float, z_floor: float) -> Non
             if is_south_front and side == "s":
                 kit.verandah_facade(vol.rect, side, z_bottom, z_floor, floors, step, pitch=6.2, post_rgba=color("ab2_white"))
             else:
-                kit.verandah_facade(vol.rect, side, z_bottom, z_floor, floors, step, pitch=5.8)
+                posts = color(vol.post) if vol.post else None
+                kit.verandah_facade(vol.rect, side, z_bottom, z_floor, floors, step, pitch=5.8, post_rgba=posts)
         elif style in ("o", "p"):
             if is_repainted_south_end and side == "e" and vol.rect[1] >= 6.0:
                 length = side_length(vol.rect, "e")
@@ -298,9 +297,9 @@ def _build_south_porch(kit: Kit, z_floor: float, terrain: Any) -> None:
     # White plaque centered on the porte-cochere lintel with crisp thin terracotta lettering band
     mid_len = side_length(SOUTH_PORCH, "s") * 0.5
     for face_side in ("s", "n"):
-        kit.panel(SOUTH_PORCH, face_side, mid_len - 2.35, mid_len + 2.35, z_beam + 0.18, z_gal0 - 0.14, white, proud=0.07)
+        kit.panel(SOUTH_PORCH, face_side, mid_len - 3.4, mid_len + 3.4, z_beam + 0.08, z_gal0 - 0.06, white, proud=0.07)
         a, b = edge_of(SOUTH_PORCH, face_side)
-        wall_lettering(kit, a, b, "block2", mid_len, z_beam + 0.33, 0.34, 4.2, color("sign_red"), proud=0.1)
+        draw_text(kit, a, b, "ab2_name", mid_len, z_beam + 0.24, 0.5, 6.4, color("sign_red"))
     # Enclosed cream upper gallery room with paired windows
     upper: Rect = (u0 + 0.15, u1 - 0.15, v0 + 0.15, v1 - 0.15)
     kit.box(upper, z_gal0, z_gal1, cream)
@@ -483,102 +482,52 @@ def build_ab2_skybridge_hero(
     bridge_width: float,
     offset_xyz: tuple[float, float, float],
 ) -> list[tuple[float, float, float]]:
-    """Build Photo-2-accurate AB-2 <-> Central Library road portal arch, signage fascia & hipped upper walkway."""
-    dx, dy = bx - ax, by - ay
-    seg_len = max(2.0, math.hypot(dx, dy))
-    rot = math.atan2(dy, dx)
+    """AB-2 <-> Central Library walkway as photographed: a white parapet and open screen under a light
+    roof, carried high over the lane on a blue steel truss. `z_bottom` is its floor."""
+    length = max(2.0, math.hypot(bx - ax, by - ay))
+    rot = math.atan2(by - ay, bx - ax)
     mx, my = 0.5 * (ax + bx), 0.5 * (ay + by)
+    half_l, half_w = length * 0.5, max(1.2, bridge_width * 0.5)
+    white, cream = color("stucco_white"), color("stucco_cream")
+    steel = srgb_hex_to_linear_rgba("#3F5278")
+    frame = srgb_hex_to_linear_rgba("#B9BCBA")
+    roof = srgb_hex_to_linear_rgba("#D9D6CC")
+    ox, oy, oz = offset_xyz
 
-    c_cream = srgb_hex_to_linear_rgba(HERO_PALETTE["stucco_cream"])
-    c_white = srgb_hex_to_linear_rgba(HERO_PALETTE["stucco_white"])
-    c_portal = srgb_hex_to_linear_rgba(HERO_PALETTE["ab2_coral"])
-    c_roof = srgb_hex_to_linear_rgba(HERO_PALETTE["ab2_tile"])
-    c_charcoal = srgb_hex_to_linear_rgba(HERO_PALETTE["portico_dark"])
+    def box(lx: float, ly: float, z0: float, z1: float, hx: float, hy: float, rgba, top=None) -> None:
+        wx, wy = local_to_world_2d(mx, my, lx, ly, rot)
+        add_box_vc(bm, col_layer, wx, wy, z0, z1, hx, hy, rgba, top or rgba,
+                   rot_rad=rot, emit_bottom=True, offset_xyz=offset_xyz)
 
-    half_l = seg_len * 0.5
-    half_w = max(1.9, bridge_width * 0.52)
+    def brace(x0: float, z0: float, x1: float, z1: float, ly: float) -> None:
+        """Truss diagonal in the side plane at local y = ly, visible from both sides."""
+        pts = []
+        for lx, z in ((x0 - 0.07, z0), (x0 + 0.07, z0), (x1 + 0.07, z1), (x1 - 0.07, z1)):
+            wx, wy = local_to_world_2d(mx, my, lx, ly, rot)
+            pts.append((wx - ox, wy - oy, z - oz))
+        for order in ((0, 1, 2, 3), (3, 2, 1, 0)):
+            face = bm.faces.new([bm.verts.new(pts[k]) for k in order])
+            face.smooth = False
+            for loop in face.loops:
+                loop[col_layer] = steel
 
-    # Place twin grounded terracotta-orange portal piers well OUTSIDE the 5.64m curbed road center (~+-5.1m from center)
-    pier_offset = max(4.9, half_l - 1.35)
-    z_pier_top = z_bottom + 0.55
-
-    world_pts: list[tuple[float, float, float]] = [
-        (ax, ay, z_bottom),
-        (bx, by, z_bottom),
-        (ax, ay, z_top + 1.8),
-        (bx, by, z_top + 1.8),
-    ]
-
+    box(0.0, 0.0, z_bottom - 0.25, z_bottom, half_l, half_w, cream)
+    bays = max(4, int(round(length / 1.1)))
     for side in (-1.0, 1.0):
-        px, py = local_to_world_2d(mx, my, side * pier_offset, 0.0, rot)
-        pz_ground = terrain.sample(px, py) - 2.2
-        # Main terracotta pier flank (clear of the road asphalt & curb)
-        add_box_vc(
-            bm, col_layer, px, py, pz_ground, z_pier_top,
-            1.10, half_w + 0.35, c_portal, c_white, rot_rad=rot, offset_xyz=offset_xyz,
-        )
-        # Outer white interior jamb pilaster for pedestrian walk detail
-        jx, jy = local_to_world_2d(mx, my, side * (pier_offset + 1.2), 0.0, rot)
-        add_box_vc(
-            bm, col_layer, jx, jy, pz_ground, z_pier_top,
-            0.36, half_w + 0.15, c_cream, c_white, rot_rad=rot, offset_xyz=offset_xyz,
-        )
+        ly = side * (half_w - 0.12)
+        box(0.0, ly, z_bottom - 1.35, z_bottom - 1.2, half_l, 0.09, steel)
+        box(0.0, ly, z_bottom - 0.37, z_bottom - 0.25, half_l, 0.09, steel)
+        for i in range(bays):
+            x0, x1 = -half_l + length * i / bays, -half_l + length * (i + 1) / bays
+            xm = (x0 + x1) / 2.0
+            brace(x0, z_bottom - 1.28, xm, z_bottom - 0.31, ly)
+            brace(xm, z_bottom - 0.31, x1, z_bottom - 1.28, ly)
+        box(0.0, side * half_w, z_bottom, z_bottom + 1.15, half_l, 0.08, white)  # parapet
+        box(0.0, side * half_w, z_bottom + 1.85, z_bottom + 1.93, half_l, 0.05, frame)
+        for i in range(bays + 1):
+            box(-half_l + length * i / bays, side * half_w, z_bottom + 1.15, z_top - 0.15, 0.045, 0.045, frame)
+    for i in range(0, bays + 1, 2):
+        box(-half_l + length * i / bays, 0.0, z_bottom - 1.3, z_bottom - 1.22, 0.05, half_w - 0.12, steel)
+    box(0.0, 0.0, z_top - 0.15, z_top, half_l + 0.1, half_w + 0.25, roof)
 
-    # Bold terracotta-orange overhead portal lintel beam spanning cleanly above the road
-    add_box_vc(
-        bm, col_layer, mx, my, z_bottom - 0.45, z_bottom + 0.55,
-        pier_offset + 1.4, half_w + 0.42, c_portal, c_white,
-        rot_rad=rot, emit_bottom=True, offset_xyz=offset_xyz,
-    )
-
-    # White signage plaque "ACADEMIC BLOCK - II" on BOTH south and north faces of the portal lintel
-    for face_sign in (-1.0, 1.0):
-        sx, sy = local_to_world_2d(mx, my, 0.0, face_sign * (half_w + 0.48), rot)
-        add_box_vc(
-            bm, col_layer, sx, sy, z_bottom - 0.12, z_bottom + 0.42,
-            2.45, 0.08, c_white, c_white, rot_rad=rot, offset_xyz=offset_xyz,
-        )
-        tx, ty = local_to_world_2d(mx, my, 0.0, face_sign * (half_w + 0.54), rot)
-        add_box_vc(
-            bm, col_layer, tx, ty, z_bottom + 0.04, z_bottom + 0.24,
-            2.15, 0.05, c_charcoal, c_charcoal, rot_rad=rot, offset_xyz=offset_xyz,
-        )
-
-    # Enclosed cream upper skybridge gallery above the lintel
-    z_gal0 = z_bottom + 0.55
-    z_eave = z_top - 0.15
-    add_box_vc(
-        bm, col_layer, mx, my, z_gal0, z_eave,
-        half_l + 0.35, half_w, c_cream, c_white,
-        rot_rad=rot, emit_bottom=True, offset_xyz=offset_xyz,
-    )
-
-    # Square mullioned gallery windows along both sides (glowing warm amber at night)
-    for w_lx in (-3.8, -1.3, 1.3, 3.8):
-        for face_sign in (-1.0, 1.0):
-            wx_g, wy_g = local_to_world_2d(mx, my, w_lx, 0.0, rot)
-            add_glass_panel(
-                win_lit_bm, wx_g, wy_g,
-                z_gal0 + 0.55, z_eave - 0.45, 0.88,
-                face_sign * (half_w + 0.07), rot_rad=rot, facing_south=(face_sign < 0),
-            )
-            # Crisp dark window frame border backing
-            fx_g, fy_g = local_to_world_2d(mx, my, w_lx, face_sign * (half_w + 0.02), rot)
-            add_box_vc(
-                bm, col_layer, fx_g, fy_g, z_gal0 + 0.48, z_eave - 0.38,
-                0.96, 0.05, c_charcoal, c_white, rot_rad=rot, offset_xyz=offset_xyz,
-            )
-
-    # White overhanging soffit & deep dark-brown hipped roof matching Photo 2
-    add_box_vc(
-        bm, col_layer, mx, my, z_eave, z_eave + 0.22,
-        half_l + 0.95, half_w + 0.72, c_white, c_white,
-        rot_rad=rot, emit_bottom=True, offset_xyz=offset_xyz,
-    )
-    add_hipped_roof_vc(
-        bm, col_layer, mx, my, z_eave + 0.20, z_eave + 1.85,
-        half_l + 1.1, half_w + 0.85, c_roof,
-        rot_rad=rot, soffit_rgba=c_white, offset_xyz=offset_xyz,
-    )
-
-    return world_pts
+    return [(ax, ay, z_bottom - 1.35), (bx, by, z_bottom - 1.35), (ax, ay, z_top), (bx, by, z_top)]

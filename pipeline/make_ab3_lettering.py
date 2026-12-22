@@ -1,4 +1,4 @@
-"""Traces the academic block and library signs into `data/ab3_lettering.json` (same outline format as `gate_lettering.json`).
+"""Traces the AB-3 porch signs into `data/ab3_lettering.json` (same outline format as `gate_lettering.json`).
 
 Dev tool, run only when the wording changes: `pip install fonttools`, then
 `python pipeline/make_ab3_lettering.py <bold sans .ttf/.otf> <serif .ttf/.otf>`.
@@ -22,7 +22,6 @@ LINES = {
     "international": ("INTERNATIONAL", 0, 0.03),
     "law": ("SCHOOL OF LAW", 0, 0.03),
     "board": ("ACADEMIC BLOCK - III", 0, 0.04),
-    "block2": ("ACADEMIC BLOCK - II", 0, 0.03),
 }
 
 
