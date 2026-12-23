@@ -22,7 +22,7 @@
     "bridges": "List of elevated skybridges ({ id, name, from: [lat, lon], to: [lat, lon], width, bottomY, height, color, roofColor } or { id, osm_id, bottomY / min_height, height, color, roofColor }) rendered floating above ground clearance",
     "rename_or_retag": "Map OSM ID -> { name, subtitle (optional), category, floors (optional), height_m (optional), min_height (optional), bottomY (optional), tags (optional list), departments (optional list), color (optional wall hex), roof_color (optional roof hex), roof_style (optional: 'flat' forces a flat parapet roof instead of the category's sloped terracotta eave) }",
     "shift_footprints": "Map OSM ID -> [dx_meters, dz_meters] in local 3D world space (+X East, +Z South / -Z North)",
-    "footbridges": "Raised pedestrian bridges ({ id, name, points: [[lat, lon], ...] with ground-level ends, width, clearance, roof }) built by heroes/footbridge.py and routed by build_graph.py",
+    "footbridges": "Raised pedestrian bridges ({ id, name, points: [[lat, lon], ...] with ground-level ends, width, clearance, landing_rise, roof }) built by heroes/footbridge.py and routed by build_graph.py",
     "custom_buildings": "List of manual buildings missing from OSM, each with footprint as [[lat, lon], ...] polygon ring",
     "custom_roads": "List of custom campus road/footpath polylines missing from OSM ({ id, name, subtype, points: [[lat, lon], ...], render (optional) }) rendered & routed alongside OSM roads; render: false routes along paving another model already draws",
     "category_colors": "Optional map of category -> hex color string (e.g. '#E6DDD0') overriding default palette colors"
@@ -90,6 +90,7 @@
     }
   },
   "exclude_ids": [
+    "way/546394569",
     "overture/ce0284ca-a95",
     "overture/6084e881-52f",
     "way/380925382",
@@ -188,7 +189,7 @@
       "roof_style": "flat"
     },
     "way/380829758": {"name": "Pandhal", "subtitle": "Open-sided steel-truss convocation and event hall", "category": "landmark", "floors": 1, "height_m": 10.4, "tags": ["pandal", "pandhal", "new auditorium", "auditorium", "convocation hall", "convocation"]},
-    "way/380829760": {"name": "MBA Canteen", "subtitle": "ASB Canteen", "category": "food", "floors": 1, "height_m": 5.0, "tags": ["asb canteen", "canteen"]},
+    "way/380829760": {"name": "MBA Canteen", "subtitle": "ASB Canteen", "category": "food", "floors": 1, "height_m": 5.9, "tags": ["asb canteen", "canteen"]},
     "way/1080744354": {
       "name": "IT Canteen",
       "subtitle": "AB-2 IT Canteen: single-storey dining hall with garden seating",
@@ -597,14 +598,15 @@
       "id": "footbridge/ab2-it-canteen",
       "name": "AB-2 to IT Canteen Footbridge",
       "points": [
-        [10.904643, 76.898546],
+        [10.904672, 76.898542],
         [10.904789, 76.898528],
         [10.904954, 76.898508],
-        [10.904951, 76.898483],
-        [10.904928, 76.898290]
+        [10.904952, 76.898496],
+        [10.904944, 76.898426]
       ],
       "width": 2.4,
-      "clearance": 2.8,
+      "clearance": 4.7,
+      "landing_rise": 3.65,
       "roof": true
     }
   ],
@@ -789,7 +791,14 @@
       "name": "AB-2 Footbridge Access Walk",
       "subtype": "footway",
       "render": false,
-      "points": [[10.9047652, 76.8987062], [10.904643, 76.898546]]
+      "points": [[10.9047652, 76.8987062], [10.904643, 76.898546], [10.904672, 76.898542]]
+    },
+    {
+      "id": "road/footbridge-canteen-walk",
+      "name": "Footbridge to IT Canteen Walk",
+      "subtype": "footway",
+      "render": false,
+      "points": [[10.904944, 76.898426], [10.904928, 76.898290]]
     },
     {
       "id": "road/ab3-to-footbridge-link",
@@ -869,16 +878,34 @@
     },
     {
       "id": "road/asb-front-link",
-      "name": "ASB Front Entrance Loop",
+      "name": "ASB Porch Drive",
       "subtype": "residential",
       "points": [
-        [10.9042004, 76.9019179],
-        [10.904155, 76.901926],
-        [10.904112, 76.901944],
-        [10.904100, 76.902002],
-        [10.904116, 76.902078],
-        [10.904173, 76.902088],
-        [10.904223, 76.902089]
+        [10.9042000, 76.9019130],
+        [10.9042100, 76.9020140],
+        [10.9042190, 76.9020900]
+      ]
+    },
+    {
+      "id": "road/asb-porch-walk",
+      "name": "ASB Porch Walk",
+      "subtype": "pedestrian",
+      "points": [
+        [10.9042100, 76.9020140],
+        [10.9040920, 76.9020260]
+      ]
+    },
+    {
+      "id": "road/asb-canteen-lane",
+      "name": "ASB Canteen Road",
+      "subtype": "residential",
+      "points": [
+        [10.9043990, 76.9021700],
+        [10.9044710, 76.9021680],
+        [10.9045790, 76.9021590],
+        [10.9046850, 76.9021370],
+        [10.9048260, 76.9021010],
+        [10.9049690, 76.9020670]
       ]
     },
     {
