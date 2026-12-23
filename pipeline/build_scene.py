@@ -97,7 +97,7 @@ EXTEND_MOUNTAIN_M = (60.0, 140.0, 240.0, 380.0, 540.0, 740.0, 980.0, 1250.0)
 GARDEN_PALM_SHADE, GARDEN_TREE_SHADE = 5, 4  # light greens in the web viewer's tree palettes
 TARGET_TREE_COUNT = 2800
 MIN_TREE_COUNT = 2520
-MAX_TREE_COUNT = 4500  # headroom above the scatter target for hand-placed site trees and hero tree zones
+MAX_TREE_COUNT = 4540  # headroom above the scatter target for hand-placed site trees and hero tree zones
 
 # Amrita South Indian institutional maquette palette (sRGB hex, sampled from reference photos)
 PALETTE: dict[str, str] = {

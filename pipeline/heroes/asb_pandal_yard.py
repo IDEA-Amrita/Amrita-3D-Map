@@ -3,9 +3,9 @@
 A paver plaza with low white walls and lantern posts runs from the canteen road to the Pandal's verandah side;
 round picnic tables and parked cars sit under the trees north of it, the canteen has an asphalt forecourt, and a
 paved court at the Pandal's south end continues as a kerbed walkway down to the road by the sports ground, with red
-zigzag bands across it. In front of the School of Business are clipped
-thick clipped hedges along the drive, a large
-island mounded with purple flowers with a round topiary bush behind it, and a round lawn island. The trees replace the bare lawn the map had here.
+zigzag bands across it. In front of the School of Business are thick clipped hedges along the drive and a large
+island mounded with purple flowers with a round topiary bush behind it. A belt of trees over bare earth, edged with
+stone benches, separates its east wall from the canteen road. The trees replace the bare lawn the map had here.
 Local frame: `campus_frame.south_to_xy` (u east, v north).
 """
 
@@ -28,6 +28,8 @@ from .yagnavalkya_courts import _make_vcol_material
 ASPHALT, GRAVEL, PAVER, PAVER_RED, PAVER_DARK = "#9EA4AB", "#ABA294", "#CBC7BF", "#D9B0A3", "#B0ADA6"
 WHITE, SALMON, BRONZE, LANTERN, DARK = "#F1EDE3", "#D9A184", "#6E5A33", "#F7F1DD", "#33363B"
 KERB_BLACK, LAWN, HEDGE, PURPLE, PURPLE_DARK, LEAF = "#3A3C40", "#5FA548", "#6F9C45", "#A4578F", "#7E3F72", "#6B9B4A"
+PINK, EARTH, STONE, BIN = "#EBC9B8", "#BFA48C", "#C3B6A4", "#2F7F4C"
+BELT: Rect = (-22.4, -11.9, -22.5, 29.0)  # trees between the School of Business and the canteen road
 HEDGE_SIDE, HEDGE_TOP, TOPIARY, SHRUB = "#6A9A4C", "#8CB357", "#A3C264", "#5E8C3E"
 # The School of Business front garden, between the drive along the building and the south road
 FLOWERS_UV = (-49.0, -37.8, 7.2, 4.3)  # centre u, v and radii of the flower island
@@ -47,8 +49,8 @@ TREE_RING_UV: Rect = (-84.0, 66.0, -68.0, 46.0)
 # No scattered trees inside these (building footprints and the open paved areas)
 NO_TREE_UV: tuple[Rect, ...] = (
     (-69.0, -21.0, -28.5, 31.5),   # School of Business
-    (-33.0, -20.0, -38.0, -24.0),  # its porch
-    (-7.0, 17.0, -8.5, 33.0),      # canteen, annex and forecourt
+    (-35.5, -21.0, -38.0, -24.0),  # its porch
+    (-7.0, 18.0, -8.5, 33.0),      # canteen, annex and forecourt
     (21.0, 61.0, -53.0, 48.0),     # Pandal
     (-8.0, 23.0, -31.0, -17.0),    # plaza paving
     (-7.0, 21.5, -12.8, -7.0),     # parked cars
@@ -190,9 +192,12 @@ class _Yard:
 
     def lamp(self, u: float, v: float) -> None:
         z = self.ground(u, v) + 0.25
-        self.box(u, v, 0.34, 0.34, z - 0.1, z + 0.85, SALMON, WHITE)
-        self.box(u, v, 0.4, 0.4, z + 0.85, z + 0.98, WHITE)
-        self.box(u, v, 0.09, 0.09, z + 0.98, z + 2.45, BRONZE)
+        self.box(u, v, 0.46, 0.46, z - 0.1, z + 0.14, SALMON)
+        self.box(u, v, 0.34, 0.34, z + 0.14, z + 0.92, PINK)
+        self.box(u, v, 0.44, 0.44, z + 0.92, z + 1.02, PINK, SALMON)
+        self.box(u, v, 0.2, 0.2, z + 1.02, z + 1.12, SALMON)
+        self.disc(u, v, 0.13, 0.13, 6, z + 1.12, z + 1.75, BRONZE, BRONZE)
+        self.disc(u, v, 0.07, 0.07, 6, z + 1.75, z + 2.45, BRONZE, BRONZE)
         self.kit.frustum_roof((u - 0.16, u + 0.16, v - 0.16, v + 0.16), (u - 0.36, u + 0.36, v - 0.36, v + 0.36),
                               z + 2.45, z + 2.95, srgb_hex_to_linear_rgba(LANTERN))
         self.kit.pyramid((u - 0.42, u + 0.42, v - 0.42, v + 0.42), z + 2.95, z + 3.3, srgb_hex_to_linear_rgba(DARK))
@@ -200,7 +205,7 @@ class _Yard:
     def street_light(self, u: float, v: float) -> None:
         """Tall white pole on a salmon block that bends over the plaza entrance."""
         z = self.ground(u, v) + 0.25
-        self.box(u, v, 0.42, 0.42, z - 0.1, z + 0.9, SALMON, WHITE)
+        self.box(u, v, 0.42, 0.42, z - 0.1, z + 0.9, PINK, SALMON)
         path = [(0.0, 0.9), (0.0, 4.6), (0.25, 6.0), (0.85, 7.1), (1.8, 7.7)]
         for (d0, h0), (d1, h1) in zip(path, path[1:]):
             w = 0.08
@@ -212,10 +217,25 @@ class _Yard:
 
     def picnic_table(self, u: float, v: float) -> None:
         z = self.ground(u, v) + 0.17
-        self.box(u, v, 0.12, 0.12, z, z + 0.68, WHITE)
-        self.disc(u, v, 0.72, 0.72, 8, z + 0.68, z + 0.78, SALMON, SALMON)
-        for du, dv in ((1.15, 0.0), (-1.15, 0.0), (0.0, 1.15)):
-            self.box(u + du, v + dv, 0.2 if du else 0.6, 0.6 if du else 0.2, z, z + 0.45, KERB_BLACK, SALMON)
+        self.box(u, v, 0.2, 0.2, z, z + 0.68, STONE)
+        self.disc(u, v, 0.8, 0.8, 12, z + 0.68, z + 0.77, SALMON, SALMON)
+        for k in range(3):  # three curved terracotta benches on stone legs
+            mid = k * 2.0 * math.pi / 3.0 + 0.4
+            self.box(u + 1.3 * math.cos(mid), v + 1.3 * math.sin(mid), 0.16, 0.16, z, z + 0.4, STONE)
+            for i in range(3):
+                a0, a1 = mid + (i - 1.5) * 0.36, mid + (i - 0.5) * 0.36
+                p, q, r, w = ((u + d * math.cos(t), v + d * math.sin(t)) for d, t in ((1.1, a0), (1.5, a0), (1.5, a1), (1.1, a1)))
+                rgb, edge = srgb_hex_to_linear_rgba(SALMON), srgb_hex_to_linear_rgba(SALMON, 0.8)
+                self.kit.quad([(*c, z + 0.47) for c in (p, q, r, w)], rgb)
+                self.kit.quad([(*q, z + 0.4), (*r, z + 0.4), (*r, z + 0.47), (*q, z + 0.47)], edge)
+                self.kit.quad([(*w, z + 0.4), (*p, z + 0.4), (*p, z + 0.47), (*w, z + 0.47)], edge)
+
+    def bench(self, u: float, v: float) -> None:
+        """Backless stone bench facing the road."""
+        z = self.ground(u, v) + 0.12
+        for dv in (-0.65, 0.65):
+            self.box(u, v + dv, 0.2, 0.1, z, z + 0.4, STONE)
+        self.box(u, v, 0.24, 0.95, z + 0.4, z + 0.49, STONE)
 
     def car(self, u: float, v: float, rgb: str) -> None:
         """Simple parked car, nose to the north."""
@@ -230,7 +250,7 @@ class _Yard:
 
 def _build_ground(yard: _Yard) -> None:
     pu0, pu1, pv0, pv1 = PLAZA
-    yard.sheet((-6.6, 18.3, -7.6, 3.9), 0.285, ASPHALT, cell=4.0)           # canteen forecourt, over the road kerbs
+    yard.sheet((-6.6, 20.2, -7.6, 3.9), 0.285, ASPHALT, cell=4.0)           # canteen forecourt, over the road kerbs
     yard.sheet((-6.2, 22.9, -12.6, -7.2), 0.17, GRAVEL)                     # parking
     yard.sheet((-6.2, 22.9, pv1, -12.6), 0.19, GRAVEL)                      # table bed
     yard.sheet((-6.2, 22.9, -45.4, pv0), 0.17, GRAVEL)                      # south tree bed
@@ -244,6 +264,7 @@ def _build_ground(yard: _Yard) -> None:
         yard.low_wall(0.5, 8.0, v, 0.3, 0.55)
         yard.low_wall(9.8, 20.5, v, 0.55, 0.9)
 
+    yard.sheet(BELT, 0.12, EARTH)
     _build_walkway(yard)
 
 
@@ -274,15 +295,22 @@ def _build_props(yard: _Yard) -> None:
     for i, u in enumerate((-2.6, 0.4, 8.6, 14.8)):
         yard.car(u, -9.9, CAR_COLOURS[i % len(CAR_COLOURS)])
 
-    # School of Business forecourt: the round lawn island with a tree
-    z = yard.ground(-15.5, -35.0)
-    yard.disc(-15.5, -35.0, 2.3, 2.3, 12, z - 0.3, z + 0.45, KERB_BLACK, LAWN)
+    # benches along the canteen road, then the red seat and the green bin at the corner (owner's photos)
+    for i in range(9):
+        yard.bench(-12.4 - max(0.0, i - 6) * 0.35, -15.5 + i * 3.4)
+    z = yard.ground(-15.2, -21.4) + 0.12
+    for dv in (-0.6, 0.6):
+        yard.box(-15.2, -21.4 + dv, 0.3, 0.08, z, z + 0.85, STONE)
+    yard.box(-15.2, -21.4, 0.24, 0.85, z + 0.4, z + 0.47, "#C4614A")
+    yard.box(-15.45, -21.4, 0.05, 0.85, z + 0.55, z + 0.95, "#C4614A")
+    yard.disc(-13.5, -21.2, 0.28, 0.28, 8, z, z + 0.95, BIN, BIN)
+    yard.disc(-13.5, -21.2, 0.32, 0.32, 8, z + 0.95, z + 1.15, BIN, BIN)
     _build_front_garden(yard)
 
 
 def _build_front_garden(yard: _Yard) -> None:
     rng = random.Random(11)
-    yard.hedge(-66.0, -33.0, -27.0, rng)       # between the building and the drive
+    yard.hedge(-66.0, -38.6, -27.0, rng)       # between the building and the drive
     yard.hedge(-80.5, -57.5, -33.0, rng)       # garden side of the drive
     yard.hedge(-56.0, -42.0, -32.7, rng)       # behind the flower island
     yard.flower_mound(*FLOWERS_UV, rng)
@@ -327,7 +355,12 @@ def _tree_zone(roads: _Roads) -> dict[str, Any]:
         spots.append((u + rng.uniform(-0.5, 0.5), -34.2 + rng.uniform(-0.6, 0.6), rng.uniform(0.85, 1.0)))
     for u in (0.5, 10.4, 15.6, 20.8):
         spots.append((u + rng.uniform(-0.5, 0.5), -13.2 + rng.uniform(-0.4, 0.4), rng.uniform(0.75, 0.9)))
-    spots += [(-5.6, 0.6, 0.85), (13.8, -0.2, 0.9), (-15.5, -35.0, 0.9), (20.2, -41.0, 0.9)]
+    spots += [(-5.6, 0.6, 0.85), (13.8, -0.2, 0.9), (20.2, -41.0, 0.9)]
+    spots += [(-16.6, -36.4, 1.05), (-14.4, -33.0, 0.85), (-21.0, -39.0, 0.8)]  # island east of the porch
+    for i in range(11):  # the double row between the School of Business and the canteen road
+        v = -19.0 + i * 4.6
+        spots += [(-19.4 + rng.uniform(-0.4, 0.4), v, rng.uniform(0.95, 1.12)),
+                  (-14.6 - max(0.0, v - 14.0) * 0.12 + rng.uniform(-0.4, 0.4), v + 2.3, rng.uniform(0.85, 1.05))]
     spots += [(18.9, v, rng.uniform(0.8, 0.95)) for v in (3.0, 9.0, 15.0, 21.0, 27.0)]
 
     # front garden: the trees behind the hedge, the tall one beside the flower island, the big ones at the west end

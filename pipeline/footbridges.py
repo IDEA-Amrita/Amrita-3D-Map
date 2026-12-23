@@ -1,7 +1,7 @@
 """Raised pedestrian footbridges declared in `overrides.json` (pure Python, shared by scene and routing).
 
 The first and last points rest on the ground; every point between them is at one raised deck level,
-so the end segments are stair flights. Coordinates are Blender XY (+X East, +Y North);
+so the end segments are stairs, each of two flights with a level landing between them. Coordinates are Blender XY (+X East, +Y North);
 `ground(x, y)` returns terrain height.
 """
 
@@ -14,7 +14,8 @@ from typing import Any, Callable
 
 import config
 
-LANDING_LIFT_M = 0.15
+LANDING_LIFT_M = 0.3    # the stairs start on a low plinth
+MID_LANDING_M = 1.9     # length of the level landing half-way up each stair
 SAMPLES_PER_SEGMENT = 8
 
 
@@ -26,6 +27,7 @@ class Footbridge:
     width: float
     clearance: float
     roof: bool
+    landing_rise: float | None = None  # height of the first stair's landing above its foot; half-way if not given
 
     @property
     def length(self) -> float:
@@ -61,18 +63,28 @@ class Footbridge:
                 zs.append(ground(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f))
         return max(zs) + self.clearance
 
+    def profile(self, ground: Callable[[float, float], float]) -> list[tuple[float, float]]:
+        """(distance along the bridge, height) at the foot, landing edges and top of each stair."""
+        level = self.deck_level(ground)
+        spans = [math.dist(a, b) for a, b in zip(self.points, self.points[1:])]
+        z0, z1 = (ground(*p) + LANDING_LIFT_M for p in (self.points[0], self.points[-1]))
+        out: list[tuple[float, float]] = []
+        for foot, span, rise in ((z0, spans[0], self.landing_rise), (z1, spans[-1], None)):
+            total = level - foot
+            rise = total / 2.0 if rise is None else min(rise, total * 0.8)
+            run = (span - MID_LANDING_M) * rise / total
+            stair = [(0.0, foot), (run, foot + rise), (run + MID_LANDING_M, foot + rise), (span, level)]
+            out += stair if not out else [(self.length - d, z) for d, z in reversed(stair)]
+        return out
+
     def deck_height(self, t: float, ground: Callable[[float, float], float]) -> float:
         """Walking surface at arc-length fraction t."""
-        level = self.deck_level(ground)
-        heights = [ground(*self.points[0]) + LANDING_LIFT_M]
-        heights += [level] * (len(self.points) - 2)
-        heights.append(ground(*self.points[-1]) + LANDING_LIFT_M)
-        fractions = self.vertex_fractions()
-        t = min(max(t, 0.0), 1.0)
-        for i, (f0, f1) in enumerate(zip(fractions, fractions[1:])):
-            if t <= f1 or i == len(fractions) - 2:
-                return heights[i] + (heights[i + 1] - heights[i]) * (t - f0) / (f1 - f0)
-        raise ValueError(f"Footbridge {self.id} has no segments")
+        d = min(max(t, 0.0), 1.0) * self.length
+        profile = self.profile(ground)
+        for (d0, z0), (d1, z1) in zip(profile, profile[1:]):
+            if d <= d1 + 1e-6:
+                return z0 + (z1 - z0) * (d - d0) / max(1e-6, d1 - d0)
+        return profile[-1][1]
 
     def vertex_sides(self, index: int, half: float) -> tuple[tuple[float, float], tuple[float, float]]:
         """(right, left) edge points `half` out from points[index], mitred where the bridge turns."""
@@ -114,6 +126,7 @@ def load_footbridges(overrides: dict[str, Any]) -> list[Footbridge]:
             width=float(entry.get("width", 2.4)),
             clearance=float(entry.get("clearance", 3.2)),
             roof=bool(entry.get("roof", False)),
+            landing_rise=float(entry["landing_rise"]) if "landing_rise" in entry else None,
         ))
     return bridges
 
@@ -137,7 +150,7 @@ def woodland_tree_spots(overrides: dict[str, Any]) -> list[tuple[float, float, i
     spots: list[tuple[float, float, int, tuple[float, float]]] = []
     for bridge in load_footbridges(overrides):
         rng = random.Random(f"gully/{bridge.id}")
-        steps = max(1, int(bridge.length / 3.4))
+        steps = max(1, int(bridge.length / 2.3))
         for i in range(steps + 1):
             x, y, tx, ty = bridge.point_at(i / steps)
             for side in (-1.0, 1.0):

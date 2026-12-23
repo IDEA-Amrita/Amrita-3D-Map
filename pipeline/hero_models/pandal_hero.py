@@ -18,6 +18,7 @@ import bmesh
 from campus_frame import south_to_xy
 
 from .facade_kit import Kit, Rect, color
+from .geom_helpers import add_cylinder_vc
 
 WEST_U, LEAN_U, HALL_U, EAST_U = 23.0, 33.7, 41.0, 58.6
 SOUTH_V, NORTH_V = -45.0, 45.0
@@ -203,8 +204,13 @@ def _verandah_range(kit: Kit, z_bottom: float, z_floor: float) -> None:
                         color("mba_granite"), color("mba_granite", 1.1))
         else:
             kit.strip(fa, fb, d0, d1, z_bottom, zf + 0.72, color("pandal_wall"))
-            kit.strip(fa, fb, d0, d1, zf + 0.62, zf + 0.72, color("pandal_salmon", 1.15), proud=0.04)
-            kit.strip(fa, fb, mid - 0.7, mid + 0.7, zf + 0.04, zf + 0.54, color("pandal_grille"), proud=0.03)
+            kit.box((WEST_U - 0.1, WEST_U + 0.36, v_n - d1, v_n - d0), zf + 0.62, zf + 0.76, color("pandal_wall"))
+            kit.strip(fa, fb, mid - 0.45, mid + 0.45, zf + 0.0, zf + 0.54, color("pandal_grille"), proud=0.03)
+            for dv in (-1.15, 1.15):  # salmon medallion either side of the iron panel
+                low, high, half = zf - 0.1, zf + 0.56, 0.12
+                kit.quad([(WEST_U - 0.04, v_n - mid - dv, low), (WEST_U - 0.04, v_n - mid - dv - half, (low + high) / 2.0),
+                          (WEST_U - 0.04, v_n - mid - dv, high), (WEST_U - 0.04, v_n - mid - dv + half, (low + high) / 2.0)],
+                         color("pandal_salmon"))
             kit.strip_window(a, b, mid - 0.95, mid + 0.95, zf + 0.95, zf + 2.25, proud=0.06)
         for dv in (-0.55, 0.55):                  # louvred vents upstairs
             kit.strip(a, b, mid + dv - 0.32, mid + dv + 0.32, z_floor + 5.0, z_floor + 5.6,
@@ -213,9 +219,7 @@ def _verandah_range(kit: Kit, z_bottom: float, z_floor: float) -> None:
         d = min(length - 0.18, max(0.18, i * bay))
         v = v_n - d
         kit.strip(a, b, d - 0.18, d + 0.18, zf, z_floor + LEAN_EAVE_M - 0.1, color("pandal_salmon"), proud=0.1)
-        kit.box((WEST_U + 0.02, WEST_U + 0.34, v - 0.16, v + 0.16), zf, z_floor + 3.32, color("pandal_salmon"))
-        kit.box((WEST_U - 0.04, WEST_U + 0.4, v - 0.22, v + 0.22), z_floor + 3.12, z_floor + 3.32,
-                color("pandal_salmon", 1.12))
+        _column(kit, WEST_U + 0.18, v, zf + 0.72, z_floor + 3.32)
     # tiled roof over the walkway (terracotta outside, grey sheet underneath) with a darker eave
     out_u, z_low, z_high = WEST_U - 0.55, z_floor + 3.32, z_floor + 4.05
     kit.quad([(out_u, v_n, z_low), (out_u, v_s, z_low), (ROOM_U, v_s, z_high), (ROOM_U, v_n, z_high)],
@@ -226,6 +230,17 @@ def _verandah_range(kit: Kit, z_bottom: float, z_floor: float) -> None:
     for v, flip in ((v_s, False), (v_n, True)):   # close the ends
         pts = [(out_u, v, z_low), (ROOM_U, v, z_low), (ROOM_U, v, z_high)]
         kit.tri(pts[::-1] if flip else pts, color("pandal_wall"))
+
+
+def _column(kit: Kit, u: float, v: float, z0: float, z1: float) -> None:
+    """Round salmon column on a square block, with a flared capital under the eave."""
+    x, y = kit.to_xy(u, v)
+    rgb = color("pandal_salmon")
+    kit.box((u - 0.21, u + 0.21, v - 0.21, v + 0.21), z0 - 0.72, z0 + 0.1, color("pandal_wall"))
+    add_cylinder_vc(kit.bm, kit.col, x, y, z0 + 0.1, z1 - 0.32, 0.17, 0.14, 8, rgb, rgb, offset_xyz=kit.offset)
+    kit.frustum_roof((u - 0.14, u + 0.14, v - 0.14, v + 0.14), (u - 0.24, u + 0.24, v - 0.24, v + 0.24),
+                     z1 - 0.34, z1 - 0.1, color("pandal_salmon", 1.1))
+    kit.box((u - 0.25, u + 0.25, v - 0.25, v + 0.25), z1 - 0.1, z1 + 0.02, color("pandal_salmon", 1.1))
 
 
 def _south_porch(kit: Kit, z_bottom: float, z_floor: float) -> None:
@@ -245,7 +260,7 @@ def _south_porch(kit: Kit, z_bottom: float, z_floor: float) -> None:
         kit.strip(pa, pb, mid + 0.2, mid + 1.6, zf + 0.04, zf + 0.54, color("pandal_grille"), proud=0.03)
     for d in (0.2, 5.0, 7.6, u1 - u0 - 0.2):
         u = u0 + d
-        kit.box((u - 0.16, u + 0.16, PORCH_V + 0.02, PORCH_V + 0.34), zf, z_floor + 3.32, color("pandal_salmon"))
+        _column(kit, u, PORCH_V + 0.18, zf + 0.72, z_floor + 3.32)
     out_v, z_low, z_high = PORCH_V - 0.55, z_floor + 3.32, z_floor + 3.85
     kit.quad([(u0 - 0.55, out_v, z_low), (u1, out_v, z_low), (u1, SOUTH_V, z_high), (u0 - 0.55, SOUTH_V, z_high)],
              color("pandal_tile"))

@@ -57,6 +57,7 @@ $lines = [ordered]@{
     ta_name = @(Get-Contours (Get-TextGeometry $tamilName 'Nirmala UI') 0)
     ta_sub  = @(Get-Contours (Get-TextGeometry $tamilSub 'Nirmala UI') 0)
     sob_sub = @(Get-SpacedLine 'School of Business' 'Times New Roman' 0.035)
+    sob_caps = @(Get-SpacedLine 'SCHOOL OF BUSINESS' 'Arial' 0.05)
     mt_name = @(Get-SpacedLine 'MYTHREYI BHAVANAM' 'Arial' 0.06)
     mt_sub  = @(Get-SpacedLine 'GIRLS UG HOSTEL' 'Arial' 0.07)
     speed30 = @(Get-SpacedLine '30' 'Arial' 0.06)
