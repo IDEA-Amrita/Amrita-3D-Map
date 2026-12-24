@@ -17,12 +17,12 @@ import bpy
 
 from campus_frame import rect_uv, ring_to_xy, uv_to_xy
 from heroes.guest_house_garden import _araucaria_pine, _heritage_lamp_post  # noqa: PLC2701
-from hero_models import ab2_hero, library_hero
-from hero_models.facade_kit import Kit, Rect, along_segment, bay_centres, color
-from hero_models.geom_helpers import srgb_hex_to_linear_rgba
+from hero_models import ab2_hero
+from hero_models.facade_kit import Kit, Rect, along_segment, color
+from hero_models.geom_helpers import as_seen, srgb_hex_to_linear_rgba
 from hero_models.lettering import draw_text
 
-CORAL, BLACK, SHADE = "#D8A48C", "#141519", "#7E7B74"
+CORAL, BLACK = "#E0A78D", "#141519"
 PAVED_LIFT_M, AVENUE_LIFT_M = 0.25, 0.33
 CAR_COLOURS = ("#B9BDC2", "#B4342C", "#24272D", "#ECEBE6", "#34507F", "#8E9298")
 BIKE_COLOURS = ("#23262B", "#A33029", "#2A4C8C", "#1F1F1F")
@@ -64,10 +64,10 @@ class _Site:
         bays = max(1, int(round(length / 2.0)))
         for i in range(floors):
             za = z_floor + i * step
-            low, high = (za + 0.45, za + 1.05) if i == 0 else (za + 0.24, za + 1.05)
-            self.kit.strip(a, b, 0.0, length, za if i == 0 else za - 0.16, low, _c(CORAL), proud=0.11)
-            self.kit.strip(a, b, 0.0, length, low, za + 1.02, _c(SHADE), proud=0.07)
-            self.kit.strip(a, b, 0.0, length, high - 0.07, high, _c(BLACK), proud=0.14)
+            low, high = za + 0.14, za + 1.05
+            self.kit.strip(a, b, 0.0, length, za - 0.12, za + 0.06, _c("#EDE9DF" if i == 0 else CORAL), proud=0.11)
+            for z in (low, high - 0.07):
+                self.kit.strip(a, b, 0.0, length, z, z + 0.07, _c(BLACK), proud=0.14)
             for k in range(bays + 1):
                 d = min(length - 0.04, max(0.04, length * k / bays))
                 self.kit.strip(a, b, d - 0.035, d + 0.035, low, high, _c(BLACK), proud=0.14)
@@ -77,11 +77,6 @@ class _Site:
                     self.kit.quad([(*along_segment(a, b, start, 0.13), low), (*along_segment(a, b, start + 0.07, 0.13), low),
                                    (*along_segment(a, b, end + 0.07, 0.13), high), (*along_segment(a, b, end, 0.13), high)],
                                   _c(BLACK))
-
-    def columns(self, a: tuple[float, float], b: tuple[float, float], z0: float, z1: float) -> None:
-        length = math.dist(a, b)
-        for d in bay_centres(length, 5.8, 0.3, 0.2):
-            self.kit.strip(a, b, d - 0.2, d + 0.2, z0, z1, _c(BLACK), proud=0.19)
 
     # -- planting and furniture ----------------------------------------------------
     def palm_clump(self, u: float, v: float, z0: float, stems: int = 6) -> None:
@@ -176,14 +171,18 @@ class _Site:
 
 
 def _spine_courtyard(site: _Site) -> None:
-    z_floor = ab2_hero._group_levels(site.terrain)["south"][1]  # noqa: SLF001
-    top = z_floor + 4 * ab2_hero.FLOOR_STEP_M
-    for a, b in (((-43.0, -32.0), (-43.0, 2.0)), ((-36.0, 2.0), (-36.0, -32.0)),
-                 ((-43.0, 2.0), (-36.0, 2.0)), ((-36.0, -34.0), (-43.0, -34.0))):
-        site.railings(a, b, z_floor, 4, ab2_hero.FLOOR_STEP_M)
-        site.columns(a, b, z_floor, top - 0.4)
-    for u0, u1 in ((-40.36, -40.18), (-38.82, -38.64)):  # stone edges of the water channel
-        site.box((u0, u1, -32.0, 0.0), z_floor + 0.1, z_floor + 0.36, "#77736B", "#9A958B")
+    z_corridor = ab2_hero._group_levels(site.terrain)["south"][1]  # noqa: SLF001
+    z_floor = ab2_hero.south_ground(site.terrain)
+    portal_step = ab2_hero.FLOOR_STEP_M + ab2_hero.PORTAL_EXTRA_M / 4.0
+    for a, b, step in (((-43.0, -32.0), (-43.0, 2.0), ab2_hero.FLOOR_STEP_M), ((-36.0, 2.0), (-36.0, -32.0), ab2_hero.FLOOR_STEP_M),
+                       ((-43.0, 2.0), (-36.0, 2.0), ab2_hero.FLOOR_STEP_M), ((-36.0, -34.0), (-43.0, -34.0), portal_step)):
+        site.railings(a, b, z_corridor, 4, step)
+    # dark palms banked against the entrance hall
+    site.box((-42.7, -36.3, -33.6, -32.7), z_floor, z_floor + 2.0, "#33582F", "#4A7A3E")
+    for k in range(7):
+        site.shrub(-42.2 + k * 0.92, -32.9, z_floor + 0.9, 0.75)
+    for v in (-24.5, -11.0, -3.0):  # small stone weirs across the dry channel
+        site.box((-40.2, -38.8, v - 0.15, v + 0.15), z_floor, z_floor + 0.2, "#77736B", "#9A958B")
     for v in (-24.0, -8.0):
         for u in (-42.0, -37.0):
             site.bench(u, v, z_floor + 0.1, along_u=False)
@@ -214,6 +213,19 @@ def _lane(site: _Site) -> None:
                   _c("#2F5A45"))
     site.kit.quad([(15.5, -6.0, z + 1.86), (15.5, 4.0, z + 1.86), (16.75, 4.0, z + 3.26), (16.75, -6.0, z + 3.26)],
                   _c("#244636"))
+    z = site.z(15.6, -11.0)  # red sheet canopy at the foot of the wall
+    site.kit.quad([(14.2, -13.5, z + 2.35), (16.8, -13.5, z + 2.75), (16.8, -8.5, z + 2.75), (14.2, -8.5, z + 2.35)], _c("#B9685C"))
+    site.kit.quad([(14.2, -8.5, z + 2.31), (16.8, -8.5, z + 2.71), (16.8, -13.5, z + 2.71), (14.2, -13.5, z + 2.31)], _c("#7E4A42"))
+    site.box((14.18, 14.26, -13.5, -8.5), z + 2.2, z + 2.38, "#A9564B")
+    for v in (-13.3, -8.7):
+        site.box((14.25, 14.35, v - 0.05, v + 0.05), z - 0.2, z + 2.3, "#8E8A84")
+    z = site.z(15.4, 29.5)  # cream porch with a tile roof on the library's west side
+    site.box((15.7, 18.1, 27.4, 31.4), z - 0.6, z + 2.7, "#EFE4D4")
+    site.box((15.62, 15.7, 28.4, 30.4), z + 0.1, z + 2.2, "#7A5A4A")
+    site.kit.quad([(14.9, 27.0, z + 2.55), (14.9, 31.8, z + 2.55), (18.1, 31.8, z + 3.5), (18.1, 27.0, z + 3.5)][::-1], color("library_tile"))
+    site.kit.quad([(14.9, 27.0, z + 2.5), (14.9, 31.8, z + 2.5), (18.1, 31.8, z + 3.45), (18.1, 27.0, z + 3.45)], _c("#EFE4D4"))
+    for v, flip in ((27.4, 1), (31.4, -1)):
+        site.kit.tri([(15.7, v, z + 2.7), (18.1, v, z + 2.7), (18.1, v, z + 3.45)][::flip], _c("#EFE4D4"))
     for u, v, height in ((15.7, -19.0, 13.0), (16.2, -27.5, 11.0)):
         x, y = uv_to_xy(u, v)
         _araucaria_pine(site.bm, site.col, x, y, site.z(u, v), height)
@@ -278,6 +290,35 @@ def _front_garden(site: _Site) -> None:
         _heritage_lamp_post(site.bm, site.col, x, y, site.z(u, v))
 
 
+def _corridor_foot(site: _Site) -> None:
+    """Steps and a planter of spiky dracaenas along the open corridor on the lane, and palm clumps on the avenue."""
+    face = ab2_hero.EAST_CORRIDOR[1]
+    z_floor = ab2_hero._group_levels(site.terrain)["north"][1]  # noqa: SLF001
+    z = site.z(face + 1.0, 42.0)
+    count = max(2, round((z_floor - z) / 0.2))
+    for i in range(count):
+        out = 0.34 * (count - i)
+        site.box((face, face + out, 40.6, 43.4), z - 0.2, z + (z_floor - z) * (i + 1) / count, "#CFC9BF", "#DDD8CE")
+    for v0, v1 in ((44.0, 60.8), (67.2, 71.0)):
+        z = site.z(face + 0.6, (v0 + v1) / 2.0)
+        site.box((face, face + 0.95, v0, v1), z - 0.5, z + 0.6, "#E3D3C0", "#6E5844")
+        n = round((v1 - v0) / 1.3)
+        for k in range(n):
+            v = v0 + (k + 0.5) * (v1 - v0) / n
+            size = site.rng.uniform(0.75, 1.05)
+            for j in range(6):
+                angle = math.tau * j / 6 + k
+                du, dv = math.cos(angle), math.sin(angle)
+                site.both_sides([(face + 0.5 - dv * 0.09, v + du * 0.09, z + 0.55), (face + 0.5 + dv * 0.09, v - du * 0.09, z + 0.55),
+                                 (face + 0.5 + du * 0.6 * size, v + dv * 0.6 * size, z + 0.7 + size * (0.75 if j % 2 else 1.15))],
+                                _c("#8FA06A" if k % 3 else "#A07A78"))
+    for u in (20.5, 37.5, 55.0, 71.5):
+        site.palm_clump(u, 71.0, site.z(u, 71.0) + 0.45, stems=5)
+    ground = ab2_hero.south_ground(site.terrain) - 0.15
+    for u in (-46.9, -30.6):  # either side of the entrance steps
+        site.palm_clump(u, -58.6 if u < -40 else -57.4, ground, stems=5)
+
+
 def _west_gate(site: _Site) -> None:
     """Satellite dish beside AB-2's west end and the No Entry board on the front road."""
     u, v = -92.3, -54.0
@@ -311,24 +352,33 @@ def _west_gate(site: _Site) -> None:
     draw_text(site.kit, (-94.7, -61.04), (-92.3, -61.04), "no_entry", 1.2, z + 1.04, 0.32, 2.1, _c("#B3231C"), proud=0.02)
 
 
-def _library_verandahs(site: _Site) -> None:
-    """Tiled verandah roofs on white posts either side of the library porch."""
-    z_floor = library_hero._levels(site.terrain)[2]  # noqa: SLF001
-    for u0, u1 in ((37.9, 42.9), (57.1, 61.6)):
-        z = z_floor + 3.25
-        site.kit.quad([(u0, -9.9, z), (u1, -9.9, z), (u1, -7.8, z + 0.85), (u0, -7.8, z + 0.85)], color("library_tile"))
-        site.kit.quad([(u0, -7.8, z + 0.81), (u1, -7.8, z + 0.81), (u1, -9.9, z - 0.04), (u0, -9.9, z - 0.04)], _c("#E8E4DA"))
-        site.kit.strip((u0, -9.9), (u1, -9.9), 0.0, u1 - u0, z - 0.18, z, _c("#E8E4DA"), proud=0.0)
-        for u in (u0 + 0.4, (u0 + u1) / 2.0, u1 - 0.4):
-            site.box((u - 0.13, u + 0.13, -9.75, -9.49), z_floor - 0.2, z, "#EDEAE2")
+def _porch_paving(site: _Site) -> None:
+    """Grey granite flags with black joints under the porch, carried across the drive."""
+    u0, u1, v0, v1 = ab2_hero.SOUTH_PORCH
+    v1 -= 2.0
+    nu, nv = 9, 7
+    du, dv = (u1 - u0) / nu, (v1 - v0) / nv
+
+    def lay(a0: float, a1: float, b0: float, b1: float, lift: float, rgba) -> None:
+        site.kit.quad([(u, v, site.z(u, v) + lift) for u, v in ((a0, b0), (a1, b0), (a1, b1), (a0, b1))], rgba)
+
+    for i in range(3):
+        for j in range(2):
+            lay(u0 + (u1 - u0) * i / 3, u0 + (u1 - u0) * (i + 1) / 3, v0 + (v1 - v0) * j / 2, v0 + (v1 - v0) * (j + 1) / 2,
+                0.27, _c(as_seen("#2B2C2E")))
+    for i in range(nu):
+        for j in range(nv):
+            lay(u0 + i * du + 0.06, u0 + (i + 1) * du - 0.06, v0 + j * dv + 0.06, v0 + (j + 1) * dv - 0.06, 0.32,
+                _c(as_seen("#8F918D" if (i + j) % 2 else "#868884")))
 
 
 def build_hero(context: dict[str, Any]) -> None:
     site = _Site(context)
+    _porch_paving(site)
     _spine_courtyard(site)
     _lane(site)
+    _corridor_foot(site)
     _parking(site)
     _front_garden(site)
     _west_gate(site)
-    _library_verandahs(site)
     site.finish()

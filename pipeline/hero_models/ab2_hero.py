@@ -1,7 +1,8 @@
 """Academic Block 2 (AB-2) & covered portal skybridge Blender generators.
 
 The plan is traced as rectangles in the `campus_frame` (u, v) frame from Esri and
-Google satellite views (see `pipeline/refs/ab2_library_sources.md`).
+Google satellite views (see `pipeline/refs/ab2_library_sources.md`). The entrance hall, porch, verandahs and wall
+finishes follow the owner's site photos of 21 Dec 2026.
 """
 
 from __future__ import annotations
@@ -14,11 +15,12 @@ import bmesh
 
 from campus_frame import ring_to_xy, uv_to_xy
 
-from .facade_kit import SIDES, Kit, Rect, color, edge_of, side_length
+from .facade_kit import SIDES, Kit, Rect, color, edge_of, side_length, slice_rect
 from .lettering import draw_text
 from .geom_helpers import (
     add_box_vc,
     add_cylinder_vc,
+    as_seen,
     local_to_world_2d,
     srgb_hex_to_linear_rgba,
 )
@@ -26,11 +28,19 @@ from .geom_helpers import (
 FLOOR_STEP_M = 3.6
 SKIRT_RISE_M = 1.2
 FOUNDATION_M = 1.5
+PORTAL_EXTRA_M = 0.8  # the central block stands this much taller than the wings
+# Ground floor above the ground beside it: the corridors sit on a coral plinth, reached by steps
+PLINTH_M: dict[str, float] = {"south": 1.35, "link": 1.0, "north": 0.15}
+HALL_RISE_M = 0.75  # the entrance hall is half-way up
 
 
 @dataclass(frozen=True)
 class Volume:
-    """One rectangular wing. `faces` maps side -> "o" (stucco), "v" (verandah) or "p" (front portal)."""
+    """One rectangular wing.
+
+    `faces` maps side -> "o" (cream wall, hooded windows), "c" (coral wall), "v" (verandah with a parapet) or
+    "x" (corridor with metal railings, see heroes/ab2_details). `bays` overrides stretches (d0, d1, style) of a side.
+    """
 
     rect: Rect
     group: str
@@ -41,25 +51,27 @@ class Volume:
     eave_extra: float = 0.0
     rise: float = 2.4
     post: str | None = None  # palette name for verandah columns
+    bays: dict[str, tuple[tuple[float, float, str], ...]] = field(default_factory=dict)
 
 
 EAST_CORRIDOR: Rect = (2.5, 9.2, 33.0, 73.0)
+SE_PAVILION: Rect = (-3.5, 6.5, -49.5, -34.0)
 
 GROUP_FLOORS: dict[str, int] = {"south": 4, "link": 3, "north": 3}
 
 VOLUMES: tuple[Volume, ...] = (
     # South (front) wing: cream colonnade verandahs flanked by 2026 coral-terracotta end pavilions
-    Volume((-89.8, -79.5, -50.0, -34.0), "south", {"s": "o", "w": "o", "n": "v"}, "skirt",
+    Volume((-89.8, -79.5, -50.0, -34.0), "south", {"s": "c", "w": "c", "n": "v"}, "skirt",
            {"s": 3.6, "n": 2.2, "w": 2.8}, ((-86.0, -80.5, -45.6, -37.0),)),
     Volume((-79.5, -50.5, -50.0, -34.0), "south", {"s": "v", "n": "v"}, "skirt",
-           {"s": 3.6, "n": 2.2}, ((-78.5, -52.0, -45.6, -37.0),)),
+           {"s": 3.6, "n": 2.2}, ((-78.5, -52.0, -45.6, -37.0),), bays={"s": ((25.0, 29.0, "c"),)}),
     Volume((-27.0, -3.5, -49.5, -34.0), "south", {"s": "v", "n": "v"}, "skirt",
-           {"s": 3.6, "n": 2.2}, ((-25.5, -4.5, -45.2, -37.0),)),
-    Volume((-3.5, 6.5, -49.5, -34.0), "south", {"s": "o", "e": "o", "n": "v"}, "skirt",
+           {"s": 3.6, "n": 2.2}, ((-25.5, -4.5, -45.2, -37.0),), bays={"s": ((0.0, 4.0, "c"),)}),
+    Volume(SE_PAVILION, "south", {"s": "c", "e": "c", "n": "v"}, "skirt",
            {"s": 3.6, "n": 2.2, "e": 2.8}, ((-2.5, 4.0, -45.2, -37.0),)),
-    Volume((-50.5, -27.0, -56.0, -34.0), "south", {"s": "p", "e": "o", "w": "o"}, "skirt",
-           {"s": 3.6, "w": 2.2, "e": 2.2}, ((-46.5, -31.0, -50.5, -41.5),), eave_extra=0.8),
-    Volume((-43.0, -36.0, -56.0, -34.0), "south", {"n": "v"}, eave_extra=0.8),
+    # central block over the open entrance hall (walls from _build_entrance_hall)
+    Volume((-50.5, -27.0, -56.0, -34.0), "south", {}, "skirt",
+           {"s": 3.6, "w": 2.2, "e": 2.2}, ((-46.5, -31.0, -50.5, -41.5),), eave_extra=PORTAL_EXTRA_M),
     # West courtyard block
     Volume((-89.0, -49.5, -1.0, 13.0), "south", {"n": "o", "w": "o", "s": "v"}, "skirt",
            {"s": 3.2, "n": 1.0, "w": 1.6}),
@@ -68,18 +80,18 @@ VOLUMES: tuple[Volume, ...] = (
     Volume((-89.0, -80.0, -10.0, -1.0), "south", {"w": "o", "e": "v"}, "skirt", {"w": 1.6, "e": 2.0}),
     Volume((-56.0, -49.5, -10.0, -1.0), "south", {"w": "v"}, "skirt", {"w": 1.6}),
     # Central spine around the water-channel courtyard
-    Volume((-49.5, -43.0, -32.0, 12.0), "south", {"e": "v"}, "hip", rise=2.2),
-    Volume((-36.0, -29.5, -32.0, 12.0), "south", {"w": "v"}, "hip", rise=2.2),
+    Volume((-49.5, -43.0, -32.0, 12.0), "south", {"e": "x"}, "hip", rise=2.2, post="ab2_post"),
+    Volume((-36.0, -29.5, -32.0, 12.0), "south", {"w": "x"}, "hip", rise=2.2, post="ab2_post"),
     Volume((-49.5, -43.0, -32.0, -24.5), "south", {"w": "o"}),
     Volume((-36.0, -29.5, -32.0, -24.5), "south", {"e": "o"}),
-    Volume((-43.0, -36.0, 2.0, 12.0), "south", {"s": "v", "n": "o"}, "hip", rise=2.0),
+    Volume((-43.0, -36.0, 2.0, 12.0), "south", {"s": "x", "n": "o"}, "hip", rise=2.0, post="ab2_post"),
     # East courtyard block (solar roofs)
     Volume((-29.5, 3.0, 0.0, 13.0), "south", {"n": "o", "e": "o", "s": "v"}, "skirt",
            {"s": 3.2, "n": 1.0, "e": 1.4}, ((-19.0, 0.0, 4.2, 10.6),)),
     Volume((-29.5, 3.0, -24.5, -10.0), "south", {"s": "o", "n": "v"}, "skirt",
            {"s": 3.2, "n": 1.4}, ((-27.0, -5.0, -20.2, -12.0),)),
-    Volume((3.0, 9.3, -24.5, 2.0), "south", {"s": "o", "e": "v", "n": "o", "w": "v"}, "skirt",
-           {"s": 1.6, "e": 2.4, "n": 1.4, "w": 1.4}, post="portico_dark"),
+    Volume((3.0, 9.3, -24.5, 2.0), "south", {"s": "o", "e": "x", "n": "o", "w": "v"}, "skirt",
+           {"s": 1.6, "e": 2.4, "n": 1.4, "w": 1.4}, post="ab2_post"),
     Volume((-29.5, -22.0, -10.0, 0.0), "south", {"e": "v"}, "skirt", {"e": 0.8}),
     # Corridor wing climbing north to the Mass Communication block
     Volume((-39.0, -32.0, 12.0, 31.0), "link", {"w": "o", "e": "v"}, "hip"),
@@ -88,7 +100,8 @@ VOLUMES: tuple[Volume, ...] = (
            {"n": 1.0, "w": 1.4, "e": 1.4}, post="ab2_white"),
     Volume((-49.0, -39.0, 24.0, 38.8), "link", {"s": "o", "w": "o"}, "skirt", {"s": 0.8, "w": 0.8}),
     # East corridor and the long north wing behind the Central Library
-    Volume(EAST_CORRIDOR, "north", {"e": "o", "w": "v", "s": "o"}, "hip", rise=2.0, post="ab2_white"),
+    Volume(EAST_CORRIDOR, "north", {"e": "v", "w": "v", "s": "o"}, "hip", rise=2.0, post="ab2_white",
+           bays={"e": ((0.0, 6.5, "o"),)}),
     Volume((2.5, 85.5, 73.0, 86.5), "north", {"n": "o", "s": "v", "e": "o", "w": "o"}, "skirt",
            {"s": 4.2, "n": 0.8, "e": 1.6, "w": 1.6}, post="ab2_white"),
     Volume((46.0, 54.0, 86.5, 94.0), "north", {"n": "o", "e": "o", "w": "o"}, "skirt",
@@ -146,8 +159,49 @@ def _group_levels(terrain: Any) -> dict[str, tuple[float, float]]:
             for i in range(5):
                 for j in range(3):
                     zs.append(terrain.sample(*uv_to_xy(u0 + (u1 - u0) * i / 4.0, v0 + (v1 - v0) * j / 2.0)))
-        levels[group] = (min(zs) - FOUNDATION_M, max(zs) + 0.15)
+        levels[group] = (min(zs) - FOUNDATION_M, max(zs) + PLINTH_M[group])
     return levels
+
+
+def south_ground(terrain: Any) -> float:
+    """Level of the courtyards and of the ground around the south wings."""
+    return _group_levels(terrain)["south"][1] - PLINTH_M["south"] + 0.15
+
+
+def _exposed(vol: Volume, side: str) -> list[tuple[float, float]]:
+    """Stretches of a side that no other wing of the same height covers."""
+    length = side_length(vol.rect, side)
+    spans = [(0.0, length)]
+    for other in VOLUMES:
+        if other is vol or other.group != vol.group:
+            continue
+        u0, u1, v0, v1 = vol.rect
+        a0, a1, b0, b1 = other.rect
+        along_u = side in ("s", "n")
+        line = {"s": v0 - 0.05, "n": v1 + 0.05, "e": u1 + 0.05, "w": u0 - 0.05}[side]
+        lo, hi = (b0, b1) if along_u else (a0, a1)
+        if not lo < line < hi:
+            continue
+        c0, c1 = (a0 - u0, a1 - u0) if along_u else (b0 - v0, b1 - v0)
+        if side in ("n", "w"):
+            c0, c1 = length - c1, length - c0
+        spans = [piece for d0, d1 in spans for piece in ((d0, min(d1, c0)), (max(d0, c1), d1)) if piece[1] - piece[0] > 0.3]
+    return spans
+
+
+def _styled(vol: Volume, side: str) -> list[tuple[float, float, str]]:
+    """Visible stretches of a side with the wall style of each."""
+    out: list[tuple[float, float, str]] = []
+    for d0, d1 in _exposed(vol, side):
+        cursor = d0
+        for b0, b1, style in vol.bays.get(side, ()):
+            if b0 > cursor + 0.3:
+                out.append((cursor, min(b0, d1), vol.faces[side]))
+            out.append((max(b0, d0), min(b1, d1), style))
+            cursor = b1
+        if d1 > cursor + 0.3:
+            out.append((cursor, d1, vol.faces[side]))
+    return out
 
 
 def build_ab2_complex(
@@ -166,9 +220,9 @@ def build_ab2_complex(
     bottom, floor = levels["south"]
     for tower in TOWERS:
         _build_tower(kit, tower, floor)
-    _build_front_portal(kit, floor)
-    _build_south_porch(kit, floor, terrain)
-    _build_courtyards(kit, floor)
+    _build_entrance_hall(kit, floor)
+    _build_south_porch(kit, south_ground(terrain), terrain)
+    _build_courtyards(kit, south_ground(terrain))
     _build_footbridge_passage(kit, terrain)
     _build_skylight_vault(kit, levels["link"][1])
     return kit.world_pts
@@ -178,33 +232,23 @@ def _build_volume(kit: Kit, vol: Volume, z_bottom: float, z_floor: float) -> Non
     floors = GROUP_FLOORS[vol.group]
     step = FLOOR_STEP_M + vol.eave_extra / floors
     z_eave = z_floor + floors * step
-    is_repainted_south_end = vol.group == "south" and vol.rect[2] <= -49.5 and (vol.rect[0] <= -79.5 or vol.rect[1] >= 6.0)
-    wall = color("ab2_coral") if is_repainted_south_end else color("ab2_cream")
-    band = color("ab2_white") if is_repainted_south_end else color("ab2_coral")
-    is_south_front = vol.group == "south" and vol.rect[2] <= -49.5
-    for side in SIDES:
-        style = vol.faces.get(side)
-        if style == "v":
-            if is_south_front and side == "s":
-                kit.verandah_facade(vol.rect, side, z_bottom, z_floor, floors, step, pitch=6.2, post_rgba=color("ab2_white"))
+    cream, coral, white = color("ab2_cream"), color("ab2_coral"), color("ab2_white")
+    posts, stone = color(vol.post) if vol.post else white, color("path_stone")
+    for side in vol.faces:
+        for d0, d1, style in _styled(vol, side):
+            rect = slice_rect(vol.rect, side, d0, d1)
+            if style in ("v", "x"):
+                kit.deep_verandah(rect, side, z_bottom, z_floor, floors, step, post_rgba=posts, open_rail=style == "x",
+                                  open_ground=vol.group == "north", plinth=stone if vol.group == "north" else None)
+            elif style == "c":
+                kit.banded_facade(rect, side, z_bottom, z_floor, floors, step, coral, white, "frame", 3.6, 1.5,
+                                  pilasters=False)
+                if d1 - d0 > 6.0:
+                    _paint_coral_grid(kit, rect, side, z_floor, z_eave)
             else:
-                posts = color(vol.post) if vol.post else None
-                kit.verandah_facade(vol.rect, side, z_bottom, z_floor, floors, step, pitch=5.8, post_rgba=posts)
-        elif style in ("o", "p"):
-            if is_repainted_south_end and side == "e" and vol.rect[1] >= 6.0:
-                length = side_length(vol.rect, "e")
-                kit.panel(vol.rect, "e", 0.0, length, z_bottom, z_floor, color("sandstone_plinth"))
-                for lvl in range(floors):
-                    za = z_floor + lvl * step
-                    zb = za + step
-                    kit.panel(vol.rect, "e", 0.0, length, za, zb - 0.25, wall)
-                    kit.panel(vol.rect, "e", 0.0, length, zb - 0.25, zb, band)
-                _paint_coral_grid(kit, vol.rect, "e", z_floor, z_eave)
-                _build_se_mural(kit, vol.rect, z_floor, z_eave)
-            else:
-                kit.stucco_facade(vol.rect, side, z_bottom, z_floor, floors, step, wall, band)
-                if is_repainted_south_end and style == "o":
-                    _paint_coral_grid(kit, vol.rect, side, z_floor, z_eave)
+                kit.banded_facade(rect, side, z_bottom, z_floor, floors, step, cream, coral)
+    if vol.rect == SE_PAVILION:
+        _build_se_mural(kit, vol.rect, z_floor, z_eave)
     if vol.roof == "skirt":
         z_cap = kit.skirt_roof(vol.rect, z_eave, vol.skirt, SKIRT_RISE_M, color("roof_concrete"))
         for rows in vol.solar:
@@ -226,9 +270,9 @@ def _build_se_mural(kit: Kit, rect: Rect, z_floor: float, z_eave: float) -> None
     """2026 3-story vertical blue Tree-and-Earth mural centered on the SE end wall (`Jul 2026` Photo 18)."""
     length = side_length(rect, "e")
     mid = length * 0.5
-    kit.panel(rect, "e", mid - 2.3, mid + 2.3, z_floor + 0.5, z_eave - 1.1, color("ab2_mural_blue"), proud=0.06)
-    kit.panel(rect, "e", mid - 1.8, mid + 1.8, z_floor + 0.9, z_floor + 5.0, color("ab2_mural_earth"), proud=0.09)
-    kit.panel(rect, "e", mid - 1.9, mid + 1.9, z_floor + 6.5, z_eave - 2.2, color("ab2_mural_green"), proud=0.09)
+    kit.panel(rect, "e", mid - 2.3, mid + 2.3, z_floor + 0.5, z_eave - 1.1, color("ab2_mural_blue"), proud=0.12)
+    kit.panel(rect, "e", mid - 1.8, mid + 1.8, z_floor + 0.9, z_floor + 5.0, color("ab2_mural_earth"), proud=0.15)
+    kit.panel(rect, "e", mid - 1.9, mid + 1.9, z_floor + 6.5, z_eave - 2.2, color("ab2_mural_green"), proud=0.15)
 
 
 def _build_tower(kit: Kit, rect: Rect, z_floor: float) -> None:
@@ -253,70 +297,185 @@ def _build_tower(kit: Kit, rect: Rect, z_floor: float) -> None:
     kit.pyramid((uc - 0.35, uc + 0.35, vc - 0.35, vc + 0.35), z_top + 3.1, z_top + 5.0, color("bronze_gold"))
 
 
-def _build_front_portal(kit: Kit, z_floor: float) -> None:
-    """South front: 2026 coral-terracotta side bays, white pilasters and a tall shaded entrance."""
-    rect: Rect = (-50.5, -27.0, -56.0, -34.0)
+HALL_U: tuple[float, float] = (-45.0, -32.5)  # clear opening of the entrance hall
+HALL_V: tuple[float, float] = (-56.0, -34.0)
+
+
+def _build_entrance_hall(kit: Kit, z_floor: float) -> None:
+    """Central block: a three-storey open hall between two cream stair blocks, with a closed top floor above it.
+
+    You look through the hall from the porch to the spine courtyard, past the shrine and the upper galleries.
+    """
+    rect: Rect = (-50.5, -27.0, *HALL_V)
+    (h0, h1), (v0, v1) = HALL_U, HALL_V
+    step = FLOOR_STEP_M + PORTAL_EXTRA_M / 4.0
+    z_hall = z_floor - PLINTH_M["south"] + HALL_RISE_M
+    z_ceil = z_floor + 3 * step
+    z_top = z_floor + 4 * step
+    z_base = z_floor - PLINTH_M["south"] - FOUNDATION_M
+    cream, white, coral = color("ab2_cream"), color("ab2_white"), color("ab2_coral")
+    marble, soffit, scored = color("ab2_marble"), color("ab2_soffit"), color("ab2_score")
+
+    # outside: scored cream walls whose windows sit in coral reveals
+    d0, d1 = h0 - rect[0], h1 - rect[0]
     length = side_length(rect, "s")
-    top = z_floor + 4 * FLOOR_STEP_M + 0.45
-    coral, white = color("ab2_coral"), color("ab2_white")
-    for d0, d1 in ((0.0, 5.6), (length - 5.6, length)):
-        kit.panel(rect, "s", d0, d1, z_floor, top, coral, proud=0.12)
-        for level in range(4):
-            za = z_floor + level * 3.8
-            kit.panel(rect, "s", d0, d1, za + 3.55, za + 3.72, white, proud=0.16)
-            kit.window_row(rect_slice(rect, d0, d1), "s", za + 1.0, za + 2.7, 2.6, 1.4, margin=0.5, proud=0.2)
-    for d in (5.6, 9.2, length - 9.2, length - 5.6):
-        kit.panel(rect, "s", d - 0.28, d + 0.28, z_floor, top, white, proud=0.35)
-    kit.panel(rect, "s", 7.6, length - 7.6, z_floor, z_floor + 3.7, color("recess_shadow"), proud=0.16)
+    exposed = -49.75 - v0  # the wings hide the rest of the east and west faces
+    faces = [("s", 0.0, d0, z_floor, 3), ("s", d1, length, z_floor, 3), ("s", 0.0, length, z_ceil, 1),
+             ("e", 0.0, exposed, z_floor, 4), ("w", side_length(rect, "w") - exposed, side_length(rect, "w"), z_floor, 4)]
+    for side, a, b, z0, floors in faces:
+        part = slice_rect(rect, side, a, b)
+        kit.banded_facade(part, side, z_base if z0 == z_floor else z0, z0, floors, step, cream, scored, "reveal", 4.7, 1.6,
+                          pilasters=False)
+        for t in (0.5,) if b - a < 8.0 else (0.12, 0.25, 0.42, 0.58, 0.75, 0.88):
+            d = (b - a) * t + (1.45 if b - a < 8.0 else 0.0)
+            kit.panel(part, side, d - 0.04, d + 0.04, z0, z0 + floors * step, scored, proud=0.03)
+
+    # hall floor, ceiling, side walls and the beam over the opening
+    kit.flat((h0, h1, v0, v1), z_hall, marble)
+    kit.quad([(h0, v1, z_ceil - 0.35), (h1, v1, z_ceil - 0.35), (h1, v0, z_ceil - 0.35), (h0, v0, z_ceil - 0.35)], soffit)
+    kit.panel(rect, "s", d0, d1, z_ceil - 0.35, z_ceil + 0.02, white, proud=0.06)
+    for u, side in ((h0, "e"), (h1, "w")):
+        wall: Rect = (u - 1.0, u, v0, v1) if side == "e" else (u, u + 1.0, v0, v1)
+        kit.panel(wall, side, 0.0, v1 - v0, z_hall, z_ceil - 0.35, white)
+        for floor in range(3):
+            for d in ((3.2, 8.4) if side == "e" else (v1 - v0 - 8.4, v1 - v0 - 3.2)):
+                z0 = z_hall + 0.9 + floor * step
+                kit.panel(wall, side, d - 1.15, d + 1.15, z0 - 0.1, z0 + 1.9, color("ab2_door"), proud=0.03)
+                kit.window(wall, side, d - 1.05, d + 1.05, z0, z0 + 1.8, proud=0.07)
+
+    # upper galleries across the back of the hall, open to the courtyard behind
+    gallery = v1 - 4.2
+    for floor in (1, 2):
+        z = z_floor + floor * step
+        kit.flat((h0, h1, gallery, v1), z, color("ab2_floor"))
+        kit.quad([(h0, v1, z - 0.45), (h1, v1, z - 0.45), (h1, gallery, z - 0.45), (h0, gallery, z - 0.45)], soffit)
+        kit.box((h0, h1, gallery - 0.12, gallery + 0.12), z - 0.45, z + 1.0, white)
+
+    # back wall: solid either side of the courtyard, open corridors in between
+    back: Rect = (h0, h1, v1 - 0.3, v1)
+    for a, b in ((0.0, -43.0 - h0), (h1 - h0 - (h1 + 36.0), h1 - h0)):
+        kit.panel(back, "s", a, b, z_hall, z_ceil - 0.35, white)
+    court: Rect = (-43.0, -36.0, v0 + 6.0, v1)
+    for floor in range(1, 4):
+        z = z_floor + floor * step
+        kit.panel(court, "n", 0.0, 7.0, z - 0.45, z, coral)
+        kit.shade(court, "n", z - 0.45, z + 0.12, 0.9, color("ab2_tile"))
+    kit.deep_verandah(court, "n", z_ceil, z_ceil, 1, step, depth=2.5, post_rgba=color("ab2_post"), open_rail=True)
+    kit.panel(court, "n", 0.0, 7.0, z_base, z_floor, color("ab2_plinth"))
+    for u in (-42.75, -40.7, -38.3, -36.25):
+        _column(kit, u, v1 - 0.25, z_floor, z_ceil, 0.2, 8, color("ab2_post"))
+
+    # second flight up to the corridor, with the shrine at its head
+    rise, stairs = z_floor - z_hall, 5
+    for i in range(stairs):
+        v, z = v1 - 5.6 + i * 0.36, z_hall + rise * (i + 1) / stairs
+        kit.quad([(h0, v, z - rise / stairs), (h1, v, z - rise / stairs), (h1, v, z), (h0, v, z)], color("ab2_step"))
+        kit.flat((h0, h1, v, v + 0.36 if i < stairs - 1 else v1), z, marble)
+    kit.box((-41.0, -38.0, v1 - 1.5, v1 - 1.1), z_floor, z_floor + 3.0, color("ab2_shrine"))
+    kit.box((-40.4, -38.6, v1 - 1.75, v1 - 1.5), z_floor, z_floor + 2.5, color("ab2_door"))
+    kit.box((-40.0, -39.0, v1 - 2.0, v1 - 1.75), z_floor + 0.7, z_floor + 1.9, white)
+
+    for u in (h0 + 2.3, h1 - 2.3):  # tall round columns
+        for v in (v0 + 1.6, v0 + 10.0):
+            _column(kit, u, v, z_hall, z_ceil - 0.35, 0.45, 10, white)
 
 
-def rect_slice(rect: Rect, d0: float, d1: float) -> Rect:
-    """Sub-rectangle spanning distances d0..d1 along the south edge."""
-    return (rect[0] + d0, rect[0] + d1, rect[2], rect[3])
+def _column(kit: Kit, u: float, v: float, z0: float, z1: float, r: float, sides: int, rgba: tuple) -> None:
+    ring = [(u + r * math.cos(math.tau * i / sides), v + r * math.sin(math.tau * i / sides)) for i in range(sides)]
+    for a, b in zip(ring, ring[1:] + ring[:1]):
+        kit.quad([(*a, z0), (*b, z0), (*b, z1), (*a, z1)], rgba)
 
 
-def _build_south_porch(kit: Kit, z_floor: float, terrain: Any) -> None:
-    """2026 porte-cochere: coral piers/beam, 'ACADEMIC BLOCK - II' plaque, enclosed upper gallery & hip roof."""
+def _build_south_porch(kit: Kit, z_ground: float, terrain: Any) -> None:
+    """Porte-cochere: pier walls with planters under square openings, coral beams, and a lantern room open to its roof."""
     u0, u1, v0, v1 = SOUTH_PORCH
-    z_beam = z_floor + 4.25
+    z_beam = z_ground + 4.3
     z_gal0 = z_beam + 0.95
     z_gal1 = z_gal0 + 2.55
     coral, cream, white = color("ab2_coral"), color("ab2_cream"), color("ab2_white")
+    planter, leaves = color("ab2_plinth"), srgb_hex_to_linear_rgba(as_seen("#5C8A3C"))
     for v in PORCH_COLUMN_ROWS:
-        z_ground = terrain.sample(*uv_to_xy((u0 + u1) / 2.0, v)) - 0.6
-        # each side is a salmon pier and a cream one, both with a tall opening through them
+        z_foot = terrain.sample(*uv_to_xy((u0 + u1) / 2.0, v)) - 0.6
+        # each side is a coral pier and a cream one, both with a tall opening above a planter
         for sign, edge in ((1.0, u0), (-1.0, u1)):
             for d0, d1, rgba in ((0.0, 3.1, coral), (3.1, 6.0, cream)):
                 for a, b in ((d0, d0 + 0.75), (d1 - 0.75, d1)):
                     ua, ub = sorted((edge + sign * a, edge + sign * b))
-                    kit.box((ua, ub, v - 0.42, v + 0.42), z_ground, z_beam, rgba)
+                    kit.box((ua, ub, v - 0.42, v + 0.42), z_foot, z_beam, rgba)
                 ua, ub = sorted((edge + sign * d0, edge + sign * d1))
                 kit.box((ua, ub, v - 0.42, v + 0.42), z_beam - 0.9, z_beam, rgba)
-    kit.box(SOUTH_PORCH, z_beam, z_gal0, coral)
-    kit.quad([(u, v, z_beam) for u, v in ((u0, v1), (u1, v1), (u1, v0), (u0, v0))], color("ab2_coral"))
-    # White plaque centered on the porte-cochere lintel with crisp thin terracotta lettering band
+                kit.quad([(ua, v + 0.42, z_beam - 0.9), (ub, v + 0.42, z_beam - 0.9),
+                          (ub, v - 0.42, z_beam - 0.9), (ua, v - 0.42, z_beam - 0.9)], rgba)
+                kit.box((ua + 0.75, ub - 0.75, v - 0.38, v + 0.38), z_foot, z_ground + 0.95, planter, leaves)
+    # coral ring beam seen from every side, and the open lantern room above it
+    t = 0.5
+    inner: Rect = (u0 + t, u1 - t, v0 + t, v1 - t)
+    for side in SIDES:
+        kit.panel(SOUTH_PORCH, side, 0.0, side_length(SOUTH_PORCH, side), z_beam, z_gal0, coral)
+        a, b = edge_of(inner, side)
+        kit.quad([(*b, z_beam), (*a, z_beam), (*a, z_gal0), (*b, z_gal0)], coral)
+        kit.quad([(*b, z_gal0), (*a, z_gal0), (*a, z_gal1), (*b, z_gal1)], cream)
+        oa, ob = edge_of(SOUTH_PORCH, side)
+        kit.quad([(*a, z_beam), (*b, z_beam), (*ob, z_beam), (*oa, z_beam)], coral)
+    for v in (PORCH_COLUMN_ROWS[1], v1 - 0.4):  # cross beams over the drive and the foot of the steps
+        kit.box((u0 + t, u1 - t, v - 0.3, v + 0.3), z_beam, z_gal0, coral)
+        kit.quad([(u0 + t, v + 0.3, z_beam), (u1 - t, v + 0.3, z_beam), (u1 - t, v - 0.3, z_beam), (u0 + t, v - 0.3, z_beam)], coral)
+    kit.quad([(u0, v1, z_gal1), (u1, v1, z_gal1), (u1, v0, z_gal1), (u0, v0, z_gal1)], color("ab2_soffit"))
+    # White name plaque on the lintel, facing out and towards the hall
     mid_len = side_length(SOUTH_PORCH, "s") * 0.5
     for face_side in ("s", "n"):
         kit.panel(SOUTH_PORCH, face_side, mid_len - 3.4, mid_len + 3.4, z_beam + 0.08, z_gal0 - 0.06, white, proud=0.07)
         a, b = edge_of(SOUTH_PORCH, face_side)
         draw_text(kit, a, b, "ab2_name", mid_len, z_beam + 0.24, 0.5, 6.4, color("sign_red"))
-    # Enclosed cream upper gallery room with paired windows
     upper: Rect = (u0 + 0.15, u1 - 0.15, v0 + 0.15, v1 - 0.15)
-    kit.box(upper, z_gal0, z_gal1, cream)
-    for w_side in ("s", "n", "e", "w"):
-        kit.window_row(upper, w_side, z_gal0 + 0.55, z_gal1 - 0.45, 5.2, 2.2, margin=2.2, proud=0.08)
-    kit.hip_roof(upper, z_gal1, 2.6, color("ab2_tile"), overhang=0.7)
+    for side in SIDES:
+        kit.panel(upper, side, 0.0, side_length(upper, side), z_gal0, z_gal1, cream)
+        for d in _porch_windows(side_length(upper, side)):
+            kit.panel(upper, side, d - 1.0, d + 1.0, z_gal0 + 0.45, z_gal1 - 0.45, color("ab2_door"), proud=0.05)
+            kit.window(upper, side, d - 0.92, d - 0.04, z_gal0 + 0.53, z_gal1 - 0.53, proud=0.1)
+            kit.window(upper, side, d + 0.04, d + 0.92, z_gal0 + 0.53, z_gal1 - 0.53, proud=0.1)
+    kit.hip_roof(upper, z_gal1, 2.6, color("porch_tile"), overhang=0.9)
+
+    # granite flight from the porch floor up to the hall, with steel handrails
+    count, run = 5, 0.42
+    z_hall, z_foot = z_ground - 0.15 + HALL_RISE_M, z_ground - 0.15 + 0.3
+    h0, h1 = HALL_U
+    for i in range(count):
+        v, z = v1 - (count - i) * run, z_foot + (z_hall - z_foot) * (i + 1) / count
+        z_prev = z - (z_hall - z_foot) / count
+        kit.quad([(h0, v, z_prev), (h1, v, z_prev), (h1, v, z), (h0, v, z)], color("ab2_step"))
+        kit.flat((h0, h1, v, v + run), z, color("ab2_marble"))
+    for u in (h0 + 3.6, h1 - 3.6):
+        handrail(kit, u, v1 - count * run, z_foot, v1 + 0.3, z_hall, color("ab2_steel"))
+
+
+def handrail(kit: Kit, u: float, v0: float, z0: float, v1: float, z1: float, rgba: tuple, posts: int = 4) -> None:
+    """Steel stair rail in the plane `u`, climbing from (v0, z0) to (v1, z1)."""
+    def bar(low: float, high: float) -> None:
+        pts = [(u, v0, z0 + low), (u, v1, z1 + low), (u, v1, z1 + high), (u, v0, z0 + high)]
+        kit.quad(pts, rgba)
+        kit.quad([(u - 0.03, v, z) for _, v, z in pts[::-1]], rgba)
+    for low in (0.35, 0.6, 0.88):
+        bar(low, low + 0.06)
+    for i in range(posts):
+        t = i / (posts - 1)
+        v, z = v0 + (v1 - v0) * t, z0 + (z1 - z0) * t
+        kit.box((u - 0.035, u + 0.035, v - 0.035, v + 0.035), z - 0.1, z + 0.92, rgba)
+
+
+def _porch_windows(length: float) -> tuple[float, ...]:
+    return (length * 0.3, length * 0.7)
 
 
 def _build_courtyards(kit: Kit, z_floor: float) -> None:
-    """Spine courtyard: lawn, red tile walkways and central water channel; plain lawns elsewhere."""
-    lawn, walk, water = color("lawn_green"), color("walkway_red"), color("channel_water")
+    """Spine courtyard: lawn, red tile walkways and the dry stone channel; plain lawns elsewhere."""
+    lawn, walk, water = color("lawn_green"), color("ab2_walk"), color("ab2_channel")
     for rect in COURTYARDS:
         kit.flat(rect, z_floor + 0.05, lawn)
-    for u0, u1 in ((-41.4, -40.2), (-38.8, -37.6)):
-        kit.flat((u0, u1, -33.5, 1.5), z_floor + 0.12, walk)
-    kit.flat((-40.2, -38.8, -32.0, 0.0), z_floor + 0.14, water)
-    kit.flat((-43.0, -36.0, -17.2, -15.0), z_floor + 0.18, walk)
+    for u0, u1 in ((-41.6, -40.2), (-38.8, -37.4)):
+        kit.flat((u0, u1, -32.4, 2.0), z_floor + 0.12, walk)
+    kit.flat((-40.2, -38.8, -32.4, 2.0), z_floor + 0.08, water)
+    kit.flat((-43.0, -36.0, -17.2, -15.6), z_floor + 0.18, walk)
 
 
 def _build_footbridge_passage(kit: Kit, terrain: Any) -> None:
@@ -382,14 +541,16 @@ def append_nataraja_fountain(bm: bmesh.types.BMesh, col_layer: Any, terrain: Any
     cx, cy = ab2_statue_xy()
     z = terrain.sample(cx, cy)
     granite, granite_top = color("ab2_granite_side"), color("ab2_granite_top")
-    for tier, radius in enumerate((7.8, 6.2, 4.6)):
+    for tier, radius in enumerate((9.2, 7.6, 6.0)):
         add_cylinder_vc(
             bm, col_layer, cx, cy, z - 0.6 + tier * 0.45 if tier == 0 else z + tier * 0.45 - 0.05,
-            z + (tier + 1) * 0.45, radius, radius, 20, granite, granite_top,
+            z + (tier + 1) * 0.45, radius, radius, 24, granite, granite_top,
         )
     water_z = z + 1.38
-    add_cylinder_vc(bm, col_layer, cx, cy, water_z - 0.05, water_z, 3.9, 3.9, 20,
+    add_cylinder_vc(bm, col_layer, cx, cy, water_z - 0.05, water_z, 5.5, 5.5, 24,
                     color("channel_water"), color("channel_water"))
+    pebbles = color("ab2_white")  # ring of white stones round the pedestal
+    add_cylinder_vc(bm, col_layer, cx, cy, water_z, water_z + 0.16, 2.6, 2.3, 14, pebbles, pebbles)
     bronze = color("ab2_bronze")
     # double-lotus pedestal: a flared foot, a narrow waist and an opening bowl
     for z0, z1, r0, r1 in ((0.0, 0.2, 1.75, 1.7), (0.2, 0.72, 1.6, 0.95), (0.72, 0.92, 0.85, 0.85), (0.92, 1.4, 0.95, 1.5),
@@ -446,8 +607,8 @@ def _append_nataraja_figure(
         )
         am = 0.5 * (a0 + a1)
         if math.sin(am) > -0.75:  # flame tongues around the ring, none under the pedestal
-            base = [(outer * math.cos(a), zc + outer * math.sin(a)) for a in (am - 0.09, am + 0.09)]
-            tip = ((outer + 0.65) * math.cos(am), zc + (outer + 0.65) * math.sin(am))
+            base = [(outer * math.cos(a), zc + outer * math.sin(a)) for a in (am - 0.06, am + 0.06)]
+            tip = ((outer + 0.32) * math.cos(am), zc + (outer + 0.32) * math.sin(am))
             tri(pt(base[0][0], base[0][1], 0.0), pt(tip[0], tip[1], 0.0), pt(base[1][0], base[1][1], 0.0))
             tri(pt(base[1][0], base[1][1], 0.0), pt(tip[0], tip[1], 0.0), pt(base[0][0], base[0][1], 0.0))
     limbs = (
