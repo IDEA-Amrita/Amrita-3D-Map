@@ -246,13 +246,14 @@ def append_pool_complex_hero(
                 bm, col_layer, tx, ty, z_deck - 0.2, z_deck + 0.45 + tier * 0.45,
                 21.0, 0.46, c_white, c_white, rot_rad=long_ang,
             )
-        # Central red stair aisle on each side bleacher
+        # Central red stair aisle on each side bleacher. It stands 15 cm above and 10 cm proud of the white tiers: this
+        # mesh spans the whole campus, so compression snaps it to a ~7 cm grid and smaller gaps close up and flicker.
         for tier in range(3):
             sx = bx + side * px_perp * (tier * 0.85)
             sy = by + side * py_perp * (tier * 0.85)
             add_box_vc(
-                bm, col_layer, sx, sy, z_deck - 0.2, z_deck + 0.49 + tier * 0.45,
-                1.1, 0.48, c_stair, c_stair, rot_rad=long_ang,
+                bm, col_layer, sx, sy, z_deck - 0.2, z_deck + 0.60 + tier * 0.45,
+                1.1, 0.56, c_stair, c_stair, rot_rad=long_ang,
             )
     # South Entrance Pavilion, Zigzag Canopy, Open Steel-Truss Shed Roof & Forecourt are built by `pipeline/heroes/swimming_pool.py`.
 

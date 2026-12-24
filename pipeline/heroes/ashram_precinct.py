@@ -30,13 +30,14 @@ from hero_models.geom_helpers import (
     local_to_world_2d,
     srgb_hex_to_linear_rgba,
 )
+from water_colours import WATER_HEX
 
 DIRT_ROAD_HEX = "#C6A782"
 DIRT_EDGE_HEX = "#B3936F"
 DRAIN_DARK_HEX = "#4E473D"
 CONCRETE_HEX = "#BDB8AE"
 COPING_HEX = "#C7C2B8"
-WATER_DARK_HEX = "#23343E"
+WATER_DARK_HEX = WATER_HEX["pond_deep"]
 RAIL_STEEL_HEX = "#8A939B"
 STAGING_WALL_HEX = "#EAE5DC"
 STAGING_ROOF_HEX = "#B8BEC4"

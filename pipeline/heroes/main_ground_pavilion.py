@@ -16,8 +16,9 @@ from hero_models.site_kit import Site, seen
 from .main_ground import HERO_PLAYGROUND_ID
 
 ORIGIN, ROT = (316.0, -90.4), 0.13  # u runs east, v north towards the turf; the front stands on the turf's south edge
-HALF_U, HALF_V = 9.8, 5.9
-DECK_M = 2.5
+HALF_U, HALF_V = 9.8, 5.0
+DECK_M = 2.4
+STAIR_W = 8.0
 
 C = {k: seen(v) for k, v in {
     "white": "#E4E3DE", "deck": "#B9B2A6", "shutter": "#A39A86", "shutter_b": "#8C8471", "post": "#C9CBC6",
@@ -37,10 +38,10 @@ def _pavilion(site: Site, z: float) -> None:
     for i in range(4):
         d = 1.3 + i * 4.8
         for s in range(6):
-            k.strip(*front, d, d + 2.8, z + 0.1 + s * 0.32, z + 0.1 + (s + 1) * 0.32, C["shutter" if s % 2 else "shutter_b"], proud=0.04)
+            k.strip(*front, d, d + 2.8, z + 0.1 + s * 0.31, z + 0.1 + (s + 1) * 0.31, C["shutter" if s % 2 else "shutter_b"], proud=0.04)
 
     # Banner: yellow field, blue and pink waves, the campus quotation
-    lo, hi, w = deck + 0.05, deck + 3.5, 2 * HALF_U
+    lo, hi, w = deck + 0.05, deck + 4.8, 2 * HALF_U
     k.box((-HALF_U, HALF_U, HALF_V - 0.15, HALF_V), lo, hi, C["yellow"])
 
     def wave(points: list[tuple[float, float]], key: str, proud: float) -> None:
@@ -53,15 +54,15 @@ def _pavilion(site: Site, z: float) -> None:
     wave([(0.66, 0.0), (1.0, 0.0), (1.0, 1.0), (0.72, 1.0), (0.62, 0.7), (0.6, 0.3)], "blue", 0.02)
     wave([(0.36, 1.0), (0.5, 1.0), (0.44, 0.72), (0.36, 0.8)], "blue", 0.02)
     wave([(0.3, 0.0), (0.46, 0.0), (0.4, 0.16)], "blue", 0.02)
-    for key, h in (("ground1", 2.4), ("ground2", 1.6), ("ground3", 0.8)):
-        wall_lettering(k, *front, key, w * 0.34, lo + h, 0.62, 9.6, C["ink"], proud=0.06)
+    for key, h in (("ground1", 3.3), ("ground2", 2.2), ("ground3", 1.1)):
+        wall_lettering(k, *front, key, w * 0.34, lo + h, 0.86, 10.4, C["ink"], proud=0.06)
 
     # West end: the runner board, then corrugated sheet
-    k.box((-HALF_U, -HALF_U + 0.15, -1.2, HALF_V), lo, hi, C["green"])
-    k.box((-HALF_U, -HALF_U + 0.12, -HALF_V, -1.2), lo, hi, C["sheet"])
+    k.box((-HALF_U, -HALF_U + 0.15, -1.0, HALF_V), lo, hi, C["green"])
+    k.box((-HALF_U, -HALF_U + 0.12, -HALF_V, -1.0), lo, hi, C["sheet"])
 
     def paint(points: list[tuple[float, float]], key: str) -> None:
-        pts = [(-HALF_U - 0.05, HALF_V - d, lo + h) for d, h in points]
+        pts = [(-HALF_U - 0.05, HALF_V - d * 0.85, lo + h * 1.37) for d, h in points]
         for i in range(1, len(pts) - 1):
             k.tri([pts[0], pts[i], pts[i + 1]], C[key])
             k.tri([pts[0], pts[i + 1], pts[i]], C[key])
@@ -75,12 +76,12 @@ def _pavilion(site: Site, z: float) -> None:
         paint(shape, "runner")
 
     # Steel posts, trusses and the red roof: a short drop at the front, a long shallow fall to the back
-    eave, ridge, back = z + 6.7, z + 8.1, z + 7.5
-    v_eave, v_ridge, v_back = HALF_V + 2.0, HALF_V - 0.6, -HALF_V - 1.0
+    eave, ridge, back = z + 8.7, z + 10.3, z + 9.6
+    v_eave, v_ridge, v_back = HALF_V + 2.0, HALF_V - 0.6, -HALF_V - 1.2
     ru = HALF_U + 0.9
     for u in (-HALF_U + 0.1, HALF_U - 0.1):
         for v in (HALF_V - 0.1, 0.0, -HALF_V + 0.1):
-            site.box(u, v, 0.11, 0.11, z, z + 7.2, C["post"])
+            site.box(u, v, 0.11, 0.11, z, z + 9.4, C["post"])
         chord = [(u, v_ridge + (v_back - v_ridge) * i / 8) for i in range(9)]
         for i, ((_, p), (_, q)) in enumerate(zip(chord, chord[1:])):
             zp, zq = (ridge - 0.1 + (back - ridge) * n / 8 for n in (i, i + 1))
@@ -88,7 +89,7 @@ def _pavilion(site: Site, z: float) -> None:
             site.rod((u, p, zp - 0.75 * (1 - i / 9)), (u, q, zq), 0.035, C["steel"])
     for u in (-HALF_U / 3, HALF_U / 3):
         site.box(u, -HALF_V + 0.1, 0.09, 0.09, deck, back - 0.1, C["post"])
-    site.rod((-HALF_U, HALF_V, z + 7.1), (HALF_U, HALF_V, z + 7.1), 0.07, C["steel"])
+    site.rod((-HALF_U, HALF_V, z + 9.2), (HALF_U, HALF_V, z + 9.2), 0.07, C["steel"])
     ribs = 20
     for i in range(ribs):
         a, b = (-ru + 2 * ru * t / ribs for t in (i, i + 1))
@@ -103,8 +104,8 @@ def _flanks(site: Site, z: float) -> None:
     k = site.kit
     v0 = HALF_V - 0.3
     # Terracotta stair up the west side
-    steps, u0, u1 = 13, -HALF_U - 5.2, -HALF_U
-    crest = max(z + DECK_M, site.ground(-HALF_U - 2.6, v0 - 5.2) + 0.1)
+    steps, u0, u1 = 13, -HALF_U - STAIR_W, -HALF_U
+    crest = max(z + DECK_M, site.ground(-HALF_U - STAIR_W / 2, v0 - 5.2) + 0.1)
     for i in range(steps):
         v = v0 - i * 0.4
         h0, h1 = (z + (crest - z) * n / steps for n in (i, i + 1))
@@ -114,9 +115,11 @@ def _flanks(site: Site, z: float) -> None:
     count = 8
     for i in range(count):
         a, b = (u0 - 34.0 * t / count for t in (i + 1, i))
-        top = max(z + 1.7, max(site.ground(u, v0 - 1.2) for u in (a, b)) + 0.45)
-        k.box((a, b, v0 - 0.9, v0 - 0.3), z - 0.5, top, C["slate" if i % 2 else "slate_b"], C["white"])
-    for u in (-HALF_U - 14.5, -HALF_U - 23.5):
+        top = max(z + 2.6, max(site.ground(u, v0 - 2.6) for u in (a, b)) + 0.45)
+        for step, share in enumerate((0.4, 0.7, 1.0)):  # three stone tiers with white copings
+            back = v0 - 0.3 - step * 0.8
+            k.box((a, b, back - 0.8, back), z - 0.5, z + (top - z) * share, C["slate" if (i + step) % 2 else "slate_b"], C["white"])
+    for u in (u0 - 14.0, u0 - 23.0):
         for d0, d1, h0, h1 in ((0.0, 0.0, 0.0, 1.5), (0.0, 0.6, 1.5, 2.1), (0.6, 1.6, 2.1, 2.25)):
             face = [(u - 3.8, v0 + d0, z + h0), (u + 3.8, v0 + d0, z + h0), (u + 3.8, v0 + d1, z + h1), (u - 3.8, v0 + d1, z + h1)]
             k.quad(face, C["mesh"])
@@ -125,11 +128,11 @@ def _flanks(site: Site, z: float) -> None:
             site.rod((u + du, v0 + 1.6, z), (u + du, v0 + 1.6, z + 2.25), 0.04, C["post"])
         site.rod((u - 3.8, v0 + 1.6, z + 2.25), (u + 3.8, v0 + 1.6, z + 2.25), 0.04, C["post"])
     # Stone-paved slope to the east
-    count = 12
+    count = 16
     for i in range(count):
-        a, b = (HALF_U + 32.0 * t / count for t in (i, i + 1))
+        a, b = (HALF_U + 45.0 * t / count for t in (i, i + 1))
         lo_v, hi_v = v0, v0 - 3.4
-        za, zb = (max(z + 1.2, site.ground(u, hi_v) + 0.12) for u in (a, b))
+        za, zb = (max(z + 2.3, site.ground(u, hi_v) + 0.12) for u in (a, b))
         k.quad([(b, lo_v, z - 0.05), (a, lo_v, z - 0.05), (a, hi_v, za), (b, hi_v, zb)], C["stone" if i % 2 else "stone_b"])
 
 
@@ -141,7 +144,7 @@ def build_hero(context: dict[str, Any]) -> None:
     z = context["flat_pad_heights"][HERO_PLAYGROUND_ID]
     _pavilion(site, z)
     _flanks(site, z)
-    pts = [to_xy(u, v) for u in (-HALF_U - 6.0, HALF_U + 1.5) for v in (-HALF_V - 1.5, HALF_V + 2.0)]
+    pts = [to_xy(u, v) for u in (-HALF_U - STAIR_W - 0.8, HALF_U + 1.5) for v in (-HALF_V - 1.5, HALF_V + 2.0)]
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
     context["tree_clear_rects"].append((min(xs), min(ys), max(xs), max(ys)))
     print(f"  Sports pavilion: {site.finish('STATIC_Build_GroundPavilion', context['mat_hero_accents'])} faces")

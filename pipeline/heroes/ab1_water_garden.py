@@ -21,8 +21,9 @@ from mathutils.geometry import tessellate_polygon
 import ab1_scatter_layout as scatter
 from gate_signage import LETTERING_PATH, _shapes
 from hero_models.ab1_hero import get_ab1_plaza_ring
-from hero_models.geom_helpers import add_box_vc, add_quad_vc, add_tri_vc, srgb_hex_to_linear_rgba
+from hero_models.geom_helpers import add_box_vc, add_quad_vc, add_tri_vc, as_seen, srgb_hex_to_linear_rgba
 from hero_models.road_mask import RoadMask, inside
+from water_colours import WATER_HEX
 
 Point = tuple[float, float]
 
@@ -207,7 +208,7 @@ def _stream(d: _Draw, water: _Draw) -> None:
     banks: list[list[Point]] = [[], []]
     # water: strips across, deeper in the middle, draped so the lawn never shows through
     across = (-1.0, -0.72, -0.4, 0.0, 0.4, 0.72, 1.0)
-    shades = ("#8C9C72", "#74875F", "#5F7350", "#5F7350", "#74875F", "#8C9C72")  # still, olive water (owner's photos)
+    shades = tuple(WATER_HEX[k] for k in ("shallow", "stream", "pond", "pond", "stream", "shallow"))  # soft blue, lighter at the edges
     rows = []
     for i, (x, y, w) in enumerate(line):
         nx, ny = _normal(line, i)
@@ -216,7 +217,7 @@ def _stream(d: _Draw, water: _Draw) -> None:
         banks[1].append((x - nx * w, y - ny * w))
     for near, far in zip(rows, rows[1:]):
         for k, shade in enumerate(shades):
-            water.quad([(p[0], p[1], water.ground(*p) + 0.24) for p in (near[k], far[k], far[k + 1], near[k + 1])], shade)
+            water.quad([(p[0], p[1], water.ground(*p) + 0.24) for p in (near[k], far[k], far[k + 1], near[k + 1])], as_seen(shade))
 
     # one continuous rim of laid stone along each bank
     for side, bank in ((1.0, banks[0]), (-1.0, banks[1])):

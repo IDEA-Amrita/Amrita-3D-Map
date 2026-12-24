@@ -100,8 +100,8 @@ export interface RouteResult {
   };
 }
 
-// [x, y, z, scale, rotY, type (0=palm, 1=canopy), shade (0..3)]
-export type TreePlacement = [number, number, number, number, number, 0 | 1, number];
+// [x, y, z, scale, rotY, type (0=palm, 1=canopy, 2=bush), shade]
+export type TreePlacement = [number, number, number, number, number, 0 | 1 | 2, number];
 
 export interface TreesData {
   count: number;

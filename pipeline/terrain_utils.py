@@ -19,13 +19,66 @@ PLAYGROUND_ID = "way/528938316"
 # Playable sunken sports bowl (6 vertices `[sw, se, ne, nw, p_hill, p_wnw]` — leaves >= 11 m embankment
 # outside Play Ground Rd on the North and East so 3.0-3.5 m descending galleries sit naturally).
 MAIN_GROUND_BOWL_RING: list[tuple[float, float]] = [
-    (174.0, -102.0),  # SW corner (east of Boys Gym)
-    (373.4, -76.5),   # SE corner (aligned with East gallery toe + clears South track curve)
-    (351.8, 111.0),   # NE corner (aligned with East & North gallery toes, 10+ m clear of roads)
-    (238.5, 97.6),    # North-NW (aligned with North gallery W toe + 100 m sprint chute)
+    (174.0, -101.5),  # SW corner (east of Boys Gym)
+    (373.4, -80.0),   # SE corner
+    (350.6, 118.9),   # NE corner (back of the white stand carried up to the north wall line)
+    (237.4, 105.4),   # NW end of the stone wall along the north road
     (206.0, 30.0),    # NW treeline diagonal (Oushadha vanam edge)
     (169.0, -14.0),   # West-NW corner north of Boys Gym
 ]
+
+# Main Ground local frame: u across the ground (east), v along it (north). The track, the white stand and the
+# north wall are all square to it.
+MG_ORIGIN: tuple[float, float] = (307.2, 10.0)
+MG_ROT_RAD: float = 0.1187
+MG_STAND_FRONT_U, MG_STAND_BACK_U = 51.0, 56.0
+MG_STAND_V = (-83.5, 94.5)  # south and north ends of the white stand
+MG_STAND_TOP_M = 4.4        # top seat above the turf
+MG_NORTH_WALL_V = 103.0
+MG_NORTH_TOP_M = 3.0        # ground level behind the north wall, above the turf
+MG_TURF_LIFT_M = 0.16       # turf slab above the graded bowl terrain
+
+
+def main_ground_local_to_world(u: float, v: float) -> tuple[float, float]:
+    ca, sa = math.cos(MG_ROT_RAD), math.sin(MG_ROT_RAD)
+    return (MG_ORIGIN[0] + u * ca - v * sa, MG_ORIGIN[1] + u * sa + v * ca)
+
+
+def main_ground_world_to_local(x: float, y: float) -> tuple[float, float]:
+    dx, dy = x - MG_ORIGIN[0], y - MG_ORIGIN[1]
+    ca, sa = math.cos(MG_ROT_RAD), math.sin(MG_ROT_RAD)
+    return (dx * ca + dy * sa, -dx * sa + dy * ca)
+
+
+def _step01(a: float, b: float, t: float) -> float:
+    k = min(1.0, max(0.0, (t - a) / (b - a)))
+    return k * k * (3.0 - 2.0 * k)
+
+
+def main_ground_terrace(x: float, y: float, mesh: bool = False) -> tuple[float, float]:
+    """(weight, metres above the turf) of the raised ground behind the white stand and the north wall.
+
+    The terrain mesh (`mesh=True`) is sunk to turf level for one grid step behind both, so no triangle can
+    slope up through the seats or in front of the wall; `main_ground.py` lays the real ground over that trench.
+    """
+    u, v = main_ground_world_to_local(x, y)
+    south, _ = MG_STAND_V
+    east = north = 0.0
+    if u > MG_STAND_BACK_U + 0.01:
+        east = (1.0 - _step01(73.5, 84.0, u)) * _step01(south - 16.0, south, v) * (1.0 - _step01(106.0, 122.0, v))
+    if v > MG_NORTH_WALL_V + 0.01:
+        north = _step01(-58.0, -48.0, u) * (1.0 - _step01(112.0, 138.0, v)) * (1.0 - _step01(73.5, 84.0, u))
+    if east <= 0.0 and north <= 0.0:
+        return 0.0, 0.0
+    east_rise = MG_STAND_TOP_M - 0.05
+    north_rise = MG_NORTH_TOP_M - 0.05 + (east_rise - MG_NORTH_TOP_M + 0.05) * _step01(30.0, 46.0, u)
+    weight, rise, behind = (
+        (east, east_rise, u - MG_STAND_BACK_U) if east >= north else (north, north_rise, v - MG_NORTH_WALL_V)
+    )
+    if mesh and behind < 6.5:
+        rise = -0.3
+    return weight, rise
+
 
 
 def latlon_to_blender_xy(lat: float, lon: float) -> tuple[float, float]:
@@ -553,7 +606,7 @@ def apply_ab1_grade(
 
 
 MAIN_GROUND_GRADE_BLEND_M = 6.2
-MAIN_GROUND_GRADE_BBOX = (160.0, -110.0, 382.0, 120.0)
+MAIN_GROUND_GRADE_BBOX = (160.0, -112.0, 400.0, 160.0)
 MAIN_GROUND_BOWL_SAMPLE_XY = (307.2, 10.0)
 
 
@@ -583,7 +636,8 @@ def apply_main_ground_bowl_grade(
     if not (gx0 < x < gx1 and gy0 < y < gy1):
         return base_z
     w = main_ground_bowl_grade_weight(x, y)
-    if w <= 0.0:
+    tw, rise = main_ground_terrace(x, y, mesh=getattr(cache_owner, "mg_mesh_pass", False))
+    if w <= 0.0 and tw <= 0.0:
         return base_z
     if cache_owner is not None:
         bowl_z = getattr(cache_owner, "_mg_bowl_z", None)
@@ -592,7 +646,8 @@ def apply_main_ground_bowl_grade(
             cache_owner._mg_bowl_z = bowl_z
     else:
         bowl_z = float(grid_sample_fn(*MAIN_GROUND_BOWL_SAMPLE_XY))
-    return base_z + w * (bowl_z - base_z)
+    z = base_z + w * (bowl_z - base_z)
+    return z + tw * (bowl_z + MG_TURF_LIFT_M + rise - z)
 
 
 AMH_CANTEEN_GRADE_BBOX: tuple[float, float, float, float] = (303.0, -327.0, 398.0, -225.0)

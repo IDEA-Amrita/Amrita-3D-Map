@@ -80,7 +80,9 @@ def _spawn_preview_trees(scene: bpy.types.Scene, cx: float, cy: float, max_dist:
         if (bx - cx) ** 2 + (by - cy) ** 2 > max_d2:
             continue
         sc_f = float(sc)
-        if int(ttype) == 0:
+        if int(ttype) == 2:  # bush
+            _emit_octa_blob(bx, by, bz + 0.8 * sc_f, 1.2 * sc_f, 1.2 * sc_f, 0.9 * sc_f, canopy_cols[int(shade) % 4])
+        elif int(ttype) == 0:
             _add_trunk(bx, by, bz, bz + 7.6 * sc_f, 0.22 * sc_f, c_trunk_palm)
             pcol = palm_cols[int(shade) % len(palm_cols)]
             cz = bz + 7.8 * sc_f
