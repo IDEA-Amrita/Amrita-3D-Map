@@ -147,7 +147,24 @@
     "way/385666036",
     "overture/0f2011a5-761",
     "overture/329a4fcf-9ef",
-    "overture/967c7faf-d82"
+    "overture/967c7faf-d82",
+    "overture/6f361663-03f",
+    "way/385666037",
+    "way/385666038",
+    "way/385666039",
+    "way/385666040",
+    "way/385666041",
+    "way/385666042",
+    "way/385666044",
+    "way/385666045",
+    "way/385666046",
+    "way/385666047",
+    "way/385666049",
+    "overture/b31b31a0-1c7",
+    "overture/35d40670-5ef",
+    "overture/b61efa56-4e4",
+    "overture/0ab3ec5b-515",
+    "overture/89663154-bce"
   ],
   "bridges": [
     {
@@ -1277,9 +1294,6 @@
       {"id": "B-stone-base", "style": "block_wire_stone", "path": [[-168.0, -304.9], [-139.0, -306.0]]},
       {"id": "B-gate-west", "style": "block", "path": [[-113.0, -304.0], [-100.0, -308.5], [-84.5, -322.2]]},
       {"id": "B-gate-south", "style": "block", "path": [[-79.6, -327.7], [-79.0, -328.5], [-78.5, -336.0], [-80.0, -346.0]]},
-      {"id": "C-workshop-road", "style": "wire_fence", "path": [[-354.7, 119.7], [-414.8, 99.7], [-475.2, 87.6], [-499.2, 84.1]]},
-      {"id": "D-workshop-road-west", "style": "chainlink", "path": [[-522.7, 82.0], [-533.7, 81.0], [-574.4, 73.0], [-593.9, 73.0], [-605.9, 70.0], [-619.9, 70.0]]},
-      {"id": "E-west-end", "style": "stone_tiers", "path": [[-590.1, 81.5], [-606.1, 78.5], [-656.3, 76.5]]},
       {"id": "F-south-of-rail", "style": "pillared", "bank": {"side": "right", "width": 2.6, "height": [2.0, 0.6]}, "path": [[-177.1, -477.1], [-189.0, -489.9], [-192.5, -515.0], [-187.8, -553.8], [-188.8, -561.0], [-188.5, -564.0], [-180.0, -566.5]]}
     ],
     "gates": [{"id": "staff-quarters-steel-gate", "from": [-84.5, -322.2], "to": [-79.6, -327.7]}],
