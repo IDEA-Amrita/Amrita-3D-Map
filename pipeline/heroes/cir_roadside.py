@@ -107,7 +107,7 @@ def _kalari(site: Site) -> None:
         site.drum(11.2, 3.4, g + 1.25 + i * 0.42, g + 1.4 + i * 0.42, 0.12, 0.44 - i * 0.05, 8, C["granite"], C["granite"])
     rng = random.Random(2017)
     slab_lane(site, [(9.0, 0.0, 1.4), (10.4, 0.0, 1.4), (11.8, 0.0, 1.4), (13.4, 0.0, 1.4)], 2, 0.12, SLABS, rng)
-    for i in range(6):
+    for i in range(7):
         u = 13.7 + i * 0.72
         h = site.ground(u, 0.0)
         site.box(u, 0.0, 0.36, 1.55, h - 0.4, h + 0.24, C["step"])

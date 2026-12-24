@@ -19,7 +19,7 @@ from campus_frame import cir_to_xy
 
 from . import cir_facade
 from .block_text import block_text
-from .facade_kit import Kit, Rect, along_segment, bay_centres, color
+from .facade_kit import Kit, Rect, bay_centres, color
 from .site_kit import seen
 
 FLOORS = 3
@@ -177,7 +177,7 @@ def _eaves(kit: Kit, ring: list[tuple[float, float]], z_roof: float) -> None:
             out[1] -= (q[0] - p[0]) / length * reach
         outer.append((here[0] + out[0], here[1] + out[1]))
     z_in, z_out = z_roof + PARAPET_M + 0.02, z_roof + 0.12
-    eave, soffit, edge = seen("#8F8D86"), seen("#C66E5B"), seen("#CFCBC2")
+    eave, soffit, edge = seen("#8F8D86"), seen("#FFC6BC"), seen("#CFCBC2")
     for i in range(n):
         j = (i + 1) % n
         kit.quad([(*outer[i], z_out), (*outer[j], z_out), (*ring[j], z_in), (*ring[i], z_in)], eave)

@@ -44,10 +44,10 @@ def _footpath(site: Site, points: tuple, rng: random.Random) -> None:
 
 def _paths(site: Site, rng: random.Random) -> None:
     off = KERB_M + PATH_HALF
-    for v0, v1 in ((-131.0, -57.6), (-46.5, -27.4), (-10.2, 21.6), (32.4, 55.0)):
+    for v0, v1 in ((-131.0, -57.6), (-46.5, -27.0), (-11.0, 21.9), (32.4, 55.0)):
         _footpath(site, ((main_east(v0) + off, v0), (main_east(v1) + off, v1)), rng)
         kerb_stones(site, ((main_east(v1) + 0.1, v1), (main_east(v0) + 0.1, v0)))
-    for v0, v1 in ((-132.0, -113.5), (-82.5, -27.0), (0.6, 55.0)):
+    for v0, v1 in ((-132.0, -112.2), (-83.8, -25.8), (-0.8, 55.0)):
         _footpath(site, ((main_west(v0) - off, v0), (main_west(v1) - off, v1)), rng)
         kerb_stones(site, ((main_west(v0) - 0.1, v0), (main_west(v1) - 0.1, v1)))
     # Circle Rd's south side, swinging round the corner into the main road

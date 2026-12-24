@@ -29,9 +29,9 @@
     "namedBuildings": 57,
     "bridges": 2,
     "inspectables": 125,
-    "trees": 4449,
+    "trees": 4528,
     "palms": 612,
-    "canopy": 3837,
+    "canopy": 3916,
     "overtureBuildings": 34,
     "overturePlaces": 17,
     "unmatchedPois": 2
@@ -968,14 +968,14 @@
       "floors": 3,
       "heightM": 10.8,
       "center": [
-        147.739,
+        147.843,
         16.784,
-        -308.799
+        -307.902
       ],
-      "boundingRadius": 62.62,
+      "boundingRadius": 53.48,
       "latLon": [
-        10.905474,
-        76.901952
+        10.905466,
+        76.901953
       ],
       "rawTags": {
         "building": "university",
@@ -4896,14 +4896,14 @@
       "floors": 3,
       "heightM": 10.8,
       "center": [
-        147.739,
+        147.843,
         16.784,
-        -308.799
+        -307.902
       ],
-      "boundingRadius": 62.62,
+      "boundingRadius": 53.48,
       "latLon": [
-        10.905474,
-        76.901952
+        10.905466,
+        76.901953
       ],
       "rawTags": {
         "building": "university",
@@ -4914,16 +4914,32 @@
         107.3,
         -335.3,
         187.0,
-        -282.8
+        -279.1
       ],
       "footprintXZ": [
         [
-          120.5,
-          -282.8
+          120.9,
+          -279.1
         ],
         [
-          179.6,
-          -288.7
+          136.1,
+          -280.6
+        ],
+        [
+          135.7,
+          -284.3
+        ],
+        [
+          163.5,
+          -287.1
+        ],
+        [
+          163.9,
+          -283.4
+        ],
+        [
+          180.0,
+          -285.0
         ],
         [
           178.7,

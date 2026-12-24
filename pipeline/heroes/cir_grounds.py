@@ -18,8 +18,8 @@ from hero_models.site_extras import (
 )
 from hero_models.site_kit import ASPHALT, Site, seen
 
-LAWN, LAWN_B, RED, RED_DARK = seen("#86AB46"), seen("#7DA340"), seen("#AD7565"), seen("#7E4A42")
-MARBLE, MARBLE_SIDE, PLASTER, PLASTER_CAP = seen("#D3D0C6"), seen("#B2AEA2"), seen("#D5C8AC"), seen("#C4BBA6")
+LAWN, RED, RED_DARK = seen("#8CA650"), seen("#AD7565"), seen("#7E4A42")
+MARBLE, MARBLE_SIDE, PLASTER, PLASTER_CAP = seen("#D3D0C6"), seen("#D2C5A4"), seen("#D5C8AC"), seen("#C4BBA6")
 STEEL, SOIL, WALK = seen("#A9ADAF"), seen("#8D6B4C"), seen("#BDB6A8")
 DRY = [seen(c) for c in ("#D9C79A", "#C4AB78", "#B08E5E", "#CFC2A6")]
 CROTON = [seen(c) for c in ("#96704F", "#7F8B45", "#AC8258", "#6B7A3B", "#8A5D48")]
@@ -32,7 +32,7 @@ APRON = ((-22.0, -21.0), (-22.0, -30.8), (-14.0, -33.2), (0.0, -35.9), (3.0, -41
 # Rubble walls, stones facing right of the line: along the road, round the mouth and up the drive
 WEST_WALL = ((-46.5, -49.4), (-20.0, -48.82), (0.6, -48.4), (2.3, -47.8), (3.1, -46.3), (3.1, -41.0), (0.1, -35.8), (-14.0, -33.1), (-22.2, -30.7))
 EAST_WALL = ((34.2, -31.1), (18.6, -34.7), (16.2, -40.0), (16.4, -45.8), (17.3, -47.5), (19.2, -48.0), (36.0, -47.6))
-WEST_LAWN = ((-48.6, -49.2), (-20.0, -48.7), (0.6, -48.3), (3.0, -46.3), (3.0, -41.0), (0.0, -35.7), (-14.0, -33.0), (-22.3, -30.6),
+WEST_LAWN = ((-48.6, -49.2), (-20.0, -48.7), (0.6, -48.3), (2.3, -47.7), (3.0, -46.3), (3.0, -41.0), (0.0, -35.7), (-14.0, -33.0), (-22.3, -30.6),
              (-23.3, -20.7), (-26.0, -20.7), (-36.0, -21.6), (-43.0, -25.2), (-48.6, -28.6))
 EAST_LAWN = ((36.0, -47.5), (19.2, -47.9), (17.3, -47.4), (16.5, -45.8), (16.3, -40.0), (18.7, -34.6), (34.3, -31.0), (36.3, -20.0), (44.0, -20.0), (44.0, -47.4))
 WALL_M = 0.92
@@ -70,13 +70,14 @@ def _island(site: Site, rng: random.Random) -> None:
     """Long lawn between the two lanes, narrow at the road and round at the top, edged in marble."""
     shape = Point(9.7, -45.7).buffer(0.95, quad_segs=4).union(Point(8.6, -34.9).buffer(1.9, quad_segs=5)).convex_hull
     ring = list(shape.exterior.coords)
-    coped_edge(site, ring, -0.4, 0.62, MARBLE_SIDE, MARBLE, half=0.2, lip=0.06)
-    site.sheet(shape.buffer(-0.15), 0.5, LAWN, cell=3.0)
-    litter(site, shape.buffer(-0.4), 26, 0.54, DRY, rng, size=0.13)
+    coped_edge(site, ring, -0.4, 0.98, MARBLE_SIDE, MARBLE, half=0.18, lip=0.04)
+    coped_edge(site, ring, 0.72, 0.84, MARBLE_SIDE, MARBLE, half=0.2, lip=0.03)
+    site.sheet(shape.buffer(-0.15), 0.86, LAWN, cell=3.0)
+    litter(site, shape.buffer(-0.4), 26, 0.9, DRY, rng, size=0.13)
     # the leaning tree at the road end (152112), then the forked one halfway up (4:13)
-    crooked_tree(site, 9.6, -44.6, [((0, 0, 0.3), (0.9, -0.5, 2.6), 0.2, 0.16), ((0.9, -0.5, 2.6), (2.3, -1.1, 5.2), 0.16, 0.11),
-                                    ((2.3, -1.1, 5.2), (2.7, -0.4, 7.2), 0.1, 0.05), ((2.0, -0.9, 4.6), (3.7, -2.0, 6.4), 0.09, 0.05)],
-                 [(2.8, -0.5, 7.5, 1.5, 1.0), (4.0, -2.1, 6.8, 1.3, 0.8), (1.7, 0.6, 6.6, 1.1, 0.7)], rng, BARK_LIGHT)
+    crooked_tree(site, 9.6, -44.6, [((0, 0, 0.3), (1.6, -0.3, 2.6), 0.24, 0.18), ((1.6, -0.3, 2.6), (3.9, -0.8, 5.4), 0.18, 0.12),
+                                    ((3.9, -0.8, 5.4), (4.7, -0.2, 7.6), 0.11, 0.05), ((3.4, -0.7, 4.8), (5.6, -1.7, 6.4), 0.09, 0.05)],
+                 [(4.8, -0.3, 7.9, 1.6, 1.0), (6.0, -1.8, 6.8, 1.4, 0.8), (3.5, 0.6, 7.0, 1.2, 0.7)], rng, BARK_LIGHT)
     crooked_tree(site, 9.0, -38.4, [((0, 0, 0.3), (0.05, 0.1, 1.5), 0.24, 0.2), ((0.05, 0.1, 1.5), (-0.8, 0.5, 4.2), 0.16, 0.1),
                                     ((0.05, 0.1, 1.5), (0.8, -0.2, 4.4), 0.17, 0.1)],
                  [(-1.2, 0.8, 5.0, 1.9, 1.2), (1.3, -0.4, 5.3, 2.0, 1.3), (0.0, 0.3, 6.5, 1.6, 1.0)], rng, BARK_LIGHT)
@@ -117,6 +118,7 @@ def _planting(site: Site, rng: random.Random) -> None:
     lawn = _lawn(site)
     for ring in (WEST_LAWN, EAST_LAWN):
         lawn.sheet(Polygon(ring), 0.0, LAWN, cell=3.0)
+    rubble_wall(site, ((-50.2, -49.5), (-46.5, -49.4)), rng, height=0.25, tail=WALL_M)
     rubble_wall(site, WEST_WALL, rng, height=WALL_M, tail=0.6)
     rubble_wall(site, EAST_WALL, rng, height=0.6, tail=WALL_M)
     for line, d0, d1, step, inset, colours in (
@@ -131,7 +133,7 @@ def _planting(site: Site, rng: random.Random) -> None:
             d += step * rng.uniform(0.85, 1.15)
     for u in (-21.0, -18.4, -15.8, -13.2):  # low shrubs where the lawn meets the parking
         shrub(site, u, -32.6 + (u + 21.0) * -0.17 - 0.9, 0.7, 0.85, GREENS, rng)
-    litter(site, Polygon(APRON).difference(Polygon(COURT)), 170, 0.35, DRY, rng, size=0.12)
+    litter(site, Polygon(APRON).difference(Polygon(COURT)), 190, 0.35, DRY, rng, size=0.09)
 
 
 def _trees(rng: random.Random) -> list[dict[str, Any]]:
@@ -144,7 +146,7 @@ def _trees(rng: random.Random) -> list[dict[str, Any]]:
         for _ in range(count * 80):
             u, v = rng.uniform(u0, u1), rng.uniform(v0, v1)
             if len(spots) < count and shape.contains(Point(u, v)) and all(math.dist((u, v), s[:2]) > 4.9 for s in spots):
-                spots.append((u, v, round(rng.uniform(0.95, 1.5), 2), rng.choice((1, 2, 4, 1, 2, 7))))
+                spots.append((u, v, round(rng.uniform(0.95, 1.5), 2), rng.choice((1, 2, 0, 1, 2, 3, 4, 2, 0, 1, 3, 7))))
         zones.append({"ring": [cir_to_xy(*p) for p in ring], "trees": [(*cir_to_xy(u, v), 1, scale, shade) for u, v, scale, shade in spots]})
     return zones
 
@@ -153,10 +155,10 @@ def build_hero(context: dict[str, Any]) -> None:
     site, rng = Site(context["terrain"], cir_to_xy), random.Random(152112)
     island = LineString(((9.7, -45.7), (8.6, -34.9))).buffer(0.6)
     site.sheet(Polygon(APRON).difference(Polygon(COURT)).difference(island), 0.32, ASPHALT, cell=3.0)
-    for i in range(8):  # the drive eases down over the kerb onto the road
+    for i in range(8):  # the drive runs over the kerb to the edge of the road
         u0, u1 = (2.0 + 2.0 * t for t in (i, i + 1))
-        near, far = [(u, road_edge(u) + 0.1) for u in (u0, u1)], [(u, road_edge(u) - 1.0) for u in (u1, u0)]
-        site.kit.quad([(*p, site.ground(*p) + up) for p, up in zip((*far[::-1], *near[::-1]), (0.2, 0.2, 0.32, 0.32))], ASPHALT)
+        near, far = [(u, road_edge(u) + 0.1) for u in (u0, u1)], [(u, road_edge(u) - 0.4) for u in (u1, u0)]
+        site.kit.quad([(*p, site.ground(*p) + up) for p, up in zip((*far[::-1], *near[::-1]), (0.3, 0.3, 0.32, 0.32))], ASPHALT)
     _court(site, rng)
     _island(site, rng)
     _planting(site, rng)

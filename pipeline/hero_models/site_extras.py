@@ -15,7 +15,7 @@ from shapely.geometry import LineString, Polygon
 from .facade_kit import along_segment
 from .site_kit import Site, seen
 
-STONES = [seen(c) for c in ("#BFB594", "#AFA486", "#CBC09D", "#9E9580", "#B7A886", "#A89F8C")]
+STONES = [seen(c) for c in ("#B9A583", "#A8926F", "#C6B592", "#94846A", "#B0997A", "#A29884")]
 MORTAR, WALL_TOP = seen("#857D69"), seen("#A9A38C")
 SLABS = [seen(c) for c in ("#C6BFA9", "#BBB5A2", "#CDC7B4", "#B3AE9D")]
 GRANITE = [seen(c) for c in ("#C9C9C1", "#BEBFB8", "#D3D2C9", "#B7B8B1")]
@@ -105,7 +105,7 @@ def dashes(site: Site, line: tuple, period: float = 6.0, length: float = 2.4, li
 def rubble_wall(site: Site, line: tuple, rng: random.Random, height: float = 0.95, half: float = 0.22, tail: float | None = None,
                 both: bool = False) -> None:
     """Rubble-stone retaining wall; its stones face right of the line (`both` for either side). `tail` is the height at the far end."""
-    path, done = LineString(line), 0.0
+    path = LineString(line)
     tail = height if tail is None else tail
     corners = [0.0, *(path.project(_point(p)) for p in line[1:])]
     for start, end in zip(corners, corners[1:]):
@@ -115,7 +115,6 @@ def rubble_wall(site: Site, line: tuple, rng: random.Random, height: float = 0.9
             a, b = path.interpolate(d0).coords[0], path.interpolate(d1).coords[0]
             h0, h1 = (height + (tail - height) * d / path.length for d in (d0, d1))
             _rubble_piece(site, a, b, h0, h1, half, rng, both)
-        done = end
 
 
 def _point(p: Any) -> Any:
@@ -204,6 +203,19 @@ def blob(site: Site, u: float, v: float, z: float, r: float, h: float, colours: 
 
 def shrub(site: Site, u: float, v: float, r: float, h: float, colours: list, rng: random.Random) -> None:
     blob(site, u, v, site.ground(u, v) + h * 0.45, r, h * 0.55, colours, rng, sides=6)
+
+
+def flowering(site: Site, u: float, v: float, r: float, h: float, greens: list, petals: list, rng: random.Random) -> None:
+    """Green shrub dotted with small blossoms."""
+    shrub(site, u, v, r, h, greens, rng)
+    z = site.ground(u, v) + h * 0.45
+    for i in range(16):
+        t, e = i * 2.39996, rng.uniform(-0.3, 0.95)
+        f = math.sqrt(1.0 - e * e)
+        p = (u + r * f * math.cos(t), v + r * f * math.sin(t), z + h * 0.57 * e)
+        s = rng.uniform(0.1, 0.17)
+        site.kit.tri([(p[0] - s * math.sin(t), p[1] + s * math.cos(t), p[2] - s), (p[0] + s * math.sin(t), p[1] - s * math.cos(t), p[2] - s * 0.6),
+                      (p[0], p[1], p[2] + s)], rng.choice(petals))
 
 
 def fronds(site: Site, u: float, v: float, z: float, reach: float, rise: float, count: int, colours: list, rng: random.Random) -> None:
