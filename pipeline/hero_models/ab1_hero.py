@@ -20,7 +20,6 @@ from .geom_helpers import (
     HERO_PALETTE,
     add_box_vc,
     add_cylinder_vc,
-    add_gabled_roof_vc,
     add_glass_panel,
     add_hipped_roof_vc,
     add_quad_vc,
@@ -212,7 +211,6 @@ def append_ab1_hero_details(
 
     c_white = srgb_hex_to_linear_rgba(HERO_PALETTE["stucco_white"])
     c_cream = srgb_hex_to_linear_rgba(HERO_PALETTE["stucco_cream"])
-    c_recess = srgb_hex_to_linear_rgba("#353A41")
     c_glass = srgb_hex_to_linear_rgba("#2C3946")
     c_glass_blue = srgb_hex_to_linear_rgba("#4D6E8E")
     c_window_brown = srgb_hex_to_linear_rgba("#5B4A3E")
@@ -293,7 +291,6 @@ def append_ab1_hero_details(
     chx = AB1_CENTRAL_HX
     cb = AB1_CENTRAL_FRONT_Y  # central block front face
     pair_c = hw - 0.70  # centre of each twin-column pair
-    bay_c, bay_h = 0.5 * (chx + pair_c - 0.45), 0.5 * (pair_c - 0.45 - chx)
 
     z_drive = terrain.sample(ax, AB1_PORTE_Y1 + 1.0) + 0.235  # exact AB-1 asphalt plaza elevation
     # a) Twin round columns at both front corners + a round column at the back of each exposed side wall
