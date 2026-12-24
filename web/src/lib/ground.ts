@@ -65,7 +65,7 @@ export function paintContactShadows(
     dotCtx.fillStyle = fade;
     dotCtx.fillRect(0, 0, 64, 64);
     for (const tree of treesData?.trees ?? []) {
-      const radius = (tree[5] === 0 ? 2.6 : 4.2) * tree[3];
+      const radius = [2.6, 4.2, 1.5][tree[5]] * tree[3];
       ctx.drawImage(dot, px(tree[0] - radius), pz(tree[2] - radius), 2 * radius * sx, 2 * radius * sz);
     }
   }

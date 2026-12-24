@@ -22,9 +22,17 @@ interface InstancedTreesProps {
 // Shades 0-3 are the campus-wide greens; 4 and 5 are the lighter planting of the AB-1 garden
 const PALM_SHADES = ["#5A8A3A", "#689A40", "#4E7C34", "#79A24A", "#80B440", "#97C84C"];
 // 0-5 greens; 6 flowering flame tree (red-orange crowns in the satellite imagery); 7 dry-season olive crown
-/** The palms in front of AB-1 (x0, x1, z0, z1) are royal palms; everywhere else they are coconut palms. */
-const ROYAL_PALM_AREA = [195, 300, 268, 372] as const;
+/** Areas (x0, x1, z0, z1) whose palms are royal palms; everywhere else they are coconut palms. */
+const ROYAL_PALM_AREAS: ReadonlyArray<readonly [number, number, number, number]> = [
+  [195, 300, 268, 372], // in front of AB-1
+  [-267, -212, -96, -57], // round the Nataraja fountain at AB-2
+  [-189, -119, -149, -107], // on the Central Library lawn
+];
 const CANOPY_SHADES = ["#477536", "#5E8C3C", "#76A044", "#3D6832", "#86B040", "#9FBE48", "#CE6330", "#98903F"];
+const BUSH_SHADES = ["#4C7F38", "#639640", "#7FA83F", "#3B6A33"];
+/** Bush shades from here on are flowering: red, orange, yellow. */
+const FIRST_BLOOM = 4;
+const BLOOM_SHADES = ["#D2402F", "#E8802A", "#F0C233"];
 
 function toFlatNonIndexed(geom: THREE.BufferGeometry): THREE.BufferGeometry {
   const nonIdx = geom.index ? geom.toNonIndexed() : geom;
@@ -116,6 +124,39 @@ function buildCanopyGeometries(simple: boolean, lush: boolean): {
   };
 }
 
+/** A big rounded bush about 2.4 m across, and the sprigs of blossom that sit on a flowering one. */
+function buildBushGeometries(simple: boolean): { leaves: THREE.BufferGeometry; blooms: THREE.BufferGeometry } {
+  const lobes: Array<[number, number, number, number]> = [
+    [0.9, 0.0, 0.72, 0.0],
+    [0.64, 0.66, 0.46, 0.22],
+    [0.6, -0.62, 0.44, -0.3],
+    [0.56, -0.08, 0.42, 0.68],
+    [0.52, 0.12, 0.4, -0.66],
+  ];
+  const parts = lobes.slice(0, simple ? 3 : 5).map(([radius, x, y, z], index) => {
+    const g = new THREE.IcosahedronGeometry(radius, !simple && index === 0 ? 1 : 0);
+    roughen(g, 0.16);
+    g.scale(1.0, 0.86, 1.0);
+    g.translate(x, y, z);
+    return toFlatNonIndexed(g);
+  });
+  const sprigs: THREE.BufferGeometry[] = [];
+  const count = simple ? 10 : 20;
+  for (let i = 0; i < count; i++) {
+    // spread evenly over the top of the main mass by the golden angle
+    const lift = 0.2 + 0.8 * ((i + 0.5) / count);
+    const turn = i * 2.39996;
+    const ring = Math.sqrt(1 - lift * lift);
+    const g = new THREE.OctahedronGeometry(0.25, 0);
+    g.translate(Math.cos(turn) * ring * 0.98, 0.72 + lift * 0.8, Math.sin(turn) * ring * 0.98);
+    sprigs.push(toFlatNonIndexed(g));
+  }
+  return {
+    leaves: shadeFoliage(mergeGeometries(parts, false), 0.65),
+    blooms: mergeGeometries(sprigs, false),
+  };
+}
+
 export default function InstancedTrees({
   treesData,
   simple = false,
@@ -129,12 +170,14 @@ export default function InstancedTrees({
   const royalCrownRef = useRef<THREE.InstancedMesh | null>(null);
   const canopyTrunkRef = useRef<THREE.InstancedMesh | null>(null);
   const canopyCrownRef = useRef<THREE.InstancedMesh | null>(null);
+  const bushRef = useRef<THREE.InstancedMesh | null>(null);
+  const bloomRef = useRef<THREE.InstancedMesh | null>(null);
 
   const geometries = useMemo(() => {
     const palm = buildCoconutPalm(lush);
     const royal = buildRoyalPalm(lush);
     const canopy = buildCanopyGeometries(simple, lush);
-    return { palm, royal, canopy };
+    return { palm, royal, canopy, bush: buildBushGeometries(simple) };
   }, [simple, lush]);
 
   useEffect(() => {
@@ -145,24 +188,29 @@ export default function InstancedTrees({
       geometries.royal.crown.dispose();
       geometries.canopy.trunk.dispose();
       geometries.canopy.crown.dispose();
+      geometries.bush.leaves.dispose();
+      geometries.bush.blooms.dispose();
     };
   }, [geometries]);
 
-  const { palms, royals, canopies } = useMemo(() => {
+  const { palms, royals, canopies, bushes, flowering } = useMemo(() => {
     const palmList: TreePlacement[] = [];
     const royalList: TreePlacement[] = [];
     const canopyList: TreePlacement[] = [];
-    const [x0, x1, z0, z1] = ROYAL_PALM_AREA;
+    const bushList: TreePlacement[] = [];
     for (const item of treesData?.trees ?? []) {
-      if (item[5] !== 0) {
+      if (item[5] === 2) {
+        bushList.push(item);
+      } else if (item[5] === 1) {
         canopyList.push(item);
-      } else if (item[0] >= x0 && item[0] <= x1 && item[2] >= z0 && item[2] <= z1) {
+      } else if (ROYAL_PALM_AREAS.some(([x0, x1, z0, z1]) => item[0] >= x0 && item[0] <= x1 && item[2] >= z0 && item[2] <= z1)) {
         royalList.push(item);
       } else {
         palmList.push(item);
       }
     }
-    return { palms: palmList, royals: royalList, canopies: canopyList };
+    const floweringList = bushList.filter((item) => item[6] >= FIRST_BLOOM);
+    return { palms: palmList, royals: royalList, canopies: canopyList, bushes: bushList, flowering: floweringList };
   }, [treesData]);
 
   useLayoutEffect(() => {
@@ -202,7 +250,27 @@ export default function InstancedTrees({
     applyList(palms, palmTrunkRef.current, palmCrownRef.current, PALM_SHADES);
     applyList(royals, royalTrunkRef.current, royalCrownRef.current, PALM_SHADES);
     applyList(canopies, canopyTrunkRef.current, canopyCrownRef.current, CANOPY_SHADES);
-  }, [palms, royals, canopies, geometries]);
+
+    const applyBushes = (list: TreePlacement[], mesh: THREE.InstancedMesh | null, shade: (s: number) => string) => {
+      if (!mesh || list.length === 0) {
+        return;
+      }
+      list.forEach(([x, y, z, scale, rotY, , s], i) => {
+        dummy.position.set(x, y - 0.1, z);
+        dummy.rotation.set(0, rotY, 0);
+        dummy.scale.setScalar(scale);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        mesh.setColorAt(i, color.set(shade(s)));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) {
+        mesh.instanceColor.needsUpdate = true;
+      }
+    };
+    applyBushes(bushes, bushRef.current, (s) => BUSH_SHADES[s % BUSH_SHADES.length]);
+    applyBushes(flowering, bloomRef.current, (s) => BLOOM_SHADES[(s - FIRST_BLOOM) % BLOOM_SHADES.length]);
+  }, [palms, royals, canopies, bushes, flowering, geometries]);
 
   if (!treesData || treesData.trees.length === 0) {
     return null;
@@ -244,6 +312,22 @@ export default function InstancedTrees({
               </instancedMesh>
             </group>
           ),
+      )}
+
+      {bushes.length > 0 && (
+        <instancedMesh
+          ref={bushRef}
+          args={[geometries.bush.leaves, undefined, bushes.length]}
+          castShadow={castShadows}
+          frustumCulled={false}
+        >
+          <meshStandardMaterial vertexColors color="#ffffff" roughness={0.86} />
+        </instancedMesh>
+      )}
+      {flowering.length > 0 && (
+        <instancedMesh ref={bloomRef} args={[geometries.bush.blooms, undefined, flowering.length]} frustumCulled={false}>
+          <meshStandardMaterial color="#ffffff" roughness={0.7} />
+        </instancedMesh>
       )}
 
       {canopies.length > 0 && (
