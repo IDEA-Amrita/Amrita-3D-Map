@@ -20,6 +20,7 @@
     "osm_id_format": "<way|relation>/<numeric_id>, matching properties.osm_id in data/raw_osm.json",
     "exclude_ids": "List of OSM IDs to skip completely during extrusion (for junk/stray polygons)",
     "bridges": "List of elevated skybridges ({ id, name, from: [lat, lon], to: [lat, lon], width, bottomY, height, color, roofColor } or { id, osm_id, bottomY / min_height, height, color, roofColor }) rendered floating above ground clearance",
+    "compound_walls": "Perimeter walls and fences for heroes/village_road_walls.py: runs ({ id, style, path: [[x, y], ...] in local metres x east / y north, bank (optional) }), gates ({ from, to }) and huts ([x, y, angle_rad])",
     "rename_or_retag": "Map OSM ID -> { name, subtitle (optional), category, floors (optional), height_m (optional), min_height (optional), bottomY (optional), tags (optional list), departments (optional list), color (optional wall hex), roof_color (optional roof hex), roof_style (optional: 'flat' forces a flat parapet roof instead of the category's sloped terracotta eave) }",
     "shift_footprints": "Map OSM ID -> [dx_meters, dz_meters] in local 3D world space (+X East, +Z South / -Z North)",
     "footbridges": "Raised pedestrian bridges ({ id, name, points: [[lat, lon], ...] with ground-level ends, width, clearance, landing_rise, roof }) built by heroes/footbridge.py and routed by build_graph.py",
@@ -1268,5 +1269,20 @@
       ]
     }
   ],
-  "category_colors": {}
+  "category_colors": {},
+  "compound_walls": {
+    "runs": [
+      {"id": "A-hostel-road", "style": "block_piers", "path": [[-313.2, 77.3], [-305.2, 67.3], [-289.5, 41.7], [-262.4, -14.3], [-256.5, -23.3]]},
+      {"id": "B-staff-quarters", "style": "block_wire", "path": [[-240.0, -66.2], [-241.0, -105.0], [-240.1, -134.0], [-237.1, -153.0], [-229.2, -173.5], [-227.0, -186.0], [-227.2, -198.4], [-232.6, -216.4], [-252.6, -251.6], [-255.7, -258.0], [-256.0, -279.0], [-252.5, -301.5], [-168.0, -304.9]]},
+      {"id": "B-stone-base", "style": "block_wire_stone", "path": [[-168.0, -304.9], [-139.0, -306.0]]},
+      {"id": "B-gate-west", "style": "block", "path": [[-113.0, -304.0], [-100.0, -308.5], [-84.5, -322.2]]},
+      {"id": "B-gate-south", "style": "block", "path": [[-79.6, -327.7], [-79.0, -328.5], [-78.5, -336.0], [-80.0, -346.0]]},
+      {"id": "C-workshop-road", "style": "wire_fence", "path": [[-354.7, 119.7], [-414.8, 99.7], [-475.2, 87.6], [-499.2, 84.1]]},
+      {"id": "D-workshop-road-west", "style": "chainlink", "path": [[-522.7, 82.0], [-533.7, 81.0], [-574.4, 73.0], [-593.9, 73.0], [-605.9, 70.0], [-619.9, 70.0]]},
+      {"id": "E-west-end", "style": "stone_tiers", "path": [[-590.1, 81.5], [-606.1, 78.5], [-656.3, 76.5]]},
+      {"id": "F-south-of-rail", "style": "pillared", "bank": {"side": "right", "width": 2.6, "height": [2.0, 0.6]}, "path": [[-177.1, -477.1], [-189.0, -489.9], [-192.5, -515.0], [-187.8, -553.8], [-188.8, -561.0], [-188.5, -564.0], [-180.0, -566.5]]}
+    ],
+    "gates": [{"id": "staff-quarters-steel-gate", "from": [-84.5, -322.2], "to": [-79.6, -327.7]}],
+    "huts": [[-254.6, -28.8, -1.0]]
+  }
 }
