@@ -17,20 +17,22 @@ export interface RenderProfile {
   lushTrees: boolean;
   /** Tree sway, drifting cloud shadows and birds. */
   ambientMotion: boolean;
+  /** Ambient occlusion, glow and colour grade (extra full-screen passes). */
+  postEffects: boolean;
 }
 
 const PROFILES: Record<QualityTier, RenderProfile> = {
   high: {
     tier: "high", dpr: [1, 1.75], shadowMapSize: 2048, staticShadows: false,
-    treeShadows: true, simpleTrees: true, lushTrees: true, ambientMotion: true,
+    treeShadows: true, simpleTrees: true, lushTrees: true, ambientMotion: true, postEffects: true,
   },
   medium: {
     tier: "medium", dpr: [1, 1.5], shadowMapSize: 2048, staticShadows: true,
-    treeShadows: false, simpleTrees: true, lushTrees: false, ambientMotion: true,
+    treeShadows: false, simpleTrees: true, lushTrees: false, ambientMotion: true, postEffects: false,
   },
   low: {
     tier: "low", dpr: [1, 1], shadowMapSize: 1024, staticShadows: true,
-    treeShadows: false, simpleTrees: true, lushTrees: false, ambientMotion: false,
+    treeShadows: false, simpleTrees: true, lushTrees: false, ambientMotion: false, postEffects: false,
   },
 };
 const ORDER: QualityTier[] = ["low", "medium", "high"];

@@ -31,6 +31,9 @@ export interface SolarLightingState {
   azimuthDeg: number;
   isNight: boolean;
   nightFactor: number;
+  /** 1 in the low, warm light round sunrise and sunset. */
+  goldenFactor: number;
+  environmentIntensity: number;
   skyColor: string;
   skyHorizonColor: string;
   skyTopColor: string;
@@ -133,14 +136,14 @@ export function computeSolarLighting(
   const dayHorizon = mixHex("#DCEEFF", "#FFC48A", goldenFactor * 0.85);
   const skyHorizonColor = mixHex(dayHorizon, "#12233B", nightFactor);
 
-  const dayTop = mixHex("#4F9BEA", "#7391CC", goldenFactor * 0.6);
+  const dayTop = mixHex("#2F7FDD", "#54689F", goldenFactor * 0.6);
   const skyTopColor = mixHex(dayTop, "#070F1D", nightFactor);
 
-  const daySunColor = mixHex("#FFF0D6", "#FF9C47", goldenFactor * 0.9);
+  const daySunColor = mixHex("#FFEAC4", "#FF8F35", goldenFactor * 0.9);
   const sunColor = mixHex(daySunColor, "#84A9E0", nightFactor);
   const sunIntensity =
-    2.6 * dayFactor +
-    2.2 * goldenFactor * (1 - nightFactor) +
+    3.15 * dayFactor +
+    2.5 * goldenFactor * (1 - nightFactor) +
     0.8 * nightFactor;
 
   const hemiSky = mixHex(
@@ -149,7 +152,7 @@ export function computeSolarLighting(
     nightFactor,
   );
   const hemiGround = mixHex("#C4AE88", "#2A3346", nightFactor);
-  const hemiIntensity = mixNum(1.35, 1.25, nightFactor) + 0.35 * goldenFactor * (1 - nightFactor);
+  const hemiIntensity = mixNum(0.72, 0.85, nightFactor) + 0.2 * goldenFactor * (1 - nightFactor);
 
   const fillColor = mixHex("#BDE0FF", "#395980", nightFactor);
   const fillIntensity = mixNum(0.32, 0.25, nightFactor);
@@ -160,13 +163,20 @@ export function computeSolarLighting(
     azimuthDeg: Math.round(azDeg * 10) / 10,
     isNight: altDeg < 0,
     nightFactor,
+    goldenFactor,
+    // the sky itself lights the campus, so the hemisphere light below carries less
+    environmentIntensity: mixNum(0.55, 0.45, nightFactor),
     skyColor: skyHorizonColor,
     skyHorizonColor,
     skyTopColor,
     // bluer than the horizon by day, so distant hills read as far away rather than as a dark wall
-    fogColor: mixHex(skyHorizonColor, "#9DC3F2", 0.8 * (1 - nightFactor) * (1 - goldenFactor)),
-    fogNear: Math.round(mixNum(700, 650, nightFactor)),
-    fogFar: Math.round(mixNum(2700, 2600, nightFactor)),
+    fogColor: mixHex(
+      mixHex(skyHorizonColor, "#9DC3F2", 0.8 * (1 - nightFactor) * (1 - goldenFactor)),
+      "#A98AA6",
+      0.7 * goldenFactor,
+    ),
+    fogNear: Math.round(mixNum(750, 650, nightFactor)),
+    fogFar: Math.round(mixNum(3100, 2600, nightFactor)),
     sunPosition,
     sunColor,
     sunIntensity,

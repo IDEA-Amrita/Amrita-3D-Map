@@ -5,6 +5,7 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import ScreenLabel from "./ScreenLabel";
 import * as THREE from "three";
+import { detailSurfaces } from "@/lib/surfaces";
 import { pavingShader, terrainShader } from "@/lib/ground";
 import { waterShader } from "@/lib/water";
 import { resolveDebugHit } from "@/lib/debugPicking";
@@ -362,6 +363,7 @@ export default function CampusModel({
       }
     });
 
+    detailSurfaces(scene);
     recordsByIdRef.current = recordsMap;
     onReady();
 
