@@ -14,6 +14,7 @@ import InstancedTrees from "./InstancedTrees";
 import LandmarkLabels from "./LandmarkLabels";
 import type { CameraNavInput } from "./MapNavigationControls";
 import NightLights from "./NightLights";
+import PostEffects from "./PostEffects";
 import TennisFloodlights from "./TennisFloodlights";
 import PolygonTracerLayer from "./PolygonTracerLayer";
 import RouteRibbon from "./RouteRibbon";
@@ -416,8 +417,12 @@ export default function CampusCanvas({
         <SkyDome
           horizonColor={lighting.skyHorizonColor}
           topColor={lighting.skyTopColor}
+          groundColor={lighting.hemiGround}
           sunPosition={lighting.sunPosition}
           nightFactor={lighting.nightFactor}
+          goldenFactor={lighting.goldenFactor}
+          exposure={lighting.toneMappingExposure}
+          environmentIntensity={lighting.environmentIntensity}
         />
         {fogEnabled && (
           <fog
@@ -445,7 +450,7 @@ export default function CampusCanvas({
           color={lighting.fillColor}
         />
 
-        {watchFps && <PerformanceMonitor bounds={() => [32, 55]} onDecline={stepDown} />}
+        {watchFps && <PerformanceMonitor bounds={() => [24, 55]} onDecline={stepDown} />}
         <AmbientLife enabled={profile.ambientMotion} nightFactor={lighting.nightFactor} />
 
         <ExposureSync exposure={lighting.toneMappingExposure} />
@@ -514,6 +519,7 @@ export default function CampusCanvas({
           nightFactor={lighting.nightFactor}
         />
         <NightLights nightFactor={lighting.nightFactor} />
+        {profile.postEffects && <PostEffects nightFactor={lighting.nightFactor} />}
         <TennisFloodlights nightFactor={lighting.nightFactor} />
         <LandmarkLabels
           buildings={buildings}
