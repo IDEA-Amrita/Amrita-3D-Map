@@ -2,6 +2,23 @@
 
 Viewed 2026-11-27; updated 2026-12-03 with 2026 visual audit (Google Earth `5/12/2026`, Google Maps `Jul 2026` / `Feb 2026` photos & 360° Photo Spheres, Google Street View `Aug 2026`, YouTube `Feb 2026`, public Instagram/Facebook search previews, and `amrita.edu` directory records). Third-party photos are linked, not copied into the repository.
 
+## Site photos of 21 Dec 2026 (main source for the fronts)
+Owner's shared Drive folder "3D Map Assets": `Gowshik/Ab2 & nearby` (21 photos), `Shashank/Ab2 & nearby` (2 photos,
+6 videos) and `Shashank/Library` (5 videos). Only the preview still of each video could be viewed. The photos stay in
+Drive and are not copied into the repository.
+
+| What | Photos |
+| --- | --- |
+| AB-2 porch, open three-storey entrance hall, shrine, view through to the courtyard | `150820`, `150845`, `150851`, `151159`, `151310` |
+| AB-2 spine courtyard: black posts, X railings, coral plinth, dry channel, dark palms at the south end | `150731`, `IMG_0753`, `IMG_0754` |
+| AB-2 avenue verandah, lane corridor, skybridge level, north court | `150341`, `150407`, `150418`, `150439` |
+| AB-2 west end, front garden | `150933`, `151022`, `151046` |
+| Library south-west pavilion, covered stair, porch, loop paving | `151352`, `151353`, `151406`, `151429`, `151453`, `IMG_0761`-`IMG_0763` |
+
+Not covered by any photo: the Library's east side, AB-2's west and north faces, and the inside of the two smaller
+AB-2 courtyards. The third storey of the Library's north pavilions is seen in `150341` / `150407`, and the satellite
+view shows all corner pavilions sharing one roof level.
+
 ## Plan geometry
 - Esri World Imagery tiles: `ab2_sat.jpg`, `library_sat.jpg` (from `fetch_ref_sat.py`). Wing
   rectangles were traced from a de-rotated crop; see `pipeline/campus_frame.py` for the frame.

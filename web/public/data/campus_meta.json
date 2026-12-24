@@ -29,9 +29,9 @@
     "namedBuildings": 57,
     "bridges": 2,
     "inspectables": 125,
-    "trees": 4439,
-    "palms": 611,
-    "canopy": 3828,
+    "trees": 4449,
+    "palms": 612,
+    "canopy": 3837,
     "overtureBuildings": 34,
     "overturePlaces": 17,
     "unmatchedPois": 2
@@ -888,7 +888,7 @@
         13.6,
         -191.018
       ],
-      "boundingRadius": 57.15,
+      "boundingRadius": 57.26,
       "latLon": [
         10.904416,
         76.899097
@@ -2457,7 +2457,7 @@
         13.6,
         -191.018
       ],
-      "boundingRadius": 57.15,
+      "boundingRadius": 57.26,
       "latLon": [
         10.904416,
         76.899097
@@ -10132,7 +10132,7 @@
       "heightM": 2.9,
       "center": [
         -197.742,
-        16.55,
+        18.15,
         -156.849
       ],
       "latLon": [
