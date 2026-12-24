@@ -207,7 +207,73 @@ class Kit:
             self.window(rect, side, d - width / 2.0, d + width / 2.0, z0, z1, proud)
 
     # -- facade styles -----------------------------------------------------
-    def stucco_facade(
+    def deep_verandah(
+        self,
+        rect: Rect,
+        side: str,
+        z_bottom: float,
+        z_floor: float,
+        floors: int,
+        step: float,
+        depth: float = 2.0,
+        pitch: float = 5.8,
+        post_rgba: RGBA | None = None,
+        plinth: RGBA | None = None,
+        open_rail: bool = False,
+        open_ground: bool = False,
+    ) -> None:
+        """Corridor floors with real depth: parapet, floor, ceiling and a back wall `depth` metres behind the front.
+
+        `open_rail` leaves the parapet out, for corridors that carry separate metal railings; `open_ground` only on
+        the ground floor, where you walk straight in from the steps.
+        """
+        length = side_length(rect, side)
+        rail, wall, slab = color("ab2_white"), color("ab2_inner"), color("ab2_cream")
+        line, soffit, floor_col = color("ab2_edge"), color("ab2_soffit"), color("ab2_floor")
+        tile, post, door = color("ab2_tile"), post_rgba or color("ab2_white"), color("ab2_door")
+
+        def level(d0: float, d1: float, p0: float, p1: float, z: float, rgba: RGBA, up: bool = True) -> None:
+            pts = [(*_along(rect, side, d0, p1), z), (*_along(rect, side, d1, p1), z),
+                   (*_along(rect, side, d1, p0), z), (*_along(rect, side, d0, p0), z)]
+            self.quad(pts if up else pts[::-1], rgba)
+
+        if z_floor > z_bottom + 0.05:
+            self.panel(rect, side, 0.0, length, z_bottom, z_floor, plinth or color("ab2_plinth"))
+        bays = bay_centres(length, pitch, 1.6, 0.9)
+        for i in range(floors):
+            za, zb = z_floor + i * step, z_floor + (i + 1) * step
+            top = zb - 0.4
+            level(0.0, length, -depth, 0.0, za + 0.02, floor_col)
+            level(0.0, length, -depth, 0.0, top, soffit, up=False)
+            self.panel(rect, side, 0.0, length, za, top, wall, proud=-depth)
+            for d, sign in ((0.0, 1), (length, -1)):
+                pts = [(*_along(rect, side, d, -depth), za), (*_along(rect, side, d, 0.0), za),
+                       (*_along(rect, side, d, 0.0), top), (*_along(rect, side, d, -depth), top)]
+                self.quad(pts[::-1] if sign > 0 else pts, wall)
+            if not open_rail and not (open_ground and i == 0):
+                self.panel(rect, side, 0.0, length, za, za + 1.0, rail)
+                level(0.0, length, -0.18, 0.0, za + 1.0, rail)
+                self.panel(rect, side, 0.0, length, za + 0.86, za + 0.95, line, proud=0.03)
+            self.panel(rect, side, 0.0, length, top, zb, slab)
+            if i < floors - 1:
+                self.shade(rect, side, top - 0.05, zb + 0.15, 0.95, tile)
+                o0, o1 = _along(rect, side, 0.0, 0.95), _along(rect, side, length, 0.95)
+                w0, w1 = _along(rect, side, 0.0, 0.0), _along(rect, side, length, 0.0)
+                self.quad([(*w0, top), (*w1, top), (*o1, top - 0.15), (*o0, top - 0.15)], soffit)
+                self.quad([(*o0, top - 0.15), (*o1, top - 0.15), (*o1, top - 0.05), (*o0, top - 0.05)], line)
+            for k, d in enumerate(bays):
+                if (k + i) % 3 == 1:
+                    self.panel(rect, side, d - 0.55, d + 0.55, za + 0.02, za + 2.15, door, proud=0.05 - depth)
+                else:
+                    self.window(rect, side, d - 0.85, d + 0.85, za + 0.95, za + 2.3, proud=0.05 - depth)
+        z_top = z_floor + floors * step - 0.4
+        for d in bay_centres(length, pitch, 0.3, 0.2):
+            u, v = _along(rect, side, d, -0.2)
+            for face in SIDES:
+                a, b = edge_of((u - 0.18, u + 0.18, v - 0.18, v + 0.18), face)
+                self.quad([(*a, z_floor), (*b, z_floor), (*b, z_top), (*a, z_top)], post)
+
+    def banded_facade(
         self,
         rect: Rect,
         side: str,
@@ -217,49 +283,41 @@ class Kit:
         step: float,
         wall: RGBA,
         band: RGBA,
+        window: str = "hood",
         pitch: float = 4.0,
-        win_w: float = 1.8,
+        win_w: float = 2.0,
+        pilasters: bool = True,
     ) -> None:
-        """Plinth, per-floor wall + string course, and spaced windows."""
-        length = side_length(rect, side)
-        if z_floor > z_bottom + 0.05:
-            self.panel(rect, side, 0.0, length, z_bottom, z_floor, color("sandstone_plinth"))
-        for i in range(floors):
-            za = z_floor + i * step
-            zb = za + step
-            self.panel(rect, side, 0.0, length, za, zb - 0.32, wall)
-            self.panel(rect, side, 0.0, length, zb - 0.32, zb, band)
-            self.window_row(rect, side, za + 0.95, za + step - 0.85, pitch, win_w)
+        """Smooth wall with thin floor bands, corner pilasters and one of three window dressings.
 
-    def verandah_facade(
-        self,
-        rect: Rect,
-        side: str,
-        z_bottom: float,
-        z_floor: float,
-        floors: int,
-        step: float,
-        pitch: float = 4.4,
-        post_rgba: RGBA | None = None,
-    ) -> None:
-        """Open corridor floors: white railing, shaded recess, slab edge, tile sunshades and posts."""
+        `window`: "hood" (small sunshade), "reveal" (deep coral surround) or "frame" (white surround).
+        """
         length = side_length(rect, side)
-        rail, recess, slab = color("ab2_white"), color("ab2_recess"), color("ab2_cream")
-        tile, post = color("ab2_tile"), post_rgba or color("ab2_white")
+        z_eave = z_floor + floors * step
         if z_floor > z_bottom + 0.05:
-            self.panel(rect, side, 0.0, length, z_bottom, z_floor, color("sandstone_plinth"))
+            self.panel(rect, side, 0.0, length, z_bottom, z_floor, color("ab2_plinth"))
+        self.panel(rect, side, 0.0, length, z_floor, z_eave, wall)
+        if pilasters and length > 3.0:
+            for d0, d1 in ((0.0, 0.4), (length - 0.4, length)):
+                self.panel(rect, side, d0, d1, z_floor, z_eave, band, proud=0.06)
+        dress, white = color("ab2_reveal"), color("ab2_white")
         for i in range(floors):
             za = z_floor + i * step
-            zb = za + step
-            self.panel(rect, side, 0.0, length, za, za + 1.0, rail)
-            self.panel(rect, side, 0.0, length, za + 0.72, za + 0.82, color("ab2_line"), proud=0.03)
-            self.panel(rect, side, 0.0, length, za + 1.0, zb - 0.4, recess)
-            self.panel(rect, side, 0.0, length, zb - 0.4, zb, slab)
-            if i < floors - 1:
-                self.shade(rect, side, zb - 0.45, zb + 0.15, 0.9, tile)
-            self.window_row(rect, side, za + 1.15, zb - 0.75, pitch, 1.3, margin=1.6, proud=0.04)
-        for d in bay_centres(length, pitch, 0.3, 0.2):
-            self.panel(rect, side, d - 0.14, d + 0.14, z_floor, z_floor + floors * step - 0.4, post, proud=0.1)
+            self.panel(rect, side, 0.0, length, za + step - 0.16, za + step, band, proud=0.05)
+            z0, z1 = za + 0.95, za + 2.45
+            for d in bay_centres(length, pitch, win_w, 0.7):
+                a, b = d - win_w / 2.0, d + win_w / 2.0
+                if window == "hood":
+                    o0, o1 = _along(rect, side, a - 0.25, 0.55), _along(rect, side, b + 0.25, 0.55)
+                    w0, w1 = _along(rect, side, a - 0.25, 0.0), _along(rect, side, b + 0.25, 0.0)
+                    self.quad([(*o0, z1 + 0.17), (*o1, z1 + 0.17), (*w1, z1 + 0.34), (*w0, z1 + 0.34)], white)
+                    self.quad([(*w0, z1 + 0.1), (*w1, z1 + 0.1), (*o1, z1 + 0.08), (*o0, z1 + 0.08)], white)
+                    self.quad([(*o0, z1 + 0.08), (*o1, z1 + 0.08), (*o1, z1 + 0.17), (*o0, z1 + 0.17)], band)
+                elif window == "reveal":
+                    self.panel(rect, side, a - 0.32, b + 0.2, z0 - 0.12, z1 + 0.2, dress, proud=0.05)
+                else:
+                    self.panel(rect, side, a - 0.16, b + 0.16, z0 - 0.16, z1 + 0.16, white, proud=0.05)
+                self.window(rect, side, a, b, z0, z1, proud=0.09)
 
     # -- roofs -------------------------------------------------------------
     def skirt_roof(
@@ -345,6 +403,17 @@ def along_segment(
     length = max(1e-6, math.dist(a, b))
     tu, tv = (b[0] - a[0]) / length, (b[1] - a[1]) / length
     return (a[0] + tu * d + tv * proud, a[1] + tv * d - tu * proud)
+
+
+def slice_rect(rect: Rect, side: str, d0: float, d1: float) -> Rect:
+    """The part of `rect` behind distances d0..d1 along one of its sides (measured as in `edge_of`)."""
+    u0, u1, v0, v1 = rect
+    return {
+        "s": (u0 + d0, u0 + d1, v0, v1),
+        "n": (u1 - d1, u1 - d0, v0, v1),
+        "e": (u0, u1, v0 + d0, v0 + d1),
+        "w": (u0, u1, v1 - d1, v1 - d0),
+    }[side]
 
 
 def side_length(rect: Rect, side: str) -> float:

@@ -26,13 +26,13 @@
   },
   "counts": {
     "buildings": 57,
-    "namedBuildings": 56,
+    "namedBuildings": 57,
     "bridges": 2,
-    "inspectables": 127,
-    "trees": 4451,
-    "palms": 629,
-    "canopy": 3822,
-    "overtureBuildings": 36,
+    "inspectables": 125,
+    "trees": 4449,
+    "palms": 612,
+    "canopy": 3837,
+    "overtureBuildings": 34,
     "overturePlaces": 17,
     "unmatchedPois": 2
   },
@@ -888,7 +888,7 @@
         13.6,
         -191.018
       ],
-      "boundingRadius": 57.15,
+      "boundingRadius": 57.26,
       "latLon": [
         10.904416,
         76.899097
@@ -1886,31 +1886,32 @@
     {
       "id": "hero/students-parking",
       "meshName": "BLDG_hero_students_parking",
-      "name": "Main Gate Covered Shelter",
+      "name": "Main Gate Cycle Parking",
       "source": "hero",
-      "isNamed": false,
+      "isNamed": true,
       "category": "landmark",
       "tags": [
-        "shelter",
+        "cycle parking",
+        "bike parking",
         "main gate"
       ],
       "departments": [],
       "floors": 1,
-      "heightM": 3.55,
+      "heightM": 3.2,
       "center": [
-        -43.0,
-        -9.75,
-        314.0
+        -47.0,
+        -11.66,
+        330.5
       ],
-      "boundingRadius": 10.3,
+      "boundingRadius": 16.01,
       "latLon": [
-        10.899879,
-        76.900207
+        10.899731,
+        76.90017
       ],
       "rawTags": {
         "hero": "hero/students-parking"
       },
-      "nearestNodeId": 743
+      "nearestNodeId": 744
     },
     {
       "id": "way/531088187",
@@ -2456,7 +2457,7 @@
         13.6,
         -191.018
       ],
-      "boundingRadius": 57.15,
+      "boundingRadius": 57.26,
       "latLon": [
         10.904416,
         76.899097
@@ -8727,60 +8728,6 @@
       }
     },
     {
-      "id": "overture/0f6451bf-298",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (overture/0f6451bf-298)",
-      "source": "overture",
-      "isNamed": false,
-      "category": "default",
-      "tags": [
-        "default"
-      ],
-      "departments": [],
-      "floors": 1,
-      "heightM": 3.6,
-      "center": [
-        -104.805,
-        -7.741,
-        268.928
-      ],
-      "boundingRadius": 9.56,
-      "latLon": [
-        10.900284,
-        76.899641
-      ],
-      "boundsXZ": [
-        -111.4,
-        263.5,
-        -98.2,
-        274.4
-      ],
-      "footprintXZ": [
-        [
-          -110.7,
-          274.4
-        ],
-        [
-          -98.2,
-          273.5
-        ],
-        [
-          -98.9,
-          263.5
-        ],
-        [
-          -111.4,
-          264.4
-        ]
-      ],
-      "rawTags": {
-        "building": "yes",
-        "source": "Google Open Buildings",
-        "overture_id": "0f6451bf-2989-4d9a-8701-f964c3216c60"
-      }
-    },
-    {
       "id": "overture/ef862e05-e12",
       "meshName": "STATIC_Buildings",
       "kind": "building",
@@ -8832,60 +8779,6 @@
         "building": "yes",
         "source": "Google Open Buildings",
         "overture_id": "ef862e05-e12b-4f3e-b374-015f295733ea"
-      }
-    },
-    {
-      "id": "overture/312f40d8-b85",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (overture/312f40d8-b85)",
-      "source": "overture",
-      "isNamed": false,
-      "category": "default",
-      "tags": [
-        "default"
-      ],
-      "departments": [],
-      "floors": 1,
-      "heightM": 3.6,
-      "center": [
-        -98.803,
-        -6.257,
-        244.849
-      ],
-      "boundingRadius": 12.48,
-      "latLon": [
-        10.9005,
-        76.899696
-      ],
-      "boundsXZ": [
-        -102.7,
-        233.8,
-        -95.0,
-        255.9
-      ],
-      "footprintXZ": [
-        [
-          -100.4,
-          255.9
-        ],
-        [
-          -95.0,
-          255.4
-        ],
-        [
-          -97.2,
-          233.8
-        ],
-        [
-          -102.7,
-          234.3
-        ]
-      ],
-      "rawTags": {
-        "building": "yes",
-        "source": "Google Open Buildings",
-        "overture_id": "312f40d8-b852-43f2-8e59-b6c0e01d455f"
       }
     },
     {
@@ -10239,7 +10132,7 @@
       "heightM": 2.9,
       "center": [
         -197.742,
-        16.55,
+        18.15,
         -156.849
       ],
       "latLon": [
@@ -10541,53 +10434,54 @@
     {
       "id": "hero/students-parking",
       "meshName": "BLDG_hero_students_parking",
-      "name": "Main Gate Covered Shelter",
+      "name": "Main Gate Cycle Parking",
       "source": "hero",
-      "isNamed": false,
+      "isNamed": true,
       "category": "landmark",
       "tags": [
-        "shelter",
+        "cycle parking",
+        "bike parking",
         "main gate"
       ],
       "departments": [],
       "floors": 1,
-      "heightM": 3.55,
+      "heightM": 3.2,
       "center": [
-        -43.0,
-        -9.75,
-        314.0
+        -47.0,
+        -11.66,
+        330.5
       ],
-      "boundingRadius": 10.3,
+      "boundingRadius": 16.01,
       "latLon": [
-        10.899879,
-        76.900207
+        10.899731,
+        76.90017
       ],
       "rawTags": {
         "hero": "hero/students-parking"
       },
       "kind": "building",
       "boundsXZ": [
-        -48.0,
-        305.0,
-        -38.0,
-        323.0
+        -57.0,
+        318.0,
+        -37.0,
+        343.0
       ],
       "footprintXZ": [
         [
-          -48.0,
-          323.0
+          -57.0,
+          343.0
         ],
         [
-          -38.0,
-          323.0
+          -37.0,
+          343.0
         ],
         [
-          -38.0,
-          305.0
+          -37.0,
+          318.0
         ],
         [
-          -48.0,
-          305.0
+          -57.0,
+          318.0
         ]
       ]
     },

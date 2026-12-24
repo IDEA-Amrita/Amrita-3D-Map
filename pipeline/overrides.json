@@ -91,6 +91,8 @@
   },
   "exclude_ids": [
     "way/546394569",
+    "overture/0f6451bf-298",
+    "overture/312f40d8-b85",
     "overture/ce0284ca-a95",
     "overture/6084e881-52f",
     "way/380925382",
@@ -153,7 +155,7 @@
       "from": [10.904105, 76.898754],
       "to": [10.904113, 76.898828],
       "width": 3.0,
-      "bottomY": 6.9,
+      "bottomY": 8.5,
       "height": 2.9,
       "color": "#efe8dc",
       "roofColor": "#a84b36"
