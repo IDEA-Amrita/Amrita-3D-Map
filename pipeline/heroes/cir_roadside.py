@@ -3,8 +3,7 @@
 - C.V.N. Kalari: thatched practice hall on orange block walls (Google Maps: "Kalari Temple").
 - Roadside hut painted black with a temple front and a sunset mural.
 - Campus map board and the maroon CIR direction sign on Circle Rd.
-- CIR's south forecourt: red paving between low cream walls, and the divided drive up from the road between stone
-  walls. Tree cover hides most of the drive in satellite view, so its exact line is estimated.
+CIR's own grounds are in `cir_grounds.py` and `cir_front_garden.py`, the roads between them in `cir_walk_roads.py`.
 """
 
 from __future__ import annotations
@@ -13,11 +12,12 @@ import math
 import random
 from typing import Any
 
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import Point, Polygon
 
 from campus_frame import cir_to_xy
 from hero_models.geom_helpers import local_to_world_2d
-from hero_models.site_kit import ASPHALT, LIFT_M, Site, seen
+from hero_models.site_extras import SLABS, litter, slab_lane
+from hero_models.site_kit import Site, seen
 
 C = {k: seen(v) for k, v in {
     "orange": "#C4532F", "orange_dark": "#A94526", "strap": "#3A2C28", "dark": "#1F1A19", "slat": "#38302C",
@@ -105,11 +105,26 @@ def _kalari(site: Site) -> None:
     site.drum(11.2, 3.4, g + 1.0, g + 3.7, 0.16, 0.1, 6, C["granite"])
     for i in range(6):
         site.drum(11.2, 3.4, g + 1.25 + i * 0.42, g + 1.4 + i * 0.42, 0.12, 0.44 - i * 0.05, 8, C["granite"], C["granite"])
-    site.lamp(12.6, -1.0, site.ground(12.6, -1.0) - 0.1)
-    for i in range(5):
-        u = 14.0 + i * 0.75
+    rng = random.Random(2017)
+    slab_lane(site, [(9.0, 0.0, 1.4), (10.4, 0.0, 1.4), (11.8, 0.0, 1.4), (13.4, 0.0, 1.4)], 2, 0.12, SLABS, rng)
+    for i in range(6):
+        u = 13.7 + i * 0.72
         h = site.ground(u, 0.0)
-        site.box(u, 0.0, 0.36, 1.5, h - 0.4, h + 0.2, C["step"])
+        site.box(u, 0.0, 0.36, 1.55, h - 0.4, h + 0.24, C["step"])
+    for v in (-1.75, 1.75):  # stone edging down both sides of the steps
+        site.wall((13.3, v), (17.7, v), -0.3, 0.36, 0.12, C["kerb"])
+    # black lantern on the bank, water tap on its slab
+    g = site.ground(15.2, 4.6)
+    site.drum(15.2, 4.6, g, g + 2.1, 0.06, 0.05, 6, C["dark"])
+    site.drum(15.2, 4.6, g + 2.1, g + 2.45, 0.12, 0.17, 6, C["photo"])
+    site.drum(15.2, 4.6, g + 2.45, g + 2.62, 0.34, 0.2, 8, C["dark"], C["dark"])
+    site.drum(15.2, 4.6, g + 2.62, g + 2.82, 0.16, 0.03, 8, C["dark"])
+    g = site.ground(10.8, -4.6)
+    site.box(10.8, -4.6, 0.6, 0.45, g - 0.2, g + 0.16, C["kerb"])
+    site.box(10.8, -4.6, 0.03, 0.03, g + 0.16, g + 1.1, C["post"])
+    dry = [seen(c) for c in ("#CDBB97", "#B79E74", "#A07F56", "#D8CBB0", "#8E6B47")]
+    litter(site, Polygon(((9.8, -9.0), (17.6, -9.0), (18.2, 9.0), (9.8, 9.0))), 230, 0.12, dry, rng, size=0.2)
+    litter(site, Polygon(((-10.8, 7.8), (9.8, 7.8), (9.8, 9.3), (-10.8, 9.3))), 30, 0.12, dry, rng, size=0.2)
     for a, b in (((9.6, -7.6), (9.6, 7.6)), ((9.6, 7.6), (-10.2, 7.6)), ((-10.2, -7.6), (9.6, -7.6))):
         site.wall(a, b, -0.2, 0.28, 0.14, C["kerb"])
     site.sheet(Polygon(((-11.0, -9.5), (17.6, -9.0), (18.2, 9.0), (-11.0, 9.5))), 0.07, C["earth"], cell=4.0)
@@ -180,61 +195,18 @@ def _boards(site: Site) -> None:
     site.drum(-2.5, 0.2, z + 0.95, z + 1.3, 0.4, 0.12, 8, C["bin"], C["bin"])
 
 
-# CIR frame: u east along the south front, v north; the front stands on v = -17, the road's near edge on v = -49
-APRON = ((-15.0, -31.5), (3.4, -34.0), (4.4, -40.0), (4.2, -48.4), (15.6, -48.4), (14.8, -40.0), (15.6, -34.0), (27.0, -31.0), (27.0, -20.5), (-15.0, -20.5))
-FORECOURT = ((1.6, -27.0), (13.4, -27.0), (13.4, -18.9), (1.6, -18.9))
-ISLAND = ((9.4, -45.0), (8.6, -32.5))
-
-
-def _stone_wall(site: Site, line: tuple, height: float = 0.95) -> None:
-    path = LineString(line)
-    count = max(1, round(path.length / 1.9))
-    for i in range(count):
-        a, b = (path.interpolate(path.length * t / count).coords[0] for t in (i, i + 1))
-        site.wall(a, b, -0.5, height, 0.22, C["stone_a" if i % 3 else "stone_b"], C["coping"])
-
-
-def _cir_forecourt(site: Site) -> None:
-    red = Polygon(FORECOURT)
-    island = LineString(ISLAND).buffer(1.15, quad_segs=5)
-    site.sheet(Polygon(APRON).difference(red).difference(island.buffer(-0.1)), LIFT_M + 0.03, ASPHALT)
-    site.sheet(red, LIFT_M + 0.12, C["red_paving"])
-    for u in (1.6, 13.4):
-        site.wall((u, -27.0), (u, -21.5), -0.3, 0.95, 0.2, C["cream_wall"], C["coping"])
-    ring = list(island.exterior.coords)
-    for a, b in zip(ring, ring[1:]):
-        site.wall(a, b, -0.4, 0.85, 0.1, C["cream_wall"])
-        site.wall(a, b, 0.85, 0.97, 0.2, C["coping"])
-    site.sheet(island.buffer(-0.12), 0.9, C["lawn"], cell=4.0)
-    _stone_wall(site, ((3.0, -47.9), (2.6, -40.0), (1.4, -35.2), (-15.0, -32.7)))
-    _stone_wall(site, ((16.6, -47.9), (16.0, -40.0), (17.2, -35.2), (27.4, -32.2)))
-    _stone_wall(site, ((3.0, -47.9), (-20.0, -48.7), (-42.0, -49.4)))
-    _stone_wall(site, ((16.6, -47.9), (30.0, -46.6)))
-    for i in range(5):  # brown-leaf shrubs above the wall
-        u, v = -1.0 - i * 2.6, -34.0 + i * 0.35 - 1.2
-        g = site.ground(u, v)
-        site.drum(u, v, g, g + 1.0, 0.9, 0.45, 6, C["leaf"], C["leaf"])
-    for u, v, colour in ((17.0, -23.0, "#24262B"), (19.0, -23.4, "#5B2A2A"), (-3.0, -24.0, "#2E3B52"), (-5.0, -24.2, "#24262B")):
-        site.bike(u, v, site.ground(u, v) + LIFT_M + 0.05, colour)
-
-
 def build_hero(context: dict[str, Any]) -> None:
     site = Site(context["terrain"], cir_to_xy)
-    _cir_forecourt(site)
     for (origin, rot), build, reach in ((KALARI, _kalari, (-12.0, 18.0, -10.0, 10.0)), (HUT, _hut, (-5.5, 5.5, -3.0, 3.5)), (BOARD, _boards, (-6.5, 3.0, -3.5, 1.5))):
         to_xy = _frame(origin, rot)
         build(site.at(to_xy))
         _keep_clear(context, to_xy, reach)
     _plant(context)
-    _keep_clear(context, cir_to_xy, (1.0, 18.0, -50.0, -18.0))
-    _keep_clear(context, cir_to_xy, (-16.0, 28.0, -32.0, -18.0))
     print(f"  CIR roadside: {site.finish('STATIC_Build_CirRoadside', context['mat_hero_accents'])} faces")
 
 
-# Shade trees seen in the photos: the lawn above CIR's stone wall, the wood round the hall, and along the main road
+# Shade trees seen in the photos: the wood round the hall, and along the main road
 WOODS = (
-    (((104.0, 252.5), (146.0, 257.5), (145.0, 271.5), (118.0, 270.0), (102.0, 266.0)), 13),
-    (((163.5, 260.0), (186.0, 262.5), (184.0, 288.0), (170.0, 283.0), (160.5, 270.0)), 9),
     (((46.0, 172.0), (88.0, 168.0), (91.5, 214.0), (50.0, 218.0)), 20),
     (((44.0, 122.0), (68.0, 125.0), (69.0, 137.0), (44.0, 133.0)), 4),
     (((80.0, 124.0), (98.0, 127.0), (97.0, 142.0), (80.0, 138.5)), 4),
