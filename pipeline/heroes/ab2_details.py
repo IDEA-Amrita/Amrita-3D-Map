@@ -21,6 +21,7 @@ from hero_models import ab2_hero
 from hero_models.facade_kit import Kit, Rect, along_segment, color
 from hero_models.geom_helpers import as_seen, srgb_hex_to_linear_rgba
 from hero_models.lettering import draw_text
+from water_colours import WATER_HEX
 
 CORAL, BLACK = "#E0A78D", "#141519"
 PAVED_LIFT_M, AVENUE_LIFT_M = 0.25, 0.33
@@ -260,7 +261,7 @@ def _pool(site: _Site, u: float, v: float, radius: float) -> None:
         site.kit.quad([(*outer[i], z - 0.1), (*outer[j], z - 0.1), (*outer[j], z + 0.44), (*outer[i], z + 0.44)], gold)
         site.kit.quad([(*outer[i], z + 0.44), (*outer[j], z + 0.44), (*inner[j], z + 0.44), (*inner[i], z + 0.44)], lip)
         site.kit.quad([(*inner[j], z + 0.2), (*inner[i], z + 0.2), (*inner[i], z + 0.44), (*inner[j], z + 0.44)], gold)
-        site.kit.tri([(u, v, z + 0.3), (*inner[i], z + 0.3), (*inner[j], z + 0.3)], _c("#5E9184"))
+        site.kit.tri([(u, v, z + 0.3), (*inner[i], z + 0.3), (*inner[j], z + 0.3)], _c(WATER_HEX["stream"]))
     site.clear((u - radius - 1.0, u + radius + 1.0, v - radius - 1.0, v + radius + 1.0))
 
 
