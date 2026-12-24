@@ -6,6 +6,7 @@ import { PerformanceMonitor, useProgress } from "@react-three/drei";
 import * as THREE from "three";
 import AmbientLife from "./AmbientLife";
 import CampusModel from "./CampusModel";
+import "../lib/depthTieBreak";
 import CameraRig, { DEFAULT_CAMERA_POSITION } from "./CameraRig";
 import { DevPerfProbe, type DevPerfStats } from "./DevPerfMonitor";
 import InstancedStreetlamps from "./InstancedStreetlamps";

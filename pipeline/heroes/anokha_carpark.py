@@ -224,7 +224,7 @@ class _AnokhaCarParkBuilder:
         sw_south = [(x_west_curb(y) - 1.35, y) for y in (-362.0, -335.0, -305.0, -280.0, -264.0)]
         self._ground_strip(sw_south, half_w=0.90, lift=0.16, hex_col=WALKWAY_PAVER_HEX, step_m=5.0, clear_r=1.8)
         sw_mid = [(x_west_curb(y) - 1.35, y) for y in (-250.0, -234.0, -218.0, -202.0, -189.0, -176.0, -165.0)]
-        self._ground_strip(sw_mid, half_w=0.95, lift=0.16, hex_col=WALKWAY_PAVER_HEX, step_m=5.0, clear_r=1.8)
+        self._ground_strip(sw_mid, half_w=0.95, lift=0.175, hex_col=WALKWAY_PAVER_HEX, step_m=5.0, clear_r=1.8)
 
         # 2. Delivery / Cycle Repair paved forecourt (y=-188.5..-174.5), clean light-grey stone/concrete
         self._ground_box(141.6, -181.5, 9.8, 6.9, ROAD_ROT, 0.16, CONCRETE_PAD_HEX, nx=4, ny=3, clear_pad=1.2)
