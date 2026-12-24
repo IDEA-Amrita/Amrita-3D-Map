@@ -97,6 +97,19 @@ PATH_FILLET: dict[str, tuple[int, int, int, int, float, float]] = {
     "way/380702781": (1, 2, 4, 5, 45.0, 3.0),
 }
 
+# OSM vertices surveyed in the wrong place: id -> {vertex index: (x, y) in Blender metres}. Junction vertices are
+# listed under every way that shares them. PATH_INSERT_XY adds vertices after the given index.
+# The road along the south of the Main Ground runs behind the sports pavilion (satellite and the owner's photos
+# of 21 Dec 2026); the OSM line passes through it.
+PATH_MOVE_XY: dict[str, dict[int, tuple[float, float]]] = {
+    "way/528938315": {1: (298.4, -105.0), 2: (340.1, -102.3), 3: (345.3, -101.5)},
+    "way/528938320": {10: (298.4, -105.0)},
+    "way/528938983": {1: (345.3, -101.5)},
+}
+PATH_INSERT_XY: dict[str, tuple[int, list[tuple[float, float]]]] = {
+    "way/528938315": (0, [(214.0, -108.5)]),
+}
+
 
 def _lonlat_to_xy(coord: list) -> tuple[float, float]:
     x_east, z_south = latlon_to_local_xz(float(coord[1]), float(coord[0]))
@@ -146,6 +159,12 @@ def reshaped_path(feature: dict) -> tuple[list, tuple[int, int] | None]:
     """Trimmed/re-drawn coordinates of a path plus the (first, last) index of any PATH_FILLET span."""
     coords = list((feature.get("geometry") or {}).get("coordinates") or [])
     fid = str(feature.get("id", ""))
+    for index, xy in PATH_MOVE_XY.get(fid, {}).items():
+        if index < len(coords):
+            coords[index] = _xy_to_lonlat(*xy)
+    if fid in PATH_INSERT_XY:
+        after, points = PATH_INSERT_XY[fid]
+        coords[after + 1 : after + 1] = [_xy_to_lonlat(*p) for p in points]
     span = None
     spec = PATH_FILLET.get(fid)
     if spec and len(coords) > max(spec[:4]):

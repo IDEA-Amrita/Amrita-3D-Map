@@ -1168,6 +1168,19 @@ def _stitch_plan(
     return plan
 
 
+def _bends_off_plane(terrain: TerrainSurface, x0: float, y0: float, x1: float, y1: float) -> bool:
+    """True where the Main Ground's raised terrace makes one coarse cell miss the ground by over 0.35 m."""
+    spots = [(i / 6.0, j / 6.0) for i in range(7) for j in range(7)]
+    points = [(x0 + (x1 - x0) * a, y0 + (y1 - y0) * b) for a, b in spots]
+    if not any(terrain_utils.main_ground_terrace(x, y, mesh=True)[0] > 0.0 for x, y in points):
+        return False
+    z00, z10, z01, z11 = (terrain.sample(x, y) for x, y in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)))
+    return any(
+        abs(terrain.sample(x, y) - ((z00 * (1 - a) + z10 * a) * (1 - b) + (z01 * (1 - a) + z11 * a) * b)) > 0.35
+        for (a, b), (x, y) in zip(spots, points)
+    )
+
+
 def _fine_terrain_cells(terrain: TerrainSurface) -> dict[tuple[int, int], float]:
     """Coarse terrain cells (row, col) -> step_m overlapping AB-1, Amriteshwari/Canteen, or Main Ground rim grading."""
     gx0, gy0, gx1, gy1 = terrain_utils.AB1_GRADE_BBOX
@@ -1242,7 +1255,7 @@ def _fine_terrain_cells(terrain: TerrainSurface) -> dict[tuple[int, int], float]
                     for iy in range(7)
                     for ix in range(7)
                 ]
-                if max(ws) > 0.0 and min(ws) < 0.999:
+                if (max(ws) > 0.0 and min(ws) < 0.999) or _bends_off_plane(terrain, x0, y0, x1, y1):
                     cells[(r, c)] = MAIN_GROUND_FINE_STEP_M
     return cells
 
@@ -4362,6 +4375,7 @@ def main() -> None:
     )
 
     print("Building Western Ghats backdrop & graded sunlit tropical terrain...")
+    terrain.mg_mesh_pass = True  # see terrain_utils.main_ground_terrace
     _, green_entries = build_terrain_object(
         terrain,
         by_layer["green"],
@@ -4370,6 +4384,7 @@ def main() -> None:
         mat_terrain_ground,
         mat_terrain_skirt,
     )
+    terrain.mg_mesh_pass = False
 
     print("Building merged water, terraced pool & sports slabs, sandstone plazas & courtyard lawns...")
     _, flat_pad_heights = build_ground_features_object(
