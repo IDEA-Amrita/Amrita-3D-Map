@@ -30,6 +30,7 @@ MURAL_INK_HEX = "#37474F"
 
 BAY_PITCH_M = 3.6
 WING_END_REACH_M = 22.0  # walls centred this close to the tower axis are the plain wing ends
+WING_END_MAX_Y = -255.0  # ... as long as they are beside the tower, not on the arms behind it
 TOWER_PANEL_M = 1.9
 END_MARGIN_M = 0.45
 TOWER_AXIS_X = 246.8
@@ -119,7 +120,7 @@ def append_ab1_front_facade(
             _glass(win_lit_bm if lit else win_dark_bm, world, u - half, u + half, z0, z1, flip)
             panel(u - 0.035, u + 0.035, z0, z1, 0.09, frame)
 
-        if abs(0.5 * (a[0] + b[0]) - TOWER_AXIS_X) < WING_END_REACH_M:
+        if abs(0.5 * (a[0] + b[0]) - TOWER_AXIS_X) < WING_END_REACH_M and 0.5 * (a[1] + b[1]) < WING_END_MAX_Y:
             _wing_end(a, b, length, floors, step, z_plinth, z_top, min(low, z_plinth) - 0.3, ground, index,
                       panel, slab, window, (pilaster, cap, shade, lip))
             continue
