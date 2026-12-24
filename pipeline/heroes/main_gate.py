@@ -24,6 +24,8 @@ from typing import Any
 
 import bmesh
 import bpy
+from mathutils import Vector
+from mathutils.geometry import tessellate_polygon
 
 from gate_signage import append_wall_sign
 from hero_models.geom_helpers import (
@@ -61,9 +63,11 @@ POST_ANNEX_CX = -35.6
 POST_ANNEX_CY = -333.4
 POST_ANNEX_ROT = 0.19
 
-WEST_SHED_CX = -43.0
-WEST_SHED_CY = -314.0
-WEST_SHED_ROT = 0.15
+# Cycle sheds (centre x, centre y, half width, half length, rotation), their dirt yard and roadside wall
+CYCLE_SHEDS = ((-51.7, -328.6, 2.3, 10.2, 0.164), (-42.1, -331.4, 2.3, 10.6, 0.21))
+CYCLE_YARD = ((-62.1, -321.3), (-57.0, -317.3), (-42.0, -312.6), (-34.6, -315.7), (-35.0, -327.8),
+              (-35.5, -345.1), (-38.1, -350.8), (-48.1, -345.6), (-59.4, -329.9))
+CYCLE_WALL = (((-70.5, -317.8), (-62.8, -326.2)), ((-57.2, -332.8), (-47.5, -344.2)))
 
 CAR_LOT_CX = 11.1
 CAR_LOT_CY = -327.1
@@ -1437,73 +1441,66 @@ def _append_south_kerb_fence(bm: bmesh.types.BMesh, col_layer: Any, terrain: Any
 
 
 def _build_students_parking_object(terrain: Any, mat: bpy.types.Material) -> list[tuple[float, float, float]]:
-    """Build single low-profile west covered utility shelter under the trees (circled east shed removed)."""
+    """Cycle parking by the Main Gate, as the owner marked it (2026-12-24): a dirt yard with two long
+    maroon-roofed sheds on thin steel posts, and a low grey block wall on the road side."""
     bm = bmesh.new()
     col_layer = bm.loops.layers.color.new("Color")
+    offset_xyz = (-47.0, -330.0, terrain.sample(-47.0, -330.0) + 1.8)
+    ox, oy, oz = offset_xyz
+    c_dirt = srgb_hex_to_linear_rgba("#A9876A")
+    c_steel = srgb_hex_to_linear_rgba("#4A5058")
+    c_roof = srgb_hex_to_linear_rgba("#8E4038")
+    c_under = srgb_hex_to_linear_rgba("#6C3A34")
+    c_block = (srgb_hex_to_linear_rgba("#9C968C"), srgb_hex_to_linear_rgba("#ABA59A"))
 
-    cx_b, cy_b, hx, hy, srot = WEST_SHED_CX, WEST_SHED_CY, 3.1, 7.6, WEST_SHED_ROT
-    cz_b = terrain.sample(cx_b, cy_b) + 1.8
-    offset_xyz = (cx_b, cy_b, cz_b)
+    def v(x: float, y: float, lift: float):
+        return bm.verts.new((x - ox, y - oy, terrain.sample(x, y) + lift - oz))
 
-    c_slab = srgb_hex_to_linear_rgba("#B2AEA6")
-    c_curb = srgb_hex_to_linear_rgba("#8A8780")
-    c_steel = srgb_hex_to_linear_rgba("#383E46")
-    c_roof_top = srgb_hex_to_linear_rgba("#9E5B45")
-    c_roof_under = srgb_hex_to_linear_rgba("#7A5244")
+    def patch(a, b, c, n: int = 4) -> None:
+        def at(i: int, k: int):
+            return (a[0] + (b[0] - a[0]) * i / n + (c[0] - a[0]) * k / n,
+                    a[1] + (b[1] - a[1]) * i / n + (c[1] - a[1]) * k / n)
+        for i in range(n):
+            for k in range(n - i):
+                add_tri_vc(bm, col_layer, (v(*at(i, k), 0.14), v(*at(i + 1, k), 0.14), v(*at(i, k + 1), 0.14)), c_dirt)
+                if i + k < n - 1:
+                    add_tri_vc(bm, col_layer, (v(*at(i + 1, k), 0.14), v(*at(i + 1, k + 1), 0.14), v(*at(i, k + 1), 0.14)), c_dirt)
 
-    zs = [
-        terrain.sample(*local_to_world_2d(cx_b, cy_b, lx, ly, srot))
-        for lx in (-hx, hx)
-        for ly in (-hy, 0.0, hy)
-    ]
-    z_pad = max(zs) + 0.14
-    z_bot = min(zs) - 1.5
-    add_box_vc(bm, col_layer, cx_b, cy_b, z_bot, z_pad, hx, hy, c_curb, c_slab, rot_rad=srot, offset_xyz=offset_xyz)
+    for a, b, c in tessellate_polygon([[Vector((x, y, 0.0)) for x, y in CYCLE_YARD]]):
+        tri = [CYCLE_YARD[k] for k in (a, b, c)]
+        if (tri[1][0] - tri[0][0]) * (tri[2][1] - tri[0][1]) - (tri[1][1] - tri[0][1]) * (tri[2][0] - tri[0][0]) < 0:
+            tri = [tri[0], tri[2], tri[1]]
+        patch(*tri)
+    # way in from the road, through the gap in the wall
+    patch((-67.0, -331.6), (-58.5, -329.6), (-59.5, -325.6))
+    patch((-67.0, -331.6), (-59.5, -325.6), (-68.0, -327.8))
 
-    # Smooth continuous gravel apron linking West Covered Shelter cleanly to Staff Quarters Rd (`way/85242112`)
-    c_apron = srgb_hex_to_linear_rgba("#BEB39E")
-    ox_loc, oy_loc, oz_loc = offset_xyz
-    p_a, p_b = (-44.2, -320.5), (-62.0, -334.5)
-    dx_s, dy_s = p_b[0] - p_a[0], p_b[1] - p_a[1]
-    ln_s = max(1e-4, math.hypot(dx_s, dy_s))
-    nx_s, ny_s = -dy_s / ln_s * 2.1, dx_s / ln_s * 2.1
-    prev_vt = None
-    for si in range(7):
-        t = si / 6.0
-        mx, my = p_a[0] + dx_s * t, p_a[1] + dy_s * t
-        lx, ly = mx + nx_s, my + ny_s
-        rx, ry = mx - nx_s, my - ny_s
-        vl = bm.verts.new((lx - ox_loc, ly - oy_loc, terrain.sample(lx, ly) + 0.16 - oz_loc))
-        vr = bm.verts.new((rx - ox_loc, ry - oy_loc, terrain.sample(rx, ry) + 0.16 - oz_loc))
-        if prev_vt is not None:
-            add_quad_vc(bm, col_layer, prev_vt[1], vr, vl, prev_vt[0], c_apron)
-        prev_vt = (vl, vr)
+    for cx, cy, hx, hy, rot in CYCLE_SHEDS:
+        zs = [terrain.sample(*local_to_world_2d(cx, cy, lx, ly, rot)) for lx in (-hx, hx) for ly in (-hy, 0.0, hy)]
+        z_eave = max(zs) + 2.55
+        for k in range(6):
+            ly = -hy + 0.5 + (2.0 * hy - 1.0) * k / 5
+            for lx in (-hx + 0.35, hx - 0.35):
+                px, py = local_to_world_2d(cx, cy, lx, ly, rot)
+                add_cylinder_vc(bm, col_layer, px, py, terrain.sample(px, py), z_eave + 0.05, 0.08, 0.08, 4,
+                                c_steel, c_steel, offset_xyz=offset_xyz)
+        add_gabled_roof_vc(bm, col_layer, cx, cy, z_eave, z_eave + 0.55, hx + 0.25, hy + 0.25, c_roof, c_under,
+                           rot_rad=rot, ridge_along_x=False, soffit_rgba=c_under, offset_xyz=offset_xyz)
 
-    n_bays = 4
-    for i in range(n_bays + 1):
-        ly = -hy + 0.7 + (2.0 * hy - 1.4) * (i / n_bays)
-        for lx in (-hx + 0.4, hx - 0.4):
-            px, py = local_to_world_2d(cx_b, cy_b, lx, ly, srot)
-            add_cylinder_vc(
-                bm, col_layer, px, py, z_pad - 0.05, z_pad + 2.75,
-                0.09, 0.09, 5, c_steel, c_steel, offset_xyz=offset_xyz,
-            )
-
-    z_eave = z_pad + 2.72
-    z_peak = z_pad + 3.55
-    add_gabled_roof_vc(
-        bm, col_layer, cx_b, cy_b, z_eave, z_peak,
-        hx + 0.45, hy + 0.35, c_roof_top, c_roof_under,
-        rot_rad=srot, ridge_along_x=False, soffit_rgba=c_roof_under, offset_xyz=offset_xyz,
-    )
+    for start, end in CYCLE_WALL:
+        dx, dy = end[0] - start[0], end[1] - start[1]
+        length = math.hypot(dx, dy)
+        pieces = max(1, round(length / 1.6))
+        for k in range(pieces):
+            x, y = start[0] + dx * (k + 0.5) / pieces, start[1] + dy * (k + 0.5) / pieces
+            z = terrain.sample(x, y)
+            add_box_vc(bm, col_layer, x, y, z - 0.4, z + 0.95, length / pieces / 2.0, 0.22, c_block[k % 2],
+                       c_block[1], rot_rad=math.atan2(dy, dx), offset_xyz=offset_xyz)
 
     _link_bmesh_object("BLDG_hero_students_parking", bm, mat, location=offset_xyz)
-    return [
-        (-48.0, -323.0, cz_b - 2.0),
-        (-38.0, -323.0, cz_b + 3.6),
-        (-38.0, -305.0, cz_b + 3.6),
-        (-48.0, -305.0, cz_b - 2.0),
-    ]
+    top = offset_xyz[2] + 1.6
+    return [(x, y, z) for (x, y), z in zip(((-57.0, -343.0), (-37.0, -343.0), (-37.0, -318.0), (-57.0, -318.0)),
+                                           (offset_xyz[2] - 2.0, top, top, offset_xyz[2] - 2.0))]
 
 
 def _build_office_post_office_object(terrain: Any, mat: bpy.types.Material) -> list[tuple[float, float, float]]:
@@ -1951,7 +1948,7 @@ def build_hero(context: dict[str, Any]) -> None:
     )
     _register_building_meta(
         context, "hero/students-parking", "BLDG_hero_students_parking",
-        "Main Gate Covered Shelter", "landmark", 1, ["shelter", "main gate"], 3.55, shed_pts, is_named=False,
+        "Main Gate Cycle Parking", "landmark", 1, ["cycle parking", "bike parking", "main gate"], 3.2, shed_pts,
     )
     _register_building_meta(
         context, "way/531088187", "BLDG_way_531088187",
@@ -1972,7 +1969,7 @@ def build_hero(context: dict[str, Any]) -> None:
         [(-47.0, -380.5), (-26.5, -380.5), (-26.5, -372.0), (-47.0, -372.0)],    # Visitor shelter (Security Office)
         [(-47.0, -391.5), (-23.0, -391.5), (-23.0, -389.0), (-47.0, -389.0)],    # South kerb fence
         [(-29.0, -392.0), (-12.5, -392.0), (-12.5, -368.5), (-29.0, -368.5)],    # Gatehouse + cabin (Main Gate)
-        [(-48.5, -324.0), (-36.5, -324.0), (-36.5, -304.5), (-48.5, -304.5)],    # West covered shelter
+        [(-60.0, -346.0), (-37.0, -346.0), (-37.0, -315.0), (-60.0, -315.0)],    # Cycle parking sheds
         [(-41.0, -352.5), (-18.5, -352.5), (-18.5, -323.5), (-41.0, -323.5)],    # 2-storey Office, Bank & Post Office + annex
         [(-19.5, -346.5), (42.5, -346.5), (42.5, -307.5), (-19.5, -307.5)],      # Sandy forecourt lot
         [(-16.0, -370.0), (-4.5, -370.0), (-4.5, -340.0), (-16.0, -340.0)],      # Sloped forecourt driveway

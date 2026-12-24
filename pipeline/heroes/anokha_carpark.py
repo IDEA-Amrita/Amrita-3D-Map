@@ -16,6 +16,7 @@ phantom Cycle Repair cottage with verified Amrita Coimbatore (Ettimadai) ground-
 from __future__ import annotations
 
 import math
+import random
 from typing import Any
 
 import bmesh
@@ -30,6 +31,8 @@ from hero_models.geom_helpers import (
     local_to_world_2d,
     srgb_hex_to_linear_rgba,
 )
+from hero_models.road_mask import inside
+from heroes.ab1_water_garden import BANYAN_SEAT_M, _banyan, _Draw
 
 # Ground & architectural palette (sRGB hex) — matched to campus road network & Ettimadai stone
 ASPHALT_LANE_HEX = "#969CA3"
@@ -62,8 +65,6 @@ GAZEBO_SOFFIT_HEX = "#35383C"
 GAZEBO_BOOTH_HEX = "#C9C6BE"
 GRILLE_WHITE_HEX = "#E6E8E4"
 
-BENCH_SLAB_HEX = "#D8D5CE"
-BENCH_LEG_HEX = "#9D9990"
 BIN_GREEN_HEX = "#2C7A3F"
 BIN_TEAL_HEX = "#1698A0"
 SIGN_WHITE_HEX = "#F3F1EA"
@@ -72,6 +73,28 @@ CAR_WHITE_HEX = "#EFECE4"
 CAR_SILVER_HEX = "#B4BAC0"
 CAR_NAVY_HEX = "#33465E"
 TYRE_HEX = "#23262A"
+
+# Two paved lots west of the main road, as the owner marked them on a top view: (x0, x1, y0, y1)
+LOT_NORTH = (124.5, 157.0, -255.0, -195.0)
+LOT_SOUTH = (139.6, 160.5, -328.0, -268.0)
+# Twin curved sheds side by side in the north lot, with the drive aisle between them: (centre x, awning side)
+SHEDS = ((133.5, 1.0), (146.5, -1.0))
+SHED_Y, SHED_HALF_L = -219.0, 18.0
+# Single-storey service building between Maitreyi hostel and the north lot: (centre x, centre y, half width, half length)
+SERVICE_BLOCKS = ((117.5, -241.0, 5.2, 13.0),)
+# Open-fronted sheds facing the lot, walled on the other three sides, as the owner marked them (same layout):
+# the parcel area to the north and the cycle workshop below it
+OPEN_SHEDS = ((117.0, -199.0, 6.0, 6.8), (117.0, -216.0, 6.0, 6.8))
+# The owner's tree marks around the two lots (2026-12-24), and the walled banyan they circled in the south lot
+MARKED_TREES = (
+    (131.3, -190.3), (139.9, -190.9), (154.2, -198.5), (156.7, -213.3), (155.4, -220.7), (160.5, -238.5),
+    (157.9, -248.7), (158.7, -256.7), (149.4, -256.5), (130.4, -256.0), (115.0, -255.5), (106.8, -255.8),
+    (97.8, -253.2), (91.6, -251.6), (91.4, -259.6), (108.5, -271.2), (115.3, -272.3), (123.5, -274.0),
+    (128.5, -267.6), (132.4, -273.4), (161.6, -274.7), (162.0, -289.1), (161.8, -307.6), (161.1, -315.9),
+    (166.0, -320.1), (154.5, -333.1), (149.6, -329.3), (141.3, -326.3), (126.0, -321.9), (118.7, -321.0),
+)
+BANYAN_XY = (152.5, -319.0)
+BUS_YELLOW_HEX = "#F8CB2E"
 
 # Main N-S road (`way/128964700`) axis alignment (+ly = NNW, +lx = ENE)
 ROAD_ROT = 0.082
@@ -203,46 +226,30 @@ class _AnokhaCarParkBuilder:
         sw_mid = [(x_west_curb(y) - 1.35, y) for y in (-250.0, -234.0, -218.0, -202.0, -189.0, -176.0, -165.0)]
         self._ground_strip(sw_mid, half_w=0.95, lift=0.16, hex_col=WALKWAY_PAVER_HEX, step_m=5.0, clear_r=1.8)
 
-        # 2. Uniform concrete apron under the curved parking shed + Delivery / Cycle Repair forecourt
-        self._ground_box(136.8, -210.0, 2.45, 16.4, ROAD_ROT, 0.16, CONCRETE_PAD_HEX, nx=2, ny=6, clear_pad=2.0)
-        # Delivery / Cycle Repair paved forecourt (y=-188.5..-174.5), clean light-grey stone/concrete
+        # 2. Delivery / Cycle Repair paved forecourt (y=-188.5..-174.5), clean light-grey stone/concrete
         self._ground_box(141.6, -181.5, 9.8, 6.9, ROAD_ROT, 0.16, CONCRETE_PAD_HEX, nx=4, ny=3, clear_pad=1.2)
 
-        # 3. Continuous dead-end Car Park lane + parking bay curving SSE into Maitheyi / Main Rd junction
-        #    Matches road_asphalt tone (#969CA3) and tucks at +0.18 m cleanly under Main Rd (+0.23 m).
-        lane_pts = [
-            (156.2, -262.6),
-            (152.2, -256.2),
-            (148.6, -249.8),
-            (146.3, -243.5),
-            (144.0, -216.0),
-            (141.8, -188.5),
-        ]
-        self._ground_strip(lane_pts, half_w=4.1, lift=0.18, hex_col=ASPHALT_LANE_HEX, step_m=3.2, clear_r=5.6)
-        # Smooth SE corner flare connecting the curved lane throat into the Main Rd / Maitheyi corner
-        self._ground_bilinear_patch(
-            (155.2, -263.2),
-            (164.8, -262.2),
-            (164.3, -256.0),
-            (151.6, -255.2),
-            lift=0.18,
-            hex_col=ASPHALT_LANE_HEX,
-            nx=3,
-            ny=3,
+        # 3. The two paver parking lots, with darker joint bands, kerbs and white bay lines
+        for x0, x1, y0, y1 in (LOT_NORTH, LOT_SOUTH):
+            cx, cy, hx, hy = (x0 + x1) / 2.0, (y0 + y1) / 2.0, (x1 - x0) / 2.0, (y1 - y0) / 2.0
+            self._ground_box(cx, cy, hx, hy, 0.0, 0.16, CONCRETE_PAD_HEX, nx=6, ny=10, clear_pad=1.4)
+            for k in range(1, int(2 * hy // 5)):
+                self._ground_box(cx, y0 + 5.0 * k, hx - 0.3, 0.09, 0.0, 0.19, "#97938B", nx=6, ny=1, clear_pad=-1.0)
+            for bx, by, ex, ey in ((cx, y0, hx, 0.2), (cx, y1, hx, 0.2), (x0, cy, 0.2, hy), (x1, cy, 0.2, hy)):
+                self._ground_box(bx, by, ex, ey, 0.0, 0.215, CURB_CONCRETE_HEX, nx=6 if ex > 1 else 1,
+                                 ny=10 if ey > 1 else 1, clear_pad=-1.0)
+        x0, x1, y0, y1 = LOT_SOUTH
+        for edge, inward in ((x0, 1.0), (x1, -1.0)):
+            for k in range(12):
+                if math.dist((edge + inward * 2.9, y0 + 4.0 + 4.0 * k), BANYAN_XY) > 7.0:
+                    self._ground_box(edge + inward * 2.9, y0 + 4.0 + 4.0 * k, 2.6, 0.07, 0.0, 0.215, BAY_LINE_HEX,
+                                     nx=1, ny=1, clear_pad=-1.0)
+        # Drive in from the Maitreyi loop to the south lot, and up from the main road into the north lot
+        self._ground_strip([(148.0, -261.5), (148.0, -269.0)], half_w=3.6, lift=0.18, hex_col=ASPHALT_LANE_HEX)
+        self._ground_strip(
+            [(156.2, -262.6), (151.0, -255.4)],
+            half_w=3.6, lift=0.21, hex_col=ASPHALT_LANE_HEX, step_m=3.2, clear_r=5.0,
         )
-        # Crisp light-grey lane curb border along east & west edges of Car Park lane
-        curb_east = [
-            (152.1, -249.2),
-            (150.45, -243.5),
-            (148.15, -216.0),
-            (145.95, -189.2),
-        ]
-        self._ground_strip(curb_east, half_w=0.22, lift=0.20, hex_col=CURB_CONCRETE_HEX, step_m=3.5)
-        # Flush white parking bay divider lines along east side of Car Park lane
-        c_line = self._rgba(BAY_LINE_HEX)
-        for py in (-232.5, -225.5, -218.5, -211.5, -204.5, -197.5):
-            lx_c = 144.0 + ((py + 216.0) / 27.5) * (-2.2) + 2.45
-            self._ground_box(lx_c, py, 1.35, 0.06, ROAD_ROT, 0.195, BAY_LINE_HEX, nx=1, ny=1, clear_pad=-1.0)
 
         # 4. Mid-block concrete pedestrian walkway from Amrita Univ main Rd west into Car Park / Delivery
         self._ground_strip(
@@ -265,11 +272,11 @@ class _AnokhaCarParkBuilder:
             half_w=1.25, lift=0.175, hex_col=WALKWAY_PAVER_HEX, step_m=3.0, clear_r=2.4,
         )
 
-    def build_curved_parking_shed(self) -> None:
-        """Long open-sided barrel-vaulted pale mint-white Car Park shed + front drop awning."""
-        cx, cy = 136.8, -210.0
-        half_w, half_l = 2.20, 16.0
-        rot = ROAD_ROT
+    def build_curved_parking_shed(self, cx: float, side: float) -> None:
+        """Long open-sided barrel-vaulted pale mint-white shed with a drop awning on its aisle side."""
+        cy = SHED_Y
+        half_w, half_l = 2.60, SHED_HALF_L
+        rot = 0.0
         self.clear_boxes.append((cx, cy, half_w + 2.4, half_l + 2.0, rot))
 
         zs = [
@@ -312,11 +319,11 @@ class _AnokhaCarParkBuilder:
             add_quad_vc(self.static_bm, self.static_col, bot_s[i], bot_s[i + 1], top_s[i + 1], top_s[i], c_steel)
             add_quad_vc(self.static_bm, self.static_col, top_n[i], top_n[i + 1], bot_n[i + 1], bot_n[i], c_steel)
 
-        # Secondary sloped pale front (east) drop awning valance
-        ax0 = _pt(arch_w - 0.05, -half_l - 0.25, z_eave + 0.04)
-        ax1 = _pt(arch_w - 0.05, +half_l + 0.25, z_eave + 0.04)
-        ax2 = _pt(arch_w + 0.42, +half_l + 0.25, z_eave - 0.56)
-        ax3 = _pt(arch_w + 0.42, -half_l - 0.25, z_eave - 0.56)
+        # Secondary sloped pale front drop awning valance, facing the aisle
+        ax0 = _pt(side * (arch_w - 0.05), -half_l - 0.25, z_eave + 0.04)
+        ax1 = _pt(side * (arch_w - 0.05), +half_l + 0.25, z_eave + 0.04)
+        ax2 = _pt(side * (arch_w + 0.42), +half_l + 0.25, z_eave - 0.56)
+        ax3 = _pt(side * (arch_w + 0.42), -half_l - 0.25, z_eave - 0.56)
         add_quad_vc(self.static_bm, self.static_col, ax3, ax2, ax1, ax0, c_awning)
         add_quad_vc(self.static_bm, self.static_col, ax0, ax1, ax2, ax3, c_soffit)
 
@@ -473,11 +480,9 @@ class _AnokhaCarParkBuilder:
             self._sbox(bx_g, by_g, z_terr + 0.12, z_terr + 2.25, 0.035, 0.035, c_grille, c_grille, rot)
 
     def build_plaza_wall_and_street_furniture(self) -> None:
-        """Anokha plaza stone planter wall, roadside precast concrete benches, hooded bins & parked vehicles."""
+        """Anokha plaza stone planter wall, hooded bins and parked vehicles."""
         c_stone = self._rgba(STONE_WALL_HEX)
         c_coping = self._rgba(STONE_COPING_HEX)
-        c_slab = self._rgba(BENCH_SLAB_HEX)
-        c_leg = self._rgba(BENCH_LEG_HEX)
         c_steel = self._rgba(STEEL_DARK_HEX)
         c_green_bin = self._rgba(BIN_GREEN_HEX)
         c_teal_bin = self._rgba(BIN_TEAL_HEX)
@@ -487,19 +492,6 @@ class _AnokhaCarParkBuilder:
             gz = self.terrain.sample(wx, wy)
             self._sbox(wx, wy, gz - 0.6, gz + 0.62, 0.26, hy_w, c_stone, c_stone, ROAD_ROT)
             self._sbox(wx, wy, gz + 0.62, gz + 0.70, 0.32, hy_w + 0.06, c_coping, c_coping, ROAD_ROT)
-
-        # 2. Precast backless concrete slab benches along Amrita Univ main Rd west sidewalk + Anokha plaza
-        def _bench(bx: float, by: float, brot: float) -> None:
-            gz = self.terrain.sample(bx, by)
-            self._sbox(bx, by, gz + 0.34, gz + 0.45, 0.25, 0.92, c_slab, c_slab, brot)
-            for dy_l in (-0.62, 0.62):
-                lx, ly = local_to_world_2d(bx, by, 0.0, dy_l, brot)
-                self._sbox(lx, ly, gz - 0.3, gz + 0.34, 0.19, 0.09, c_leg, c_leg, brot)
-
-        for by in (-230.0, -217.0, -204.0, -195.0, -182.0):
-            _bench(x_west_curb(by) - 1.35, by, ROAD_ROT)
-        _bench(146.0, -146.0, ROAD_ROT + 0.5 * math.pi)
-        _bench(151.8, -159.2, ROAD_ROT)
 
         # 3. Hooded plastic trash bins on dark steel frames
         def _bin(tx: float, ty: float, bin_rgba: Any) -> None:
@@ -512,14 +504,97 @@ class _AnokhaCarParkBuilder:
         _bin(152.2, -187.0, c_teal_bin)
         _bin(138.3, -173.8, c_teal_bin)
 
-        # 4. Low-poly parked vehicles in Car Park lane + two-wheelers under shed & along Anokha planter wall
-        self._add_car(144.2, -196.5, ROAD_ROT, self._rgba(CAR_WHITE_HEX), tall_van=True)
-        self._add_car(145.5, -214.0, ROAD_ROT, self._rgba(CAR_SILVER_HEX), tall_van=False)
-        self._add_car(146.7, -228.5, ROAD_ROT, self._rgba(CAR_NAVY_HEX), tall_van=False)
-        for sy in (-222.0, -216.0, -210.0, -204.0, -198.0):
-            self._add_two_wheeler(136.8, sy, ROAD_ROT, c_steel, self._rgba(CAR_SILVER_HEX))
-        for mx, my in ((153.2, -146.8), (153.4, -148.1), (153.6, -149.4), (153.8, -150.7)):
-            self._add_two_wheeler(mx, my, ROAD_ROT + 0.25, c_steel, self._rgba(CAR_NAVY_HEX))
+        # 4. Two-wheelers under both sheds, a few cars in the north lot, cars, scooters and buses in the south lot
+        silver, navy, white = (self._rgba(h) for h in (CAR_SILVER_HEX, CAR_NAVY_HEX, CAR_WHITE_HEX))
+        for sx, _ in SHEDS:
+            for k in range(18):
+                if k % 7 != 5:
+                    self._add_two_wheeler(sx, SHED_Y - SHED_HALF_L + 2.0 + 1.75 * k, 0.0, c_steel,
+                                          (silver, navy)[k % 2])
+        self._add_car(140.0, -198.0, 0.5 * math.pi, white, tall_van=True)
+        self._add_car(153.5, -243.0, 0.0, silver)
+        self._add_car(127.5, -243.0, 0.0, navy)
+        x0, x1, _, _ = LOT_SOUTH
+        for k, body in ((1, white), (2, silver), (5, navy), (8, white)):
+            self._add_car(x0 + 3.0, -322.0 + 4.0 * k, 0.5 * math.pi, body)
+        for k in range(10):
+            self._add_two_wheeler(x1 - 2.4, -306.0 + 1.6 * k, 0.0, c_steel, (navy, silver)[k % 2])
+        for bx, by in ((x1 - 3.4, -283.0), (x1 - 7.6, -285.0)):
+            self._add_bus(bx, by)
+
+    def _add_bus(self, cx: float, cy: float) -> None:
+        """Yellow college bus, nose to the north."""
+        gz = self.terrain.sample(cx, cy) + 0.18
+        yellow, glass = self._rgba(BUS_YELLOW_HEX), self._rgba(GLASS_DARK_HEX)
+        self._sbox(cx, cy, gz + 0.45, gz + 1.55, 1.25, 4.6, yellow, yellow, 0.0)
+        self._sbox(cx, cy, gz + 1.55, gz + 2.45, 1.22, 4.45, glass, glass, 0.0)
+        self._sbox(cx, cy, gz + 2.45, gz + 2.95, 1.25, 4.6, yellow, yellow, 0.0)
+        for k in (-3.0, 0.0, 3.0):
+            self._sbox(cx, cy + k, gz + 1.55, gz + 2.45, 1.26, 0.09, yellow, yellow, 0.0)
+        for k in (-3.1, 3.1):
+            self._sbox(cx, cy + k, gz, gz + 0.62, 1.29, 0.48, self._rgba(TYRE_HEX), self._rgba(TYRE_HEX), 0.0)
+
+    def build_service_blocks(self) -> None:
+        """Single-storey cream buildings with low white roofs: parcel pickup and other campus services."""
+        wall, plinth, eave = (self._rgba(h) for h in (DELIVERY_WALL_HEX, DELIVERY_PLINTH_HEX, DELIVERY_EAVE_HEX))
+        roof, frame = self._rgba(DELIVERY_ROOF_HEX), self._rgba(WINDOW_FRAME_HEX)
+        glass, steel = self._rgba(GLASS_DARK_HEX), self._rgba(STEEL_DARK_HEX)
+        for cx, cy, hx, hy in SERVICE_BLOCKS:
+            self.clear_boxes.append((cx, cy, hx + 1.6, hy + 1.4, 0.0))
+            zs = [self.terrain.sample(cx + sx * hx, cy + sy * hy) for sx in (-1, 1) for sy in (-1, 1)]
+            z0 = max(zs) + 0.2
+            top = z0 + 3.3
+            self._sbox(cx, cy, min(zs) - 0.8, z0 + 0.3, hx + 0.14, hy + 0.14, plinth, plinth, 0.0)
+            self._sbox(cx, cy, z0 + 0.3, top, hx, hy, wall, wall, 0.0)
+            self._sbox(cx, cy, top - 0.15, top + 0.05, hx + 0.4, hy + 0.35, eave, eave, 0.0)
+            add_gabled_roof_vc(
+                self.static_bm, self.static_col, cx, cy, top + 0.08, top + 0.75, hx + 0.55, hy + 0.5, roof, frame,
+                rot_rad=0.0, ridge_along_x=False, soffit_rgba=eave,
+            )
+            face = cx + hx + 0.04
+            bays = int(2 * hy // 3.4)
+            for k in range(bays):
+                y = cy - hy + (k + 0.5) * 2 * hy / bays
+                if k % 3 == 1:  # counter doorway under its own small canopy
+                    self._sbox(face, y, z0 + 0.3, z0 + 2.45, 0.04, 0.85, glass, glass, 0.0)
+                    self._sbox(face + 0.55, y, z0 + 2.55, z0 + 2.68, 0.55, 1.2, eave, eave, 0.0)
+                else:
+                    self._sbox(face, y, z0 + 1.0, z0 + 2.5, 0.03, 0.9, frame, frame, 0.0)
+                    self._sbox(face + 0.03, y, z0 + 1.08, z0 + 2.42, 0.02, 0.8, glass, glass, 0.0)
+                    self._sbox(face + 0.05, y, z0 + 1.08, z0 + 2.42, 0.02, 0.04, frame, frame, 0.0)
+    def build_open_sheds(self) -> None:
+        """Big sheds with a back wall, two side walls and a gabled metal roof; the front is left open."""
+        wall, plinth, eave = (self._rgba(h) for h in (DELIVERY_WALL_HEX, DELIVERY_PLINTH_HEX, DELIVERY_EAVE_HEX))
+        roof, frame = self._rgba(DELIVERY_ROOF_HEX), self._rgba(WINDOW_FRAME_HEX)
+        steel, inside = self._rgba(STEEL_DARK_HEX), self._rgba("#8F8A80")
+        for cx, cy, hx, hy in OPEN_SHEDS:
+            self.clear_boxes.append((cx, cy, hx + 1.6, hy + 1.2, 0.0))
+            zs = [self.terrain.sample(cx + sx * hx, cy + sy * hy) for sx in (-1, 1) for sy in (-1, 1)]
+            z0 = max(zs) + 0.2
+            top = z0 + 3.9
+            self._sbox(cx, cy, min(zs) - 0.8, z0, hx, hy, plinth, inside, 0.0)  # floor slab
+            self._sbox(cx - hx + 0.14, cy, z0, top, 0.14, hy, wall, wall, 0.0)  # back
+            for side in (-1.0, 1.0):
+                self._sbox(cx, cy + side * (hy - 0.14), z0, top, hx, 0.14, wall, wall, 0.0)
+            self._sbox(cx + hx - 0.14, cy, z0, top - 0.05, 0.09, 0.09, steel, steel, 0.0)  # middle front post
+            self._sbox(cx + hx - 0.14, cy, top - 0.35, top, 0.12, hy, steel, steel, 0.0)  # front beam
+            add_gabled_roof_vc(
+                self.static_bm, self.static_col, cx, cy, top, top + 1.0, hx + 0.55, hy + 0.35, roof, frame,
+                rot_rad=0.0, ridge_along_x=False, soffit_rgba=eave,
+            )
+
+    def build_banyan(self, context: dict[str, Any]) -> None:
+        """Banyan in its round stone seat, on a disc of bare earth: the same tree as the ones by AB-1."""
+        x, y = BANYAN_XY
+        earth = self._rgba("#8A6A4B")
+        rim = [(x + BANYAN_SEAT_M * math.cos(math.tau * k / 16), y + BANYAN_SEAT_M * math.sin(math.tau * k / 16))
+               for k in range(16)]
+        for a, b in zip(rim, rim[1:] + rim[:1]):
+            verts = [self.ground_bm.verts.new((px, py, self.terrain.sample(px, py) + 0.24)) for px, py in ((x, y), a, b)]
+            add_tri_vc(self.ground_bm, self.ground_col, tuple(verts), earth)
+        trunk = _Draw(self.terrain)
+        _banyan(trunk, x, y, random.Random(319))
+        trunk.finish("STATIC_HeroAccents_AnokhaBanyan", context["mat_hero_accents"])
 
     def _add_car(self, cx: float, cy: float, rot: float, body_rgba: Any, tall_van: bool = False) -> None:
         gz = self.terrain.sample(cx, cy) + 0.18
@@ -552,6 +627,10 @@ class _AnokhaCarParkBuilder:
             (x_west_curb(-190.0) - 0.5, -190.0),
             (x_west_curb(-142.0) - 0.5, -142.0),
             (113.0, -142.0),
+            (113.0, -190.0),
+            (107.0, -193.0),
+            (107.0, -256.0),
+            (113.0, -259.0),
         ]
 
         # Build curated tree spots clear of all pads, lanes, sheds, terrace, plaza, tennis courts & garden
@@ -580,16 +659,10 @@ class _AnokhaCarParkBuilder:
                         return False
             return True
 
-        # 1. Lush shade grove west of curved parking shed (between Maitheyi Bhavanam and Car Park)
-        idx = 0
-        for row_y in (-244.0, -236.0, -228.0, -220.0, -212.0, -204.0, -196.0, -189.0):
-            for col_x in (116.5, 123.0, 129.2):
-                tx = col_x + (1.2 if idx % 2 else -0.8)
-                ty = row_y + (1.0 if (idx // 2) % 2 else -0.9)
-                if _clear(tx, ty):
-                    ttype = 0 if (idx % 7 == 3) else 1
-                    trees.append((round(tx, 1), round(ty, 1), ttype, 0.92 + 0.08 * (idx % 3), idx % 4))
-                idx += 1
+        # 1. A few shade trees along the lot edges, as they stand in the owner's photos
+        for k, (tx, ty) in enumerate(((126.5, -258.0), (127.0, -192.0), (155.5, -193.0), (109.0, -226.0),
+                                      (135.0, -331.0), (162.0, -330.0), (163.0, -265.5), (135.0, -300.0))):
+            trees.append((tx, ty, 1, 0.9 + 0.08 * (k % 3), k % 4))
 
         # 2. Uniform green belt between Tennis Courts / Maitheyi Garden and Amrita Univ main Rd (y=-358..-268)
         s_idx = 0
@@ -620,6 +693,21 @@ class _AnokhaCarParkBuilder:
             if _clear(fx, fy):
                 trees.append((fx, fy, ft, fsc, fsh))
 
+        outlines = [[(px, -pz) for px, pz in item["footprintXZ"]] for item in context["inspectables"]
+                    if len(item.get("footprintXZ", [])) > 2]
+        marked = [(x, y, 1, 0.88 + 0.07 * (i % 4), (0, 1, 2, 4)[i % 4]) for i, (x, y) in enumerate(MARKED_TREES)]
+        # the banyan's wide crown is instanced, so it costs the model nothing
+        marked += [(BANYAN_XY[0], BANYAN_XY[1], 1, 2.0, 1), (BANYAN_XY[0] + 1.6, BANYAN_XY[1] + 1.0, 1, 1.9, 0),
+                   (BANYAN_XY[0] - 1.8, BANYAN_XY[1] - 0.6, 1, 1.9, 2)]
+        for x, y, kind, scale, shade in marked:
+            while any(inside(x, y, outline) for outline in outlines):  # a mark on a wall moves just clear of it
+                y -= 2.0
+            trees[:] = [t for t in trees if math.dist((t[0], t[1]), (x, y)) > 2.5 or math.dist((x, y), BANYAN_XY) < 3.0]
+            if inside(x, y, ring):
+                trees.append((round(x, 1), round(y, 1), kind, scale, shade))
+            else:
+                context["hand_tree_spots"].append((round(x, 1), round(y, 1), kind, (scale, scale), shade))
+
         context.setdefault("tree_zones", []).append(
             {
                 "ring": ring,
@@ -647,7 +735,11 @@ def build_hero(context: dict[str, Any]) -> None:
     """Build West Car Park, Curved Shed, Delivery/Cycle Building, Gazebo Terrace & Anokha Plaza."""
     builder = _AnokhaCarParkBuilder(context)
     builder.build_grounds()
-    builder.build_curved_parking_shed()
+    for cx, side in SHEDS:
+        builder.build_curved_parking_shed(cx, side)
+    builder.build_service_blocks()
+    builder.build_open_sheds()
+    builder.build_banyan(context)
     builder.build_delivery_cycle_building()
     builder.build_gazebo_and_raised_terrace()
     builder.build_plaza_wall_and_street_furniture()
