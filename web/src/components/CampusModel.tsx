@@ -273,6 +273,9 @@ export default function CampusModel({
             ? STATIC_WINDOW_LIT_KEY
             : STATIC_WINDOW_KEY;
         cloneMeshMaterialsIntoMap(obj, winKey, recordsMap, restoreQueue);
+        for (const mat of [obj.material].flat()) {
+          mat.defines = { ...mat.defines, DEPTH_LIFT: "" }; // see lib/depthTieBreak.ts
+        }
         return;
       }
 

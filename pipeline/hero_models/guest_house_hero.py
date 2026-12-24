@@ -569,8 +569,8 @@ def _build_guest_house_annexe(
     cu, cv, radius = 28.0, 15.6, 5.2
     front: Rect = (28.0, 33.6, 13.0, 18.2)
     tx, ty = to_xy(cu, cv)
-    add_cylinder_vc(bm, col_layer, tx, ty, z_bottom, z_eave + 0.8, radius, radius, 20, c["wall"], c["terrace"], offset_xyz=offset_xyz)
-    kit.box(front, z_bottom, z_eave + 0.8, c["wall"], c["terrace"])
+    add_cylinder_vc(bm, col_layer, tx, ty, z_bottom, z_eave + 0.85, radius, radius, 20, c["wall"], c["terrace"], offset_xyz=offset_xyz)
+    kit.box(front, z_bottom, z_eave + 0.85, c["wall"], c["terrace"])  # above the wing parapets, not level with them
     for lv in range(floors):
         z1 = z_floor + (lv + 1) * step
         add_cylinder_vc(bm, col_layer, tx, ty, z1 - 0.72, z1 - 0.08, radius + 0.75, radius + 0.04, 20, c["tile"], offset_xyz=offset_xyz)
