@@ -7,7 +7,7 @@ Every edit is strictly confined inside NW_HIGHLIGHT_RING (matching the user's hi
     minor AB-3 sheds & sunken tank pad, AB-3 East front Gautama Buddha.
   - GROUND_NWPrecinct: Adithi East ochre yard & outdoor courts, SW entry courtyard, softer laterite/gravel
     hill-track overlay north of Adithi, wide stone-paved sidewalk on AB-3 road's east side, bare red-earth
-    clearing south of AB-3, cultivated banana/orchard beds NW of AB-2, sandy service apron east of Swimming Pool,
+    clearing south of AB-3, path east of Swimming Pool,
     North Quarters driveways, and foothill earth apron/footpaths.
   - TERRAIN_Campus vertex re-tint strictly inside NW_HIGHLIGHT_RING (removes pale beige halos inside the
     highlighted polygon; halos south of AB-2 and SE/east of Central Library sit outside scope).
@@ -48,7 +48,6 @@ _DRY_ZONES: tuple[tuple[float, float, float, float], ...] = (
     (-132.0, 520.0, 24.0, 40.0),   # Adithi East ochre yard
     (-139.0, 434.0, 18.0, 30.0),   # Sandy apron E of Swimming Pool
     (-388.0, 622.0, 28.0, 18.0),   # NW foothill earth apron
-    (-342.0, 285.0, 34.0, 54.0),   # Cultivated orchard / garden zone
 )
 _WOODLAND_ZONES: tuple[tuple[float, float, float, float], ...] = (
     (-218.0, 420.0, 20.0, 52.0),   # Grove strip between AB-3 road & Swimming Pool
@@ -387,13 +386,8 @@ def _add_ground_details(
     tris = 0
     c_ochre = srgb_hex_to_linear_rgba("#C3A682")
     c_red_earth = srgb_hex_to_linear_rgba("#C4A582")
-    c_sandy = srgb_hex_to_linear_rgba("#C8B092")
     c_concrete = srgb_hex_to_linear_rgba("#C6C0B5")
     c_lawn = srgb_hex_to_linear_rgba("#5F8745")
-    c_bed_dark = srgb_hex_to_linear_rgba("#9B7F60")
-    c_crop_a = srgb_hex_to_linear_rgba("#5E8E3D")
-    c_crop_b = srgb_hex_to_linear_rgba("#6C9846")
-    c_olive_bed = srgb_hex_to_linear_rgba("#8A8B4E")
 
     def _keep_clear(ring: list[tuple[float, float]], margin: float = 0.8) -> None:
         xs = [p[0] for p in ring]
@@ -452,43 +446,23 @@ def _add_ground_details(
     tris += _drape_polygon(bm, col, terrain, clearing, 0.085, c_red_earth)
     _keep_clear(clearing, 1.0)
 
-    # 5. Cultivated banana / orchard plots SW of AB-3 & clear west of IT Canteen (shared grid -> zero z-fighting)
-    orchard_pads = (
-        (-344.0, 316.0, 24.0, 21.0, 2.0, c_olive_bed),
-        (-320.0, 306.0, 18.0, 25.0, 2.0, c_crop_a),
-        (-330.0, 272.0, 16.0, 22.0, 2.0, c_crop_b),
-        (-356.0, 264.0, 22.0, 28.0, 2.0, c_olive_bed),
-    )
-    for ox, oy, olx, oly, orot, base_c in orchard_pads:
-        rot = math.radians(orot)
-        hx, hy = olx * 0.5, oly * 0.5
-        nx_g, ny_g = 4, 9
-        u_stops = [-hx + olx * i / nx_g for i in range(nx_g + 1)]
-        v_stops = [-hy + oly * j / ny_g for j in range(ny_g + 1)]
-        grid_v = [
-            [
-                bm.verts.new((*local_to_world_2d(ox, oy, u, v, rot), terrain.sample(*local_to_world_2d(ox, oy, u, v, rot)) + 0.12))
-                for v in v_stops
-            ]
-            for u in u_stops
-        ]
-        for i in range(nx_g):
-            for j in range(ny_g):
-                row_col = (base_c if (j // 2) % 2 == 0 else c_crop_a) if (j % 2 == 1) else c_bed_dark
-                add_quad_vc(bm, col, grid_v[i][j], grid_v[i + 1][j], grid_v[i + 1][j + 1], grid_v[i][j + 1], row_col)
-                tris += 2
-        _keep_clear(_rect_ring(ox, oy, olx, oly, orot), 1.4)
+    # 5. The crop plots SW of AB-3 were removed (owner). Their footprints stay clear of the campus-wide scatter so
+    # that trees elsewhere do not move; zzz_pool_greening plants them.
+    for ox, oy, olx, oly in (
+        (-344.0, 316.0, 24.0, 21.0), (-320.0, 306.0, 18.0, 25.0),
+        (-330.0, 272.0, 16.0, 22.0), (-356.0, 264.0, 22.0, 28.0),
+    ):
+        _keep_clear(_rect_ring(ox, oy, olx, oly, 2.0), 1.4)
 
-    # 6. Sandy service clearing strictly WEST of way/85242111 east of Swimming Pool + path to Adithi SE gate
+    # 6. Service area east of Swimming Pool (paved by zzz_pool_greening) + path to Adithi SE gate
     pool_apron = [
         (-153.0, 412.0), (-142.0, 413.0), (-133.0, 434.0), (-124.0, 456.0),
         (-132.0, 464.0), (-150.0, 460.0), (-155.0, 434.0),
     ]
-    tris += _drape_polygon(bm, col, terrain, pool_apron, 0.08, c_sandy)
     _keep_clear(pool_apron, 0.8)
     _drape_strip(
         bm, col, terrain,
-        [(-136.0, 458.0), (-130.0, 467.0), (-126.3, 474.7), (-125.0, 481.0)],
+        [(-129.6, 468.2), (-126.3, 474.7), (-125.0, 481.0)],  # from the paving to the gate
         half_w=1.25, lift_mid=0.095, hex_mid="#C2A786",
     )
 
@@ -529,7 +503,7 @@ def build_hero(context: dict[str, Any]) -> None:
         ys = [p[1] for p in ring]
         colliders.append(((min(xs) - 2.0, min(ys) - 2.0, max(xs) + 2.0, max(ys) + 2.0), [ring]))
 
-    # 2. Ground cover: Adithi East yard/court, orchard beds, red-earth clearing, Pool sandy apron, tracks
+    # 2. Ground cover: Adithi East yard/court, red-earth clearing, tracks
     bm_g = bmesh.new()
     col_g = bm_g.loops.layers.color.new("Color")
     ground_tris = _add_ground_details(bm_g, col_g, terrain, colliders)
