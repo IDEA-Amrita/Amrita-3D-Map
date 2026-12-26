@@ -97,7 +97,7 @@ EXTEND_MOUNTAIN_M = (60.0, 140.0, 240.0, 380.0, 540.0, 740.0, 980.0, 1250.0)
 GARDEN_PALM_SHADE, GARDEN_TREE_SHADE = 5, 4  # light greens in the web viewer's tree palettes
 TARGET_TREE_COUNT = 2800
 MIN_TREE_COUNT = 2520
-MAX_TREE_COUNT = 5600  # headroom above the scatter target for hand-placed site trees and hero tree zones
+MAX_TREE_COUNT = 6400  # headroom above the scatter target for hand-placed site trees and hero tree zones
 
 # Amrita South Indian institutional maquette palette (sRGB hex, sampled from reference photos)
 PALETTE: dict[str, str] = {
@@ -3806,6 +3806,7 @@ def generate_trees_data(
     woodland_tree_spots: list[tuple[float, float, int, tuple[float, float]]] | None = None,
     hand_tree_spots: list[tuple[float, float, int, tuple[float, float]]] | None = None,
     tree_zones: list[dict[str, Any]] | None = None,
+    infill_tree_spots: list[tuple[float, float, int, float, int]] | None = None,
 ) -> list[list[Any]]:
     """Generate 2,500+ Ettimadai palm (type=0) & canopy (type=1) instances in trees.json.
 
@@ -4239,6 +4240,12 @@ def generate_trees_data(
         if _is_clear(px, py, min_tree_spacing=2.5, avoid_courtyards=False):
             _place(px, py, ttype, scale_rng)
 
+    # infill from heroes: fills gaps only, with no random draws, so it never moves a tree placed above
+    for px, py, ttype, scale, shade in infill_tree_spots or []:
+        gx, gy, gz = blender_to_gltf_xyz(px, py, terrain.sample(px, py))
+        if len(placed) < MAX_TREE_COUNT and all(math.hypot(t[0] - gx, t[2] - gz) >= 4.5 for t in placed):
+            placed.append([round(gx, 1), round(gy, 1), round(gz, 1), scale, round((px + py) % 6.28, 2), ttype, shade])
+
     return placed[:MAX_TREE_COUNT]
 
 def _import_manual_hero_glbs(hero_models_dir: Path, terrain: TerrainSurface) -> int:
@@ -4418,6 +4425,7 @@ def main() -> None:
         "config": config,
         "hand_tree_spots": [],
         "tree_zones": [],
+        "infill_tree_spots": [],
         "tree_clear_rects": [],  # (x0, y0, x1, y1) where no tree of any kind may stand
     }
     ran_heroes = heroes.discover_and_run_heroes(hero_ctx)
@@ -4449,6 +4457,7 @@ def main() -> None:
         woodland_tree_spots=footbridges.woodland_tree_spots(overrides),
         hand_tree_spots=hero_ctx["hand_tree_spots"],
         tree_zones=hero_ctx["tree_zones"],
+        infill_tree_spots=hero_ctx["infill_tree_spots"],
     )
     # hand-placed and zone trees skip the scatter's railway test, so clear the tracks once more at the end
     before = len(trees)
