@@ -4447,6 +4447,7 @@ def main() -> None:
         "hand_tree_spots": [],
         "tree_zones": [],
         "infill_tree_spots": [],
+        "marked_tree_spots": [],  # added after the thinning
         "tree_clear_rects": [],  # (x0, y0, x1, y1) where no tree of any kind may stand
     }
     ran_heroes = heroes.discover_and_run_heroes(hero_ctx)
@@ -4502,6 +4503,18 @@ def main() -> None:
             or zlib.crc32(f"{t[0]},{t[2]}".encode()) % 100 < zone["keep"] * 100
         ]
         print(f"Thinned {before - len(trees)} trees: {zone['name']}")
+
+    # no coconut palms (tree type 0) where the owner circled them
+    before = len(trees)
+    no_palms = (overrides.get("marked_trees") or {}).get("no_palm_rings") or []
+    trees = [t for t in trees if not (
+        t[5] == 0 and any(terrain_utils.point_in_ring_2d(t[0], -t[2], ring) for ring in no_palms))]
+    print(f"Removed {before - len(trees)} palms from the marked rings")
+    # the owner's marked areas go in after the thinning, so it does not take them out again
+    for px, py, ttype, scale, shade in hero_ctx["marked_tree_spots"]:
+        gx, gy, gz = blender_to_gltf_xyz(px, py, terrain.sample(px, py))
+        if len(trees) < MAX_TREE_COUNT and all(math.hypot(t[0] - gx, t[2] - gz) >= 4.5 for t in trees):
+            trees.append([round(gx, 1), round(gy, 1), round(gz, 1), scale, round((px + py) % 6.28, 2), ttype, shade])
 
     config.CAMPUS_GLB_PATH.parent.mkdir(parents=True, exist_ok=True)
     config.CAMPUS_META_PATH.parent.mkdir(parents=True, exist_ok=True)

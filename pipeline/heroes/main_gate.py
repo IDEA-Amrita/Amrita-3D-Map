@@ -450,7 +450,7 @@ def _append_wall_verge_and_flora(bm: bmesh.types.BMesh, col_layer: Any, terrain:
         return 0.95 + 0.25 * math.sin(0.14 * x + 1.0)
 
     # 1. Draped organic red-brown laterite dirt verge along both spans (broken cleanly across crossing road)
-    for x0, x1 in ((-158.0, -61.8), (-49.2, 118.0)):
+    for x0, x1 in ((-64.0, -61.8), (-49.2, 118.0)):  # west of the gate the wall turns north
         n_strips = max(2, int(round((x1 - x0) / 5.5)))
         dx = (x1 - x0) / n_strips
         prev_s: bmesh.types.BMVert | None = None
@@ -474,7 +474,7 @@ def _append_wall_verge_and_flora(bm: bmesh.types.BMesh, col_layer: Any, terrain:
 
     # 2. Irregular shrubs & climbing bougainvillea (non-uniform strides + natural clusters, NOT evenly spaced)
     rng = random.Random(20261212)
-    for x0, x1 in ((-148.0, -63.0), (-47.5, 110.0)):
+    for x0, x1 in ((-47.5, 110.0),):
         cx = x0 + rng.uniform(0.5, 3.0)
         while cx <= x1:
             n_clump = 2 if rng.random() < 0.42 else 1
@@ -596,8 +596,11 @@ def _build_site_crossing_and_wall(terrain: Any, mat: bpy.types.Material) -> None
             add_box_vc(bm, col_layer, bx, by, bz - 0.4, bz + 0.9, 0.16, 0.16, c_dark, c_stripe)
             add_box_vc(bm, col_layer, bx, by, bz + 0.9, bz + 1.45, 0.18, 0.18, c_stripe, c_dark)
 
-    # 2. Solid 2.4 m Warm-Cream Campus Compound Wall parallel to northern railway tracks (gap [-61.8 .. -49.2] at Main Gate)
-    for x0, x1, bay_w in ((-165.0, -61.8, 5.5), (-49.2, 122.0, 5.5), (122.0, 415.0, 6.0)):
+    # 2. Solid 2.4 m Campus Compound Wall parallel to northern railway tracks (gap [-61.8 .. -49.2] at Main Gate).
+    #    It closes the white ring of heroes/perimeter_wall.py, so it is painted and capped to match.
+    c_ring_body = srgb_hex_to_linear_rgba("#E4E1D8")
+    c_ring_cap = srgb_hex_to_linear_rgba("#FBFAF5")
+    for x0, x1, bay_w in ((-65.7, -61.8, 5.5), (-49.2, 122.0, 5.5), (122.0, 415.0, 6.0)):
         span = x1 - x0
         steps = max(2, int(round(span / bay_w)))
         dx_step = span / steps
@@ -608,17 +611,15 @@ def _build_site_crossing_and_wall(terrain: Any, mat: bpy.types.Material) -> None
             ym = _wall_y(xm)
             zm = terrain.sample(xm, ym)
             half_seg = math.hypot(xb - xa, _wall_y(xb) - _wall_y(xa)) * 0.5
-            # Rough stone base + brick reveal course (in hero range) + thick warm-cream body + terracotta tiled coping
+            # Rough stone base + brick reveal course (in hero range) + pale body + wide white cap
             if xm <= 122.0:
                 add_box_vc(bm, col_layer, xm, ym, zm - 1.5, zm + 0.52, half_seg, 0.35, c_stone, c_stone, rot_rad=WALL_ROT_RAD)
                 add_box_vc(bm, col_layer, xm, ym, zm + 0.52, zm + 0.78, half_seg, 0.32, c_brick, c_brick, rot_rad=WALL_ROT_RAD)
             else:
                 add_box_vc(bm, col_layer, xm, ym, zm - 1.5, zm + 0.78, half_seg, 0.35, c_stone, c_stone, rot_rad=WALL_ROT_RAD)
-            add_box_vc(bm, col_layer, xm, ym, zm + 0.78, zm + 2.38, half_seg, 0.28, c_cream, c_cream, rot_rad=WALL_ROT_RAD)
-            add_gabled_roof_vc(
-                bm, col_layer, xm, ym, zm + 2.38, zm + 2.62, half_seg + 0.04, 0.38,
-                c_tile, c_tile_dk, rot_rad=WALL_ROT_RAD, ridge_along_x=True, soffit_rgba=c_tile_dk,
-            )
+            add_box_vc(bm, col_layer, xm, ym, zm + 0.78, zm + 2.38, half_seg, 0.28, c_ring_body, c_ring_body, rot_rad=WALL_ROT_RAD)
+            add_box_vc(bm, col_layer, xm, ym, zm + 2.38, zm + 3.3, half_seg + 0.04, 1.2, c_ring_cap, c_ring_cap,
+                       rot_rad=WALL_ROT_RAD)
 
         # Capped masonry pillars every 5.5-6.0 m along the compound wall (skipping the big crossing gate piers)
         for i in range(steps + 1):
@@ -628,12 +629,7 @@ def _build_site_crossing_and_wall(terrain: Any, mat: bpy.types.Material) -> None
             py = _wall_y(px)
             pz = terrain.sample(px, py)
             add_box_vc(bm, col_layer, px, py, pz - 1.5, pz + 0.78, 0.44, 0.44, c_stone, c_stone, rot_rad=WALL_ROT_RAD)
-            add_box_vc(bm, col_layer, px, py, pz + 0.78, pz + 2.62, 0.38, 0.38, c_pillar, c_pillar, rot_rad=WALL_ROT_RAD)
-            add_box_vc(bm, col_layer, px, py, pz + 2.62, pz + 2.74, 0.48, 0.48, c_brick, c_brick, rot_rad=WALL_ROT_RAD)
-            add_hipped_roof_vc(
-                bm, col_layer, px, py, pz + 2.74, pz + 3.06, 0.52, 0.52,
-                c_tile, rot_rad=WALL_ROT_RAD, soffit_rgba=c_tile_dk,
-            )
+            add_box_vc(bm, col_layer, px, py, pz + 0.78, pz + 2.62, 0.38, 0.38, c_ring_body, c_ring_body, rot_rad=WALL_ROT_RAD)
 
     _append_wall_verge_and_flora(bm, col_layer, terrain)
     _append_crossing_gate(bm, col_layer, terrain)
