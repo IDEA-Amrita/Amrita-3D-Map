@@ -255,14 +255,15 @@ export default function InstancedTrees({
       if (!mesh || list.length === 0) {
         return;
       }
-      list.forEach(([x, y, z, scale, rotY, , s], i) => {
+      for (let i = 0; i < list.length; i++) {
+        const [x, y, z, scale, rotY, , s] = list[i];
         dummy.position.set(x, y - 0.1, z);
         dummy.rotation.set(0, rotY, 0);
         dummy.scale.setScalar(scale);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
         mesh.setColorAt(i, color.set(shade(s)));
-      });
+      }
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) {
         mesh.instanceColor.needsUpdate = true;
