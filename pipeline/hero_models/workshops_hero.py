@@ -265,7 +265,8 @@ def append_workshop_shed(
     # 5. Industrial roll-up shutter doors at gable ends (omit on small washroom pavilion)
     if not is_pavilion:
         for end_sign in (-1.0, 1.0):
-            gx, gy = local_to_world_2d(sx, sy, end_sign * (half_len + 0.04), 0.0, shed_rot)
+            # 4 cm proud of the plinth face below, so the two never share a plane
+            gx, gy = local_to_world_2d(sx, sy, end_sign * (half_len + 0.08), 0.0, shed_rot)
             add_box_vc(
                 bm, col_layer, gx, gy, z_base, z_base + 2.85,
                 0.08, 1.85, c_shutter, c_shutter,
