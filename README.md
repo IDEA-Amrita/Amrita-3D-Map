@@ -286,6 +286,7 @@ Edit `pipeline/overrides.json` instead of hard-coding fixes:
 | `custom_roads` | Roads and paths missing from the source data |
 | `bridges`, `footbridges` | Skybridges and footbridges |
 | `compound_walls` | Boundary walls |
+| `building_entrances` | Front doors that walking routes should use; run `pipeline/build_graph.py` afterwards |
 
 ### Add a tour stop
 

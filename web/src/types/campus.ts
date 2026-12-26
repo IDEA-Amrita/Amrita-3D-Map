@@ -41,6 +41,8 @@ export interface BuildingMeta {
   center: [number, number, number];
   boundingRadius: number;
   nearestNodeId?: number;
+  /** Path nodes at the building's doors. A route may start or end at any of these or at `nearestNodeId`. */
+  entranceNodeIds?: number[];
   latLon?: [number, number];
   rawTags?: Record<string, string>;
 }

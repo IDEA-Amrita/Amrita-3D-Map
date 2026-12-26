@@ -118,6 +118,13 @@ export function findNearestNodeId(
   return bestId;
 }
 
+/** Where a route can begin or end for a building: its doors, and the path nearest its middle. */
+function arrivalNodeIds(nodes: WalkGraphNode[], building: BuildingMeta): number[] {
+  const valid = (id: number | undefined): id is number => typeof id === "number" && id >= 0 && id < nodes.length;
+  const nearest = valid(building.nearestNodeId) ? building.nearestNodeId : findNearestNodeId(nodes, building.center);
+  return [...new Set([...(building.entranceNodeIds ?? []).filter(valid), nearest])];
+}
+
 function computeRouteBounds(points: WalkGraphNode[]): {
   center: [number, number, number];
   radius: number;
@@ -156,22 +163,13 @@ export function findWalkingRoute(
     return null;
   }
 
-  const startId =
-    typeof fromBuilding.nearestNodeId === "number" &&
-    fromBuilding.nearestNodeId >= 0 &&
-    fromBuilding.nearestNodeId < nodes.length
-      ? fromBuilding.nearestNodeId
-      : findNearestNodeId(nodes, fromBuilding.center);
+  const startIds = arrivalNodeIds(nodes, fromBuilding);
+  const goalIds = arrivalNodeIds(nodes, toBuilding);
+  const goals = new Set(goalIds);
+  const shared = startIds.find((id) => goals.has(id));
 
-  const goalId =
-    typeof toBuilding.nearestNodeId === "number" &&
-    toBuilding.nearestNodeId >= 0 &&
-    toBuilding.nearestNodeId < nodes.length
-      ? toBuilding.nearestNodeId
-      : findNearestNodeId(nodes, toBuilding.center);
-
-  if (startId === goalId) {
-    const node = nodes[startId];
+  if (shared !== undefined) {
+    const node = nodes[shared];
     const pStart: WalkGraphNode = [
       fromBuilding.center[0],
       node[1],
@@ -189,7 +187,7 @@ export function findWalkingRoute(
     return {
       fromId: fromBuilding.id,
       toId: toBuilding.id,
-      nodeIds: [startId],
+      nodeIds: [shared],
       points,
       distanceM: Math.round(dist),
       elevationGainM: 0,
@@ -205,19 +203,23 @@ export function findWalkingRoute(
   const cameFrom = new Int32Array(n).fill(-1);
   const closed = new Uint8Array(n);
 
-  gScore[startId] = 0;
+  // The quickest of every way out of one building to every way into the other.
+  const toGoal = (id: number) => Math.min(...goalIds.map((goal) => heuristicSeconds(nodes[id], nodes[goal])));
   const open = new MinHeap();
-  open.push({ id: startId, f: heuristicSeconds(nodes[startId], nodes[goalId]) });
+  for (const id of startIds) {
+    gScore[id] = 0;
+    open.push({ id, f: toGoal(id) });
+  }
 
-  let found = false;
+  let goalId = -1;
   while (open.size > 0) {
     const curr = open.pop()!;
     const u = curr.id;
     if (closed[u]) {
       continue;
     }
-    if (u === goalId) {
-      found = true;
+    if (goals.has(u)) {
+      goalId = u;
       break;
     }
     closed[u] = 1;
@@ -232,13 +234,13 @@ export function findWalkingRoute(
       if (tentativeG < gScore[edge.to]) {
         cameFrom[edge.to] = u;
         gScore[edge.to] = tentativeG;
-        const f = tentativeG + heuristicSeconds(nodes[edge.to], nodes[goalId]);
+        const f = tentativeG + toGoal(edge.to);
         open.push({ id: edge.to, f });
       }
     }
   }
 
-  if (!found) {
+  if (goalId < 0) {
     return null;
   }
 
