@@ -1,10 +1,12 @@
-"""Modular hero: cream compound walls with a terracotta coping along the campus boundary (owner's request).
+"""Modular hero: cream compound walls with a terracotta coping along the campus boundary and round the hostels (owner's request).
 
 Runs are listed in `overrides.json` under `campus_compound_walls` (local metres, x east, y north):
 
 * `boundary`: the OSM campus boundary (way/128964693) inside the map, left out wherever a wall already stands
   (village road, railway, main gate, guest house, Bhrigu) or a building, road or footpath is in the way.
-* `hostel`: reserved for compounds round the hostels (not built yet).
+* `hostel`: a compound round each hostel (Agasthya + Gauthama + Mess, Vasishta, Gargi with its basketball court,
+  Maitheyi, Yagnavalkya, the Annexe, Nachiketas, Vyasa Maharishi), squared to the building about 8-12 m out from
+  it and open where the roads and paths come in.
 
 The look follows the railway wall at the main gate in the campus colours: a dark stone plinth, a 2.3 m cream
 (#EFE8DC) body, a terracotta (#C27856) coping, and cream piers with terracotta tops every 24 m. Every piece
