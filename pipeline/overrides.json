@@ -37,6 +37,7 @@
     "osm_id_format": "<way|relation>/<numeric_id>, matching properties.osm_id in data/raw_osm.json",
     "exclude_ids": "List of OSM IDs to skip completely during extrusion (for junk/stray polygons)",
     "bridges": "List of elevated skybridges ({ id, name, from: [lat, lon], to: [lat, lon], width, bottomY, height, color, roofColor } or { id, osm_id, bottomY / min_height, height, color, roofColor }) rendered floating above ground clearance",
+    "campus_compound_walls": "Cream compound walls with terracotta coping for heroes/compound_walls_campus.py: the OSM campus boundary (way/128964693). runs ({ id, kind: boundary, path: [[x, y], ...] in local metres x east / y north })",
     "compound_walls": "Perimeter walls and fences for heroes/village_road_walls.py: runs ({ id, style, path: [[x, y], ...] in local metres x east / y north, bank (optional) }), gates ({ from, to }) and huts ([x, y, angle_rad])",
     "rename_or_retag": "Map OSM ID -> { name, subtitle (optional), category, floors (optional), height_m (optional), min_height (optional), bottomY (optional), tags (optional list), departments (optional list), color (optional wall hex), roof_color (optional roof hex), roof_style (optional: 'flat' forces a flat parapet roof instead of the category's sloped terracotta eave) }",
     "shift_footprints": "Map OSM ID -> [dx_meters, dz_meters] in local 3D world space (+X East, +Z South / -Z North)",
@@ -1339,5 +1340,17 @@
     ],
     "gates": [{"id": "staff-quarters-steel-gate", "from": [-84.5, -322.2], "to": [-79.6, -327.7]}],
     "huts": [[-254.6, -28.8, -1.0]]
+  },
+  "campus_compound_walls": {
+    "runs": [
+      {"id": "campus-boundary-1", "kind": "boundary", "path": [[-675.6, 381.7], [-756.0, 333.5]]},
+      {"id": "campus-boundary-2", "kind": "boundary", "path": [[-756.0, 66.7], [-635.5, 96.7], [-626.3, 17.0], [-613.4, -83.9], [-668.5, -95.6], [-724.7, -111.2], [-727.5, -129.6], [-756.0, -131.9]]},
+      {"id": "campus-boundary-3", "kind": "boundary", "path": [[-756.0, -236.4], [-720.6, -237.7], [-719.9, -214.4], [-660.3, -217.6], [-594.6, -219.9], [-593.0, -152.5], [-451.2, -143.7]]},
+      {"id": "campus-boundary-4", "kind": "boundary", "path": [[-420.4, -141.9], [-272.2, -132.7]]},
+      {"id": "campus-boundary-5", "kind": "boundary", "path": [[-265.6, -330.7], [-265.6, -395.6], [-214.7, -398.2], [-196.9, -398.4]]},
+      {"id": "campus-boundary-6", "kind": "boundary", "path": [[411.8, -346.5], [422.1, -338.4], [457.3, -303.2], [487.8, -265.6], [584.4, -127.5]]},
+      {"id": "campus-boundary-7", "kind": "boundary", "path": [[404.8, 326.9], [404.0, 333.0], [396.6, 361.8], [434.1, 446.2], [436.4, 528.3], [431.7, 669.1], [403.7, 736.0]]},
+      {"id": "campus-boundary-8", "kind": "boundary", "path": [[70.7, 736.0], [44.5, 733.6], [2.3, 727.7], [-28.2, 725.3], [-44.4, 723.0], [-330.6, 699.5], [-323.7, 509.6], [-476.7, 501.4], [-675.6, 381.7]]}
+    ]
   }
 }
