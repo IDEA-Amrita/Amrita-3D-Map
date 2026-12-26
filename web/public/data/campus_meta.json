@@ -67,7 +67,10 @@
         "building": "university",
         "name": "Academic Block 1 - School of Engineering"
       },
-      "nearestNodeId": 869
+      "nearestNodeId": 869,
+      "entranceNodeIds": [
+        980
+      ]
     },
     {
       "id": "way/380702789",
@@ -106,7 +109,10 @@
           "rawCategory": "college_university"
         }
       ],
-      "nearestNodeId": 63
+      "nearestNodeId": 63,
+      "entranceNodeIds": [
+        611
+      ]
     },
     {
       "id": "way/380829415",

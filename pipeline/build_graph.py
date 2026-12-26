@@ -113,6 +113,19 @@ def _add_footbridge_line(lines: list[LineString], bridge: footbridges.Footbridge
     lines.append(LineString(deck_xz))
 
 
+def _add_entrance_drive(lines: list[LineString], drive: list[list[float]]) -> None:
+    """Add a short walkable link at a building's door. Its two ends are moved onto the nearest existing path
+    vertex (within 2 m) so that they are sure to join it. Walking data only: nothing is modelled for it."""
+    pts = [config.latlon_to_local_xz(float(lat), float(lon)) for lat, lon in drive]
+    vertices = [c for line in lines for c in line.coords]
+    for end in (0, -1):
+        x, z = pts[end]
+        nearest = min(vertices, key=lambda c: math.hypot(c[0] - x, c[1] - z))
+        if math.hypot(nearest[0] - x, nearest[1] - z) <= 2.0:
+            pts[end] = (nearest[0], nearest[1])
+    lines.append(LineString(pts))
+
+
 def tobler_speed_mps(slope: float) -> float:
     """Tobler's hiking function speed in m/s for grade slope = dh / dx."""
     speed_kmh = TOBLER_FLAT_MAX_KMH * math.exp(-3.5 * abs(slope + 0.05))
@@ -257,6 +270,11 @@ def main() -> None:
         for line in _extract_lines(clipped):
             walkable_lines.append(line)
 
+    entrances = overrides.get("building_entrances") or {}
+    for entrance in entrances.values():
+        if entrance.get("drive"):
+            _add_entrance_drive(walkable_lines, entrance["drive"])
+
     bridges = footbridges.load_footbridges(overrides)
     for bridge in bridges:
         _add_footbridge_line(walkable_lines, bridge)
@@ -398,6 +416,13 @@ def main() -> None:
                 best_d2 = d2
                 best_id = nid
         b["nearestNodeId"] = best_id
+        entrance = entrances.get(b["id"])
+        if entrance:
+            ex, ez = config.latlon_to_local_xz(*entrance["door"])
+            door_id = min(range(len(nodes)), key=lambda n: math.hypot(nodes[n][0] - ex, nodes[n][2] - ez))
+            b["entranceNodeIds"] = [door_id]
+        else:
+            b.pop("entranceNodeIds", None)
         d = math.sqrt(best_d2)
         snap_dists.append(d)
         if b.get("isNamed"):
