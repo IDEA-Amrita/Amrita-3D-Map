@@ -436,7 +436,7 @@ def automotive_hall(
 
 def _automotive_entrance(bm: bmesh.types.BMesh, col: Any, terrain: Any, offset_xyz: tuple[float, float, float],
                          cx: float, cy: float, hy: float, rot: float, z_court: float) -> None:
-    """Paver access road from Fabrication Workshop Rd to the forecourt, stone walls and the AARTC sign."""
+    """Paver access road from Fabrication Workshop Rd to the forecourt, and the AARTC sign."""
     from .vasishta_hero import _FONT
 
     ox, oy, oz = offset_xyz
@@ -475,17 +475,6 @@ def _automotive_entrance(bm: bmesh.types.BMesh, col: Any, terrain: Any, offset_x
                 add_quad_vc(bm, col, p1, p0, q0, q1, edge)
             else:
                 add_quad_vc(bm, col, p0, p1, q1, q0, edge)
-
-    # low grey stone compound walls either side of the mouth, along the road, with short returns up the drive
-    stone, cap = _rgba(AUTO_STONE), _rgba(AUTO_STONE_CAP)
-    vw = AUTO_ROAD_Y + 1.6
-    for sgn in (-1.0, 1.0):
-        ue = AUTO_ACCESS_X + sgn * (AUTO_ACCESS_HW + 0.5)
-        um = ue + sgn * AUTO_WALL_LEN / 2
-        zg = min(ground(ue, vw), ground(ue + sgn * AUTO_WALL_LEN, vw))
-        box(um, vw, zg - 0.5, zg + AUTO_WALL_H, AUTO_WALL_LEN / 2, 0.22, stone, cap)
-        zr2 = min(ground(ue, vw), ground(ue, vw + 5.0))
-        box(ue, vw + 2.5, zr2 - 0.5, zr2 + AUTO_WALL_H, 0.22, 2.5, stone, cap)
 
     # sign post on the west corner: red AARTC board with an up arrow, PROJECT OFFICE board under it
     su, sv = AUTO_ACCESS_X - AUTO_ACCESS_HW - 1.6, AUTO_ROAD_Y + 0.9
