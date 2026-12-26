@@ -1,12 +1,9 @@
-"""Modular hero: cream compound walls with a terracotta coping along the campus boundary and round the hostels (owner's request).
+"""Modular hero: cream compound walls with a terracotta coping round the hostels (owner's request).
 
-Runs are listed in `overrides.json` under `campus_compound_walls` (local metres, x east, y north):
-
-* `boundary`: the OSM campus boundary (way/128964693) inside the map, left out wherever a wall already stands
-  (village road, railway, main gate, guest house, Bhrigu) or a building, road or footpath is in the way.
-* `hostel`: a compound round each hostel (Agasthya + Gauthama + Mess, Vasishta, Gargi with its basketball court,
-  Maitheyi, Yagnavalkya, the Annexe, Nachiketas, Vyasa Maharishi), squared to the building about 8-12 m out from
-  it and open where the roads and paths come in.
+Runs are listed in `overrides.json` under `campus_compound_walls` (local metres, x east, y north): a compound
+round each hostel (Agasthya + Gauthama + Mess, Vasishta, Gargi with its basketball court, Maitheyi,
+Yagnavalkya, the Annexe, Nachiketas, Vyasa Maharishi), squared to the building about 8-12 m out from it and open
+where the roads and paths come in. The line round the campus as a whole is `zzz_perimeter.py`.
 
 The look follows the railway wall at the main gate in the campus colours: a dark stone plinth, a 2.3 m cream
 (#EFE8DC) body, a terracotta (#C27856) coping, and cream piers with terracotta tops every 24 m. Every piece
@@ -57,14 +54,14 @@ def build_hero(context: dict[str, Any]) -> None:
     kit = _Kit(bm, bm.loops.layers.color.get("Color") or bm.loops.layers.color.new("Color"), context["terrain"])
 
     clear_lines: list[tuple[list[Point], float]] = []
-    built = {"boundary": 0.0, "hostel": 0.0}
+    built = 0.0
     for run in runs:
         path = [(float(x), float(y)) for x, y in run["path"]]
         if len(path) < 2 or _length(path) < 3.0:
             continue
         _wall(kit, path)
         clear_lines.append((path, TREE_CLEAR_M))
-        built[run.get("kind", "hostel")] = built.get(run.get("kind", "hostel"), 0.0) + _length(path)
+        built += _length(path)
 
     bm.normal_update()
     bm.to_mesh(host.data)
@@ -74,8 +71,7 @@ def build_hero(context: dict[str, Any]) -> None:
     far = -1.0e5  # an empty zone far off the map: only its clear lines matter
     context["tree_zones"].append({"ring": [(far, far), (far + 1.0, far), (far, far + 1.0)], "trees": [],
                                   "clear_lines": clear_lines})
-    print(f"  Campus compound walls: {built['boundary']:.0f} m on the boundary, "
-          f"{built['hostel']:.0f} m round the hostels, {len(runs)} runs")
+    print(f"  Campus compound walls: {built:.0f} m round the hostels, {len(runs)} runs")
 
 
 def _wall(kit: _Kit, path: list[Point]) -> None:
