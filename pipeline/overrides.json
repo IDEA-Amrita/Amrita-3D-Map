@@ -1,4 +1,11 @@
 {
+  "tree_thinning": [
+    {
+      "name": "Around the west workshops and their road",
+      "keep": 0.4,
+      "ring": [[-800, 95], [-380, 95], [-380, 400], [-800, 400]]
+    }
+  ],
   "pool_greening": {
     "tree_spacing_m": 9.5,
     "pavement_ring": [[-161.4, 467.9], [-132.1, 471.5], [-119.2, 469.1], [-117.3, 456.0], [-123.6, 443.6], [-132.6, 430.2], [-139.3, 413.9], [-146.0, 398.5], [-146.4, 389.5], [-141.5, 384.4], [-146.6, 379.0], [-147.3, 368.5], [-152.4, 367.1], [-155.3, 390.1], [-157.6, 414.3], [-159.9, 447.1]],
@@ -765,6 +772,17 @@
     }
   },
   "custom_roads": [
+    {
+      "id": "road/fabrication-workshop-approach",
+      "name": "Fabrication Workshop Approach",
+      "subtype": "unclassified",
+      "points": [
+        [10.9044203, 76.8951771],
+        [10.904586, 76.895184],
+        [10.904766, 76.895239],
+        [10.90491, 76.895358]
+      ]
+    },
     {
       "id": "road/south-entrance-walk",
       "name": "Main Entrance to Main Gate Walk (across the railway)",

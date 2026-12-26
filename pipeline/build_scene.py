@@ -9,6 +9,7 @@ import random
 import re
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -4468,6 +4469,18 @@ def main() -> None:
     print(f"Cleared {before - len(trees)} trees off the railway tracks")
     trees = [t for t in trees if not any(
         x0 < t[0] < x1 and y0 < -t[2] < y1 for x0, y0, x1, y1 in hero_ctx["tree_clear_rects"])]
+    # thin the planting where overrides.json "tree_thinning" asks for it, leaving the AB-3 planting as it is.
+    # Keyed on each tree's position, so no random stream moves and trees elsewhere stay put.
+    spared = (overrides.get("pool_greening") or {}).get("planting_rings") or []
+    for zone in overrides.get("tree_thinning") or []:
+        before = len(trees)
+        trees = [
+            t for t in trees
+            if not terrain_utils.point_in_ring_2d(t[0], -t[2], zone["ring"])
+            or any(terrain_utils.point_in_ring_2d(t[0], -t[2], ring) for ring in spared)
+            or zlib.crc32(f"{t[0]},{t[2]}".encode()) % 100 < zone["keep"] * 100
+        ]
+        print(f"Thinned {before - len(trees)} trees: {zone['name']}")
 
     config.CAMPUS_GLB_PATH.parent.mkdir(parents=True, exist_ok=True)
     config.CAMPUS_META_PATH.parent.mkdir(parents=True, exist_ok=True)

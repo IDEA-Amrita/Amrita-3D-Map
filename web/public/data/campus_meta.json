@@ -29,9 +29,9 @@
     "namedBuildings": 57,
     "bridges": 2,
     "inspectables": 110,
-    "trees": 5582,
-    "palms": 725,
-    "canopy": 4607,
+    "trees": 5064,
+    "palms": 656,
+    "canopy": 4158,
     "overtureBuildings": 28,
     "overturePlaces": 17,
     "unmatchedPois": 2
@@ -67,9 +67,9 @@
         "building": "university",
         "name": "Academic Block 1 - School of Engineering"
       },
-      "nearestNodeId": 869,
+      "nearestNodeId": 875,
       "entranceNodeIds": [
-        980
+        986
       ]
     },
     {
@@ -189,7 +189,7 @@
       ],
       "rawTags": {},
       "subtitle": "Amrita School of Artificial Intelligence",
-      "nearestNodeId": 809
+      "nearestNodeId": 815
     },
     {
       "id": "way/1256941484",
@@ -294,7 +294,7 @@
         "building": "university"
       },
       "subtitle": "Department of Aerospace Engineering — Aircraft Training Hangar (MiG-23 & Kamov-25)",
-      "nearestNodeId": 788
+      "nearestNodeId": 794
     },
     {
       "id": "way/380829422",
@@ -438,7 +438,7 @@
         "religion": "hindu"
       },
       "subtitle": "Campus Temple Shrine & Prayer Courtyard",
-      "nearestNodeId": 944
+      "nearestNodeId": 950
     },
     {
       "id": "way/380829419",
@@ -506,7 +506,7 @@
         "tourism": "guest_house"
       },
       "subtitle": "University Guest House, Rotunda Lobby, Conference Suites & Terraced Garden",
-      "nearestNodeId": 979
+      "nearestNodeId": 985
     },
     {
       "id": "overture/db73729f-7f9",
@@ -643,7 +643,7 @@
         "building": "university"
       },
       "subtitle": "Student Activity Center, Parcel Pickup Zone & Car Park Precinct",
-      "nearestNodeId": 966
+      "nearestNodeId": 972
     },
     {
       "id": "way/380829426",
@@ -709,7 +709,7 @@
         "overture_id": "5d5587c9-1c13-43d5-aa0d-bb46bfcdd6ac"
       },
       "subtitle": "Ashram Store & Utility Cottage along Store Shortcut",
-      "nearestNodeId": 953
+      "nearestNodeId": 959
     },
     {
       "id": "way/546394566",
@@ -743,7 +743,7 @@
         "building": "residential"
       },
       "subtitle": "Mata Amritanandamayi Math — Amrita Ashram Office & Quarters",
-      "nearestNodeId": 938
+      "nearestNodeId": 944
     },
     {
       "id": "way/546394567",
@@ -776,7 +776,7 @@
         "building": "residential"
       },
       "subtitle": "Amrita Ashram Staff Quarters & Two-Wheeler Shed",
-      "nearestNodeId": 940
+      "nearestNodeId": 946
     },
     {
       "id": "custom/bhrigu-bhavanam",
@@ -805,7 +805,7 @@
       ],
       "rawTags": {},
       "subtitle": "Boys hostel north of Kashyapa Bhavanam",
-      "nearestNodeId": 774
+      "nearestNodeId": 780
     },
     {
       "id": "way/380702809",
@@ -957,7 +957,7 @@
           "rawCategory": "medical_supply_store"
         }
       ],
-      "nearestNodeId": 891
+      "nearestNodeId": 897
     },
     {
       "id": "way/380829757",
@@ -1052,7 +1052,7 @@
         "building": "university",
         "name": "Fabrication workshop"
       },
-      "nearestNodeId": 338
+      "nearestNodeId": 754
     },
     {
       "id": "way/380702791",
@@ -1219,7 +1219,7 @@
         "name": "IT Canteen"
       },
       "subtitle": "AB-2 IT Canteen: single-storey dining hall with garden seating",
-      "nearestNodeId": 821
+      "nearestNodeId": 827
     },
     {
       "id": "way/380829429",
@@ -1323,7 +1323,7 @@
         "building": "university"
       },
       "subtitle": "1-Floor Machine Shop & Production Sheds",
-      "nearestNodeId": 896
+      "nearestNodeId": 902
     },
     {
       "id": "way/546394562",
@@ -1463,7 +1463,7 @@
         "tourism": "hostel"
       },
       "subtitle": "UG girls' hostel",
-      "nearestNodeId": 860
+      "nearestNodeId": 866
     },
     {
       "id": "way/380925368",
@@ -1692,7 +1692,7 @@
         "overture_id": "92ed51bd-ee03-4a55-bd37-155b9a647a92"
       },
       "subtitle": "Campus Ambulance Yard & Stores Parking Shed",
-      "nearestNodeId": 955
+      "nearestNodeId": 961
     },
     {
       "id": "way/380829425",
@@ -1852,7 +1852,7 @@
       "rawTags": {
         "hero": "hero/south-entrance"
       },
-      "nearestNodeId": 758
+      "nearestNodeId": 764
     },
     {
       "id": "hero/security-office",
