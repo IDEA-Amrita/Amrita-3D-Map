@@ -98,7 +98,7 @@ EXTEND_MOUNTAIN_M = (60.0, 140.0, 240.0, 380.0, 540.0, 740.0, 980.0, 1250.0)
 GARDEN_PALM_SHADE, GARDEN_TREE_SHADE = 5, 4  # light greens in the web viewer's tree palettes
 TARGET_TREE_COUNT = 2800
 MIN_TREE_COUNT = 2520
-MAX_TREE_COUNT = 6400  # headroom above the scatter target for hand-placed site trees and hero tree zones
+MAX_TREE_COUNT = 10000  # headroom for hand-placed site trees, hero tree zones and the woodland fill
 
 # Amrita South Indian institutional maquette palette (sRGB hex, sampled from reference photos)
 PALETTE: dict[str, str] = {
@@ -3808,6 +3808,7 @@ def generate_trees_data(
     hand_tree_spots: list[tuple[float, float, int, tuple[float, float]]] | None = None,
     tree_zones: list[dict[str, Any]] | None = None,
     infill_tree_spots: list[tuple[float, float, int, float, int]] | None = None,
+    woodland_fill: dict[str, Any] | None = None,
 ) -> list[list[Any]]:
     """Generate 2,500+ Ettimadai palm (type=0) & canopy (type=1) instances in trees.json.
 
@@ -4247,6 +4248,25 @@ def generate_trees_data(
         if len(placed) < MAX_TREE_COUNT and all(math.hypot(t[0] - gx, t[2] - gz) >= 4.5 for t in placed):
             placed.append([round(gx, 1), round(gy, 1), round(gz, 1), scale, round((px + py) % 6.28, 2), ttype, shade])
 
+    # open ground that overrides.json "woodland_fill" asks to plant: last, with its own random stream,
+    # so no tree placed above moves
+    if woodland_fill:
+        rng = random.Random(11)
+        step = float(woodland_fill["spacing_m"])
+        for ring in woodland_fill["rings"]:
+            x0, y0, x1, y1 = bbox_of_ring(ring)
+            y = y0
+            while y <= y1:
+                x = x0
+                while x <= x1:
+                    px, py = x + rng.uniform(-0.4, 0.4) * step, y + rng.uniform(-0.4, 0.4) * step
+                    ttype = 0 if rng.random() < 0.08 else 1
+                    if point_in_polygon(px, py, [ring]) and _is_clear(
+                            px, py, min_tree_spacing=0.65 * step, avoid_courtyards=True):
+                        _place(px, py, ttype, (1.1, 1.6))
+                    x += step
+                y += step
+
     return placed[:MAX_TREE_COUNT]
 
 def _import_manual_hero_glbs(hero_models_dir: Path, terrain: TerrainSurface) -> int:
@@ -4459,6 +4479,7 @@ def main() -> None:
         hand_tree_spots=hero_ctx["hand_tree_spots"],
         tree_zones=hero_ctx["tree_zones"],
         infill_tree_spots=hero_ctx["infill_tree_spots"],
+        woodland_fill=overrides.get("woodland_fill"),
     )
     # hand-placed and zone trees skip the scatter's railway test, so clear the tracks once more at the end
     before = len(trees)
