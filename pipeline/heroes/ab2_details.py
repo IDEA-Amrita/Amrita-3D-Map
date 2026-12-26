@@ -21,6 +21,7 @@ from hero_models import ab2_hero
 from hero_models.facade_kit import Kit, Rect, along_segment, color
 from hero_models.geom_helpers import as_seen, srgb_hex_to_linear_rgba
 from hero_models.lettering import draw_text
+from water_colours import WATER_HEX
 
 CORAL, BLACK = "#E0A78D", "#141519"
 PAVED_LIFT_M, AVENUE_LIFT_M = 0.25, 0.33
@@ -260,7 +261,7 @@ def _pool(site: _Site, u: float, v: float, radius: float) -> None:
         site.kit.quad([(*outer[i], z - 0.1), (*outer[j], z - 0.1), (*outer[j], z + 0.44), (*outer[i], z + 0.44)], gold)
         site.kit.quad([(*outer[i], z + 0.44), (*outer[j], z + 0.44), (*inner[j], z + 0.44), (*inner[i], z + 0.44)], lip)
         site.kit.quad([(*inner[j], z + 0.2), (*inner[i], z + 0.2), (*inner[i], z + 0.44), (*inner[j], z + 0.44)], gold)
-        site.kit.tri([(u, v, z + 0.3), (*inner[i], z + 0.3), (*inner[j], z + 0.3)], _c("#5E9184"))
+        site.kit.tri([(u, v, z + 0.3), (*inner[i], z + 0.3), (*inner[j], z + 0.3)], _c(WATER_HEX["stream"]))
     site.clear((u - radius - 1.0, u + radius + 1.0, v - radius - 1.0, v + radius + 1.0))
 
 
@@ -282,7 +283,6 @@ def _front_garden(site: _Site) -> None:
         u0 = -25.0 + k * 4.0
         z = site.z(u0 + 2.0, -60.3)
         site.box((u0, u0 + 3.7, -60.5, -60.1), z - 0.2, z + 0.55, "#77726A", "#96918A")
-        site.shrub(u0 + 1.8, -59.3, site.z(u0 + 1.8, -59.3), 0.45)
     for u in (-22.0, -17.0, -12.0, -7.0, -2.0):
         site.bench(u, -54.6, site.z(u, -54.6), along_u=True)
     for u, v in ((-25.5, -56.5), (-4.5, -56.5), (-47.0, -74.5), (-28.0, -74.5), (41.0, -19.5), (59.0, -19.5)):
@@ -320,14 +320,16 @@ def _corridor_foot(site: _Site) -> None:
 
 
 def _west_gate(site: _Site) -> None:
-    """Satellite dish beside AB-2's west end and the No Entry board on the front road."""
-    u, v = -92.3, -54.0
+    """Satellite dish in front of AB-2's west end and the No Entry board on the front road."""
+    u, v = -85.5, -55.5
     z = site.z(u, v)
-    site.box((u - 0.28, u + 0.28, v - 0.28, v + 0.28), z - 0.2, z + 3.1, "#B7B8B4")
-    n, radius, depth, tilt = 16, 2.7, 0.75, math.radians(38.0)
-    axis = (0.0, -math.sin(tilt), math.cos(tilt))  # faces up and south
+    n, radius, depth, tilt = 16, 2.9, 0.8, math.radians(24.0)
+    site.kit.quad([(u - 0.45, v - 0.45, z - 0.2), (u + 0.45, v - 0.45, z - 0.2), (u + 0.45, v + 0.45, z - 0.2),
+                   (u - 0.45, v + 0.45, z - 0.2)][::-1], _c("#8E8F8B"))
+    site.box((u - 0.3, u + 0.3, v - 0.3, v + 0.3), z - 0.2, z + 3.0, "#B7B8B4")
+    axis = (0.0, -math.sin(tilt), math.cos(tilt))  # faces up and a little south
     up = (0.0, math.cos(tilt), math.sin(tilt))
-    centre = (u, v - 0.2, z + 3.3)
+    centre = (u, v - 0.1, z + 3.7)
 
     def point(angle: float, r: float, d: float) -> tuple[float, float, float]:
         cu, cv = r * math.cos(angle), r * math.sin(angle)
@@ -338,12 +340,19 @@ def _west_gate(site: _Site) -> None:
         face = [centre, point(a0, radius, depth), point(a1, radius, depth)]
         site.kit.tri(face, _c("#DEDDD6"))
         site.kit.tri([(a, b - axis[1] * 0.08, c - axis[2] * 0.08) for a, b, c in face[::-1]], _c("#A6A59E"))
-    feed = point(0.0, 0.0, 2.4)
+        lip = [point(a0, radius, depth), point(a1, radius, depth), point(a1, radius + 0.16, depth + 0.06),
+               point(a0, radius + 0.16, depth + 0.06)]
+        site.kit.quad(lip, _c("#B9B8B1"))
+        if i % 2 == 0:  # open struts carrying the dish from the top of its post
+            foot = (u, v, z + 2.6)
+            rim = point(a0, radius * 0.72, depth * 0.5)
+            site.both_sides([rim, (rim[0] + 0.1, rim[1], rim[2]), foot], _c("#D2D1CA"))
+    feed = point(0.0, 0.0, 2.6)
     for angle in (math.radians(90), math.radians(210), math.radians(330)):
         rim = point(angle, radius, depth)
         site.both_sides([rim, (rim[0] + 0.09, rim[1], rim[2]), feed], _c("#8E908C"))
-    site.box((feed[0] - 0.18, feed[0] + 0.18, feed[1] - 0.18, feed[1] + 0.18), feed[2] - 0.18, feed[2] + 0.18, "#C9CAC6")
-    site.clear((u - 3.2, u + 3.2, v - 3.2, v + 3.2))
+    site.box((feed[0] - 0.2, feed[0] + 0.2, feed[1] - 0.2, feed[1] + 0.2), feed[2] - 0.2, feed[2] + 0.2, "#C9CAC6")
+    site.clear((u - 3.0, u + 3.0, v - 3.0, v + 3.0))
 
     z = site.z(-93.5, -61.0)
     for du in (-0.9, 0.9):

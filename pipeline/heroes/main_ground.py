@@ -1,33 +1,12 @@
 """Modular Hero landmark for Amrita Main Sports Ground (`way/528938316`, "Main Playground")
 and the facing East Aerospace / Mechanical Lab Precinct (`Play Ground Rd`).
 
-Calibrated against:
-- `pipeline/refs/main_ground_sat.jpg` (Esri World Imagery)
-- Google Maps 2026 satellite & place pins (`Amrita FootBall Ground`, `Oushadha vanam`,
-  `Aerospace Hanger`, `LAB2 MECHANICAL`, `Physical Education & Gym`)
-- `pipeline/refs/main_ground_irl.jpg` (Google Maps eye-level ground view looking NW)
-- `pipeline/refs/main_ground_gallery_irl.png` & `pipeline/refs/aerospace_labs_irl.png`
-  (Vamsi Uppuluri walkthrough frames `26:12-29:35`)
+Surveyed from the owner's photos and video of 21 Dec 2026 and Google satellite view: track, goals and bare
+earth are where the satellite shows them; the stands and walls are in `_main_ground_stands.py` and the south
+side (pavilion, fence) in `main_ground_pavilion.py`. Colours are the dry season of the photos.
 
-Generates:
-1. Sunken natural turf + red-earth playing bowl (`MAIN_GROUND_BOWL_RING`), clipped cleanly along
-   the NW `Oushadha vanam` diagonal hillside (~3.1 m below East/North Play Ground Rd).
-2. Satellite-calibrated 400 m red-earth athletics track + NW 100 m sprint chute, white chalk
-   lanes, long jump runway & sand pit, regulation football pitch with twin full goals + two
-   cross-pitch training goals, West cricket square + NW practice nets, NW square awards podium,
-   and NW lattice floodlight/mast tower.
-3. East Descending Embankment: 8-tier white stepped spectator gallery with four terracotta
-   stair aisles, SE stone-masonry retaining wing + stepped access entrance, crest parapet wall,
-   NE team dugout, shaded red-earth top promenade with 8 concrete spectator benches & plinth
-   lamps, concrete slab sidewalk along Play Ground Rd, SE chain-link ball-stop fence + directional
-   signboards.
-4. North Descending Embankment: 5-tier stepped pale concrete spectator/retaining gallery with 2
-   stair flights and crest parapet/walkway along North Play Ground Rd.
-5. South side: see `main_ground_pavilion.py`.
-6. East Labs Precinct Frontage & Trees: paved concrete & terracotta-tiled forecourts linking Play
-   Ground Rd east curb cleanly to Aerospace Hangar, Lab 2 Mechanical, and South Block, slender
-   pale-teal rear covered shed, plus dense `Oushadha vanam`, East promenade, East Lab frontage,
-   and South Ashoka shade trees (`0` GLB tris via `trees.json`).
+Generates the sunken turf and red-earth bowl, the athletics track with its north-west sprint chute, the two
+football pitches' goals and the handball goals, the East labs frontage and the trees around the ground.
 """
 
 from __future__ import annotations
@@ -38,9 +17,9 @@ from typing import Any
 import bmesh
 
 import terrain_utils
+from heroes import _main_ground_stands
 from hero_models.geom_helpers import (
     add_box_vc,
-    add_cylinder_vc,
     add_gabled_roof_vc,
     add_quad_vc,
     add_tri_vc,
@@ -57,30 +36,37 @@ def _seen(hex_color: str) -> Any:
     return srgb_hex_to_linear_rgba(as_seen(hex_color))
 
 
-# Satellite-calibrated sunken track geometry (Blender XY meters)
-TRACK_CENTER_X = 307.2
-TRACK_CENTER_Y = 10.0
-TRACK_ROT_RAD = 0.1187  # 6.8 deg CCW (long axis NNW-SSE)
-TRACK_HALF_STRAIGHT = 38.5
-TRACK_INNER_RADIUS = 43.5
-TRACK_WIDTH = 10.5
-TRACK_OUTER_RADIUS = TRACK_INNER_RADIUS + TRACK_WIDTH  # 54.0 m
+# Track centre and long axis: the ground's own frame (see `terrain_utils.MG_*`)
+TRACK_CENTER_X, TRACK_CENTER_Y = terrain_utils.MG_ORIGIN
+TRACK_ROT_RAD = terrain_utils.MG_ROT_RAD
 
-PITCH_HALF_W = 32.5
-PITCH_HALF_L = 54.0
+# The oval, traced on Google satellite view: its middle sits a little west and north of the frame origin
+OVAL_U, OVAL_V = -2.0, 4.5
+TRACK_HALF_STRAIGHT = 40.9
+TRACK_INNER_RADIUS = 41.5
+TRACK_WIDTH = 8.5
+TRACK_OUTER_RADIUS = TRACK_INNER_RADIUS + TRACK_WIDTH
+CHUTE_END_V = 101.0
 
-CRICKET_PITCH_U = -102.0
-CRICKET_PITCH_V = -50.0
+# Goals, world (x, y) from satellite view
+PITCH_GOALS = ((299.8, 59.0), (312.5, -38.8))  # inside the track
+WEST_GOALS = ((213.0, 3.3), (223.6, -97.0))
+HANDBALL_GOALS = ((232.0, 16.7), (243.0, -19.0))
 
-APRON_EAST_U = TRACK_OUTER_RADIUS + 2.0
+# Bare red earth: (x, y, half width, half length)
+EARTH_PATCHES = (
+    (291.0, -16.0, 15.0, 9.0), (301.0, 38.0, 21.0, 10.0), (293.0, 76.0, 16.0, 10.0), (223.5, -47.0, 3.0, 19.0),
+    (241.0, 3.0, 8.0, 17.0), (250.0, 80.0, 13.0, 21.0), (224.0, -92.0, 7.0, 5.0), (207.0, -60.0, 6.0, 14.0),
+    (368.0, -72.0, 2.5, 7.0), (300.0, -80.5, 36.0, 1.6),
+)
 
 # Flat markings sit on a 5 cm ladder above the turf. Draco quantises GROUND_MainSports (~275 m across) to a
 # ~3.3 cm grid, and layers closer than one grid step collapse onto the same height and z-fight ("blink")
 # while the camera moves; they also need a few cm of depth-buffer separation at overview distances.
 # Keep the ladder steps above the grid step (object extent / 8191) if this object grows.
-#   LAYER_1: wear patches, cricket run-up, practice-net strips, sprint chute
-#   LAYER_2: track, football lines, cricket pitch, long-jump runway (all over LAYER_1 or turf)
-#   LAYER_3: track lanes, cricket creases, sand pit (over LAYER_2)
+#   LAYER_1: bare earth
+#   LAYER_2: track and sprint chute
+#   LAYER_3: chalk lanes
 LAYER_1 = 0.05
 LAYER_2 = 0.10
 LAYER_3 = 0.15
@@ -101,10 +87,10 @@ def _stadium_curve_points(radius: float, arc_segs: int = 14) -> list[tuple[float
     pts: list[tuple[float, float]] = []
     for i in range(arc_segs + 1):
         ang = math.pi * i / arc_segs
-        pts.append((radius * math.cos(ang), TRACK_HALF_STRAIGHT + radius * math.sin(ang)))
+        pts.append((OVAL_U + radius * math.cos(ang), OVAL_V + TRACK_HALF_STRAIGHT + radius * math.sin(ang)))
     for i in range(arc_segs + 1):
         ang = math.pi + math.pi * i / arc_segs
-        pts.append((radius * math.cos(ang), -TRACK_HALF_STRAIGHT + radius * math.sin(ang)))
+        pts.append((OVAL_U + radius * math.cos(ang), OVAL_V - TRACK_HALF_STRAIGHT + radius * math.sin(ang)))
     return pts
 
 
@@ -129,7 +115,7 @@ def _make_vertex_color_material(name: str, roughness: float = 0.88) -> Any:
     return mat
 
 
-def _make_fence_material(name: str = "MAT_MainGroundFence", hex_col: str = "#55685A", alpha: float = 0.36) -> Any:
+def _make_fence_material(name: str = "MAT_MainGroundFence", hex_col: str = "#8A857C", alpha: float = 0.22) -> Any:
     import bpy
 
     existing = bpy.data.materials.get(name)
@@ -161,18 +147,19 @@ def _lerp_rgba(
 
 
 def _grass_color_at(wx: float, wy: float) -> tuple[float, float, float, float]:
-    c_apron = _seen("#A09A5C")
-    c_apron_warm = _seen("#B5A468")
-    c_apron_deep = _seen("#87904F")
-    c_infield = _seen("#A79F5F")
-    c_infield_earth = _seen("#B7A06C")
-    c_outer_blend = _seen("#7E8E4A")
+    c_apron = _seen("#978D55")
+    c_warm = _seen("#A9975F")
+    c_deep = _seen("#7F8149")
+    c_infield = _seen("#96905A")
+    c_infield_earth = _seen("#A89464")
+    c_outer_blend = _seen("#6F7C42")
 
     wave = 0.5 + 0.5 * math.sin(wx * 0.045 + 0.6) * math.cos(wy * 0.042 - 0.3)
-    col = _lerp_rgba(c_apron_deep, c_apron_warm, wave)
+    col = _lerp_rgba(c_deep, c_warm, wave)
     col = _lerp_rgba(col, c_apron, 0.35)
 
     u, v = _world_to_local(wx, wy)
+    u, v = u - OVAL_U, v - OVAL_V
     clamped_v = max(-TRACK_HALF_STRAIGHT, min(TRACK_HALF_STRAIGHT, v))
     d_oval = math.hypot(u, v - clamped_v)
     if d_oval < TRACK_INNER_RADIUS:
@@ -180,7 +167,7 @@ def _grass_color_at(wx: float, wy: float) -> tuple[float, float, float, float]:
         mow_band = 0.5 + 0.5 * math.sin(v * 0.24)
         pitch_col = _lerp_rgba(c_infield, c_infield_earth, 0.45 * mow_band)
         col = _lerp_rgba(col, pitch_col, in_t * 0.85)
-    else:
+    elif u < 0.0:
         edge_d = terrain_utils.dist_point_to_ring_2d(wx, wy, terrain_utils.MAIN_GROUND_BOWL_RING)
         if edge_d < 8.5:
             col = _lerp_rgba(c_outer_blend, col, edge_d / 8.5)
@@ -315,7 +302,7 @@ def _add_patch_local(
     ring = []
     for i in range(segs):
         a = 2 * math.pi * i / segs
-        k = 0.78 + 0.22 * math.sin(3.0 * a + cu * 0.37) * math.cos(2.0 * a - cv * 0.23)
+        k = 0.74 + 0.20 * math.sin(3.0 * a + cu * 0.37) * math.cos(2.0 * a - cv * 0.23) + 0.14 * math.sin(5.0 * a + cv)
         ring.append(bm.verts.new((*_local_to_world(cu + k * ru * math.cos(a), cv + k * rv * math.sin(a)), z)))
     for i in range(segs):
         add_tri_vc(bm, col_layer, (c, ring[i], ring[(i + 1) % segs]), rgba)
@@ -414,290 +401,89 @@ def _prism3_post(bm: bmesh.types.BMesh, col_layer: Any, cx: float, cy: float, z0
         add_quad_vc(bm, col_layer, b[i], b[j], t[j], t[i], rgba)
 
 
-def _build_cricket_and_nets(
-    bm: bmesh.types.BMesh,
-    col_layer: Any,
-    z_top: float,
-    panel_segs: list[tuple[tuple[float, float], tuple[float, float], float, float]],
+def _add_handball_goal(
+    bm: bmesh.types.BMesh, col_layer: Any, centre: tuple[float, float], facing: tuple[float, float], z: float
 ) -> None:
-    """West cricket square + NW practice net bays (`main_ground_sat.jpg`)."""
-    c_runup = srgb_hex_to_linear_rgba("#B9875C")
-    c_pitch = srgb_hex_to_linear_rgba("#CFA77A")
-    c_crease = srgb_hex_to_linear_rgba("#F2EEE4")
-    c_stump = srgb_hex_to_linear_rgba("#E9D9B4")
-    c_net_strip = srgb_hex_to_linear_rgba("#B8B4A8")
-    c_post = srgb_hex_to_linear_rgba("#2B5536")
-
-    cu, cv = CRICKET_PITCH_U, CRICKET_PITCH_V
-    _add_rect_local(bm, col_layer, cu, cv, 2.0, 16.0, z_top + LAYER_1, c_runup)
-    _add_rect_local(bm, col_layer, cu, cv, 1.53, 10.06, z_top + LAYER_2, c_pitch)
-    zc = z_top + LAYER_3
-    for sgn in (-1.0, 1.0):
-        bowl_v = cv + sgn * 10.06
-        pop_v = cv + sgn * (10.06 - 1.22)
-        _add_thin_line_local(bm, col_layer, cu - 1.32, bowl_v, cu + 1.32, bowl_v, 0.08, zc, c_crease)
-        _add_thin_line_local(bm, col_layer, cu - 1.9, pop_v, cu + 1.9, pop_v, 0.08, zc, c_crease)
-        sx, sy = _local_to_world(cu, bowl_v)
-        add_box_vc(bm, col_layer, sx, sy, z_top, z_top + 0.71, 0.115, 0.03, c_stump, c_stump, rot_rad=TRACK_ROT_RAD)
-
-    # 2 enclosed cricket practice net bays along NW margin (~18 m x 6 m, 3.2 m high green mesh)
-    nu0, nv0, nhw, nhl = -98.0, 10.0, 3.2, 8.8
-    _add_rect_local(bm, col_layer, nu0 - 1.5, nv0, 0.85, 7.6, z_top + LAYER_1, c_net_strip)
-    _add_rect_local(bm, col_layer, nu0 + 1.5, nv0, 0.85, 7.6, z_top + LAYER_1, c_net_strip)
-    z0_n, z1_n = z_top, z_top + 3.1
-    wall_pts = [
-        ((nu0 - nhw, nv0 - nhl), (nu0 - nhw, nv0 + nhl)),
-        ((nu0, nv0 - nhl), (nu0, nv0 + nhl)),
-        ((nu0 + nhw, nv0 - nhl), (nu0 + nhw, nv0 + nhl)),
-        ((nu0 - nhw, nv0 + nhl), (nu0 + nhw, nv0 + nhl)),
-    ]
-    for (u0, v0), (u1, v1) in wall_pts:
-        pa, pb = _local_to_world(u0, v0), _local_to_world(u1, v1)
-        for frac in (0.0, 0.5, 1.0):
-            px, py = pa[0] + (pb[0] - pa[0]) * frac, pa[1] + (pb[1] - pa[1]) * frac
-            _prism3_post(bm, col_layer, px, py, z_top - 0.1, z1_n, 0.06, c_post)
-        panel_segs.append((pa, pb, z0_n + 0.05, z1_n))
+    """3 x 2 m goal with red and white posts; `facing` is the world point it looks at."""
+    cx, cy = centre
+    fx, fy = facing[0] - cx, facing[1] - cy
+    length = math.hypot(fx, fy) or 1.0
+    fx, fy = fx / length, fy / length
+    rot = math.atan2(fy, fx) - 0.5 * math.pi
+    red, white = _seen("#C4453A"), _seen("#ECEAE3")
+    for side in (-1.5, 1.5):
+        px, py = cx - fy * side, cy + fx * side
+        for i in range(2):
+            colour = red if i else white
+            add_box_vc(bm, col_layer, px, py, z + i, z + (i + 1), 0.06, 0.06, colour, colour, rot_rad=rot)
+        add_box_vc(bm, col_layer, px - fx, py - fy, z, z + 1.5, 0.04, 0.04, white, white, rot_rad=rot)
+    add_box_vc(bm, col_layer, cx, cy, z + 1.94, z + 2.06, 1.56, 0.06, white, white, rot_rad=rot, emit_bottom=True)
+    add_box_vc(bm, col_layer, cx - fx, cy - fy, z, z + 0.1, 1.54, 0.04, white, white, rot_rad=rot)
 
 
-def _build_east_embankment_and_gallery(
+def _add_lanes(bm: bmesh.types.BMesh, col_layer: Any, z: float, colour: tuple[float, float, float, float]) -> None:
+    """Eight lanes: solid chalk on the straights, broken marks round the bends (as they are chalked now)."""
+    for i in range(9):
+        radius = TRACK_INNER_RADIUS + 0.3 + (TRACK_WIDTH - 0.6) * i / 8
+        for side in (-1.0, 1.0):  # straights
+            u = OVAL_U + side * radius
+            _add_thin_line_local(bm, col_layer, u, OVAL_V - TRACK_HALF_STRAIGHT, u, OVAL_V + TRACK_HALF_STRAIGHT, 0.12, z, colour)
+        solid = i in (0, 8)
+        count = 14 if solid else 16
+        for end in (-1.0, 1.0):  # bends
+            vc = OVAL_V + end * TRACK_HALF_STRAIGHT
+            for k in range(count):
+                a0 = math.pi * k / count
+                a1 = math.pi * (k + (1.0 if solid else 0.55)) / count
+                _add_thin_line_local(
+                    bm, col_layer,
+                    OVAL_U + radius * math.cos(a0), vc + end * radius * math.sin(a0),
+                    OVAL_U + radius * math.cos(a1), vc + end * radius * math.sin(a1),
+                    0.12, z, colour,
+                )
+
+
+def _build_south_fence(
     bm: bmesh.types.BMesh,
     col_layer: Any,
     terrain: Any,
     z_top: float,
     panel_segs: list[tuple[tuple[float, float], tuple[float, float], float, float]],
 ) -> None:
-    """East descending 6-tier white spectator gallery, SE stone steps, promenade, benches, sidewalk & fence."""
-    c_tread = _seen("#E9E5DA")
-    c_riser = _seen("#CFCABD")
-    c_parapet = _seen("#E2DED2")
-    c_stone = _seen("#5B6167")
-    c_earth = _seen("#B08059")
+    """Tall chain-link fence along the south road and on top of the stone slope, and the net cage in the
+    south-east corner."""
+    c_post = srgb_hex_to_linear_rgba("#6A615A")
+
+    def run(a: tuple[float, float], b: tuple[float, float], height: float, step: float = 5.6) -> None:
+        length = math.dist(a, b)
+        count = max(1, round(length / step))
+        pts = [(a[0] + (b[0] - a[0]) * i / count, a[1] + (b[1] - a[1]) * i / count) for i in range(count + 1)]
+        feet = [max(terrain.sample(x, y), z_top) for x, y in pts]
+        for (x, y), z in zip(pts, feet):
+            _prism3_post(bm, col_layer, x, y, z - 0.4, z + height, 0.055, c_post)
+        for (p, q), (za, zb) in zip(zip(pts, pts[1:]), zip(feet, feet[1:])):
+            z = max(za, zb)
+            panel_segs.append((p, q, z + 0.05, z + height))
+            for h in (height * 0.55, height):
+                for a_, b_ in ((p, q), (q, p)):  # a rail is one upright ribbon, seen from either side
+                    add_quad_vc(bm, col_layer, *(bm.verts.new((x, y, z + h + dz)) for (x, y), dz in ((a_, -0.06), (b_, -0.06), (b_, 0.0), (a_, 0.0))), c_post)
+
+    run((214.0, -104.3), (300.0, -100.7), 4.6)
+    run((326.8, -87.4), (370.0, -81.8), 3.4)
+    corners = ((362.6, -71.0), (366.6, -71.5), (368.0, -82.0), (364.0, -81.5))
+    for a, b in zip(corners, corners[1:] + corners[:1]):
+        run(a, b, 2.8, step=3.6)
+
+
+def _build_walk_and_signs(bm: bmesh.types.BMesh, col_layer: Any, terrain: Any) -> None:
+    """Paved walk on the west side of Play Ground Rd and the two direction boards at its south end."""
     c_pave = srgb_hex_to_linear_rgba("#BCB8AF")
-    c_bench = srgb_hex_to_linear_rgba("#E4E0D8")
-    c_bench_leg = srgb_hex_to_linear_rgba("#99948B")
-    c_post = srgb_hex_to_linear_rgba("#6E747B")
-    c_sign_blue = srgb_hex_to_linear_rgba("#24529E")
-    c_sign_red = srgb_hex_to_linear_rgba("#9E342D")
-    c_dugout = srgb_hex_to_linear_rgba("#383E46")
-
-    c_stair, c_stair_riser = _seen("#C17A52"), _seen("#A9623F")
-    v_start, v_end = -56.0, 52.0
-    u_inner = 55.8
-    n_tiers = 8
-    tier_d = 6.18 / n_tiers
-    # Five stands about 20 m long, each cut in two so it follows the promenade's slope
-    stair_half = 0.95
-    aisles = [v_start + (v_end - v_start) * i / 5 for i in range(1, 5)]
-    cuts = [v_start, *(v + d for v in aisles for d in (-stair_half, stair_half)), v_end]
-    bays: list[tuple[float, float, bool]] = []
-    for ci, (c0, c1) in enumerate(zip(cuts, cuts[1:])):
-        if ci % 2:
-            bays.append((c0, c1, True))
-        else:
-            bays += [(c0, (c0 + c1) / 2, False), ((c0 + c1) / 2, c1, False)]
-
-    def _crest_z(vv: float) -> float:
-        wx, wy = _local_to_world(64.5, vv)
-        return max(z_top + 2.75, terrain.sample(wx, wy) + 0.16)
-
-    for va, vb, is_stair in bays:
-        zc_bay = _crest_z(0.5 * (va + vb))
-        step_h = (zc_bay - z_top) / n_tiers
-        if not is_stair:
-            for ti in range(n_tiers):
-                ua = u_inner + ti * tier_d
-                ub = ua + tier_d + 0.04
-                z_lo = z_top + ti * step_h
-                z_hi = z_top + (ti + 1) * step_h
-                pts_r0, pts_r1 = _local_to_world(ua, va), _local_to_world(ua, vb)
-                r0b = bm.verts.new((*pts_r0, z_lo - 0.15))
-                r1b = bm.verts.new((*pts_r1, z_lo - 0.15))
-                r1t = bm.verts.new((*pts_r1, z_hi))
-                r0t = bm.verts.new((*pts_r0, z_hi))
-                add_quad_vc(bm, col_layer, r1b, r0b, r0t, r1t, c_riser)
-
-                pts_t0, pts_t1 = _local_to_world(ub, va), _local_to_world(ub, vb)
-                t0i = bm.verts.new((*pts_r0, z_hi))
-                t1i = bm.verts.new((*pts_r1, z_hi))
-                t1o = bm.verts.new((*pts_t1, z_hi))
-                t0o = bm.verts.new((*pts_t0, z_hi))
-                add_quad_vc(bm, col_layer, t1i, t0i, t0o, t1o, c_tread)
-        else:
-            n_sub = 12
-            sub_h = (zc_bay - z_top) / n_sub
-            sub_d = (n_tiers * tier_d) / n_sub
-            for si in range(n_sub):
-                ua = u_inner + si * sub_d
-                ub = ua + sub_d + 0.03
-                z_lo = z_top + si * sub_h
-                z_hi = z_top + (si + 1) * sub_h
-                pts_r0, pts_r1 = _local_to_world(ua, va), _local_to_world(ua, vb)
-                pts_t0, pts_t1 = _local_to_world(ub, va), _local_to_world(ub, vb)
-                add_quad_vc(
-                    bm, col_layer,
-                    bm.verts.new((*pts_r1, z_lo - 0.15)), bm.verts.new((*pts_r0, z_lo - 0.15)),
-                    bm.verts.new((*pts_r0, z_hi)), bm.verts.new((*pts_r1, z_hi)),
-                    c_stair_riser,
-                )
-                add_quad_vc(
-                    bm, col_layer,
-                    bm.verts.new((*pts_r1, z_hi)), bm.verts.new((*pts_r0, z_hi)),
-                    bm.verts.new((*pts_t0, z_hi)), bm.verts.new((*pts_t1, z_hi)),
-                    c_stair,
-                )
-
-    mv = aisles[1] + 7.0
-    crest = _crest_z(mv)
-    for hw, d0, d1, z0, z1, rgba in (
-        (4.0, 1.6, 6.2, z_top - 0.2, crest + 0.1, c_tread), (1.35, 1.5, 1.6, z_top + 0.5, crest - 0.15, _seen("#4F9FCB")),
-        (0.5, 1.44, 1.5, z_top + 1.0, crest - 0.45, _seen("#6E9A4C")), (0.22, 1.4, 1.44, z_top + 1.3, crest - 0.7, _seen("#D08B3E")),
-    ):
-        wx, wy = _local_to_world(u_inner + (d0 + d1) / 2, mv)
-        add_box_vc(bm, col_layer, wx, wy, z0, z1, (d1 - d0) / 2, hw, rgba, rgba, rot_rad=TRACK_ROT_RAD)
-    wx, wy = _local_to_world(u_inner + 4.0, mv)
-    add_box_vc(bm, col_layer, wx, wy, crest, crest + 8.5, 0.05, 0.05, c_post, c_post, rot_rad=TRACK_ROT_RAD)
-
-    for vend in (v_start, v_end):
-        wx, wy = _local_to_world(u_inner + 3.1, vend)
-        zc_e = _crest_z(vend)
-        add_box_vc(bm, col_layer, wx, wy, z_top - 0.3, zc_e, 3.15, 0.22, c_riser, c_parapet, rot_rad=TRACK_ROT_RAD)
-
-    for pv0, pv1 in ((-76.0, -56.0), (-56.0, 68.0)):
-        n_seg = 4
-        for si in range(n_seg):
-            va = pv0 + (pv1 - pv0) * (si / n_seg)
-            vb = pv0 + (pv1 - pv0) * ((si + 1) / n_seg)
-            vc = 0.5 * (va + vb)
-            hl = 0.5 * (vb - va) + 0.05
-            wx, wy = _local_to_world(62.2, vc)
-            gz = terrain.sample(wx, wy)
-            col_w = c_stone if pv0 < -60.0 else c_parapet
-            add_box_vc(bm, col_layer, wx, wy, gz - 1.2, gz + 0.52, 0.22, hl, col_w, c_parapet, rot_rad=TRACK_ROT_RAD)
-
-    swx, swy = _local_to_world(59.2, -62.5)
-    add_box_vc(bm, col_layer, swx, swy, z_top - 0.3, _crest_z(-62.5) + 0.15, 2.8, 0.35, c_stone, c_parapet, rot_rad=TRACK_ROT_RAD)
-    for si in range(6):
-        ua = 56.0 + si * 1.0
-        step_x, step_y = _local_to_world(ua, -59.0)
-        z_hi = z_top + (si + 1) * ((_crest_z(-59.0) - z_top) / 6.0)
-        add_box_vc(bm, col_layer, step_x, step_y, z_top - 0.3, z_hi, 0.54, 2.8, c_riser, c_tread, rot_rad=TRACK_ROT_RAD)
-
-    earth_pts = [_local_to_world(63.6, vv) for vv in (-80.0, -40.0, 0.0, 40.0, 88.0)]
-    _draped_strip(bm, col_layer, terrain, earth_pts, half_w=1.30, lift=0.14, rgba=c_earth, step_m=12.0)
-
-    # West curb sidewalk along Play Ground Rd `(372.9, 45.3) -> (385.8, -81.5)` (between road curb & promenade)
     sw_pts = [(368.8, 92.0), (369.3, 45.3), (373.3, 6.0), (377.4, -35.0), (381.9, -80.5)]
     _draped_strip(bm, col_layer, terrain, sw_pts, half_w=0.85, lift=0.21, rgba=c_pave, step_m=10.0)
-
-    for bv in (-46.0, -30.0, -14.0, 2.0, 18.0, 34.0, 48.0, 62.0):
-        bx, by = _local_to_world(63.4, bv)
-        gz = terrain.sample(bx, by) + 0.14
-        add_box_vc(bm, col_layer, bx, by, gz + 0.36, gz + 0.48, 0.28, 1.05, c_bench, c_bench, rot_rad=TRACK_ROT_RAD)
-        for dv_l in (-0.75, 0.75):
-            lx, ly = _local_to_world(63.4, bv + dv_l)
-            add_box_vc(bm, col_layer, lx, ly, gz - 0.1, gz + 0.36, 0.22, 0.12, c_bench_leg, c_bench_leg, rot_rad=TRACK_ROT_RAD)
-
-    for lv in (-22.0, 24.0):
-        lx, ly = _local_to_world(64.2, lv)
-        gz = terrain.sample(lx, ly) + 0.14
-        add_box_vc(bm, col_layer, lx, ly, gz - 0.1, gz + 0.55, 0.35, 0.35, c_bench_leg, c_pave, rot_rad=TRACK_ROT_RAD)
-        add_box_vc(bm, col_layer, lx, ly, gz + 0.55, gz + 4.8, 0.06, 0.06, c_post, c_post, rot_rad=TRACK_ROT_RAD)
-
-    fence_pts = [_local_to_world(62.2, vv) for vv in (-84.0, -76.0, -68.0, -61.0, -56.0)]
-    for fa, fb in zip(fence_pts, fence_pts[1:]):
-        z_a = terrain.sample(*fa) + 0.18
-        _prism3_post(bm, col_layer, fa[0], fa[1], z_a - 0.2, z_a + 3.6, 0.055, c_post)
-        panel_segs.append((fa, fb, z_a + 0.1, z_a + 3.55))
-    z_last = terrain.sample(*fence_pts[-1]) + 0.18
-    _prism3_post(bm, col_layer, fence_pts[-1][0], fence_pts[-1][1], z_last - 0.2, z_last + 3.6, 0.055, c_post)
-
-    for sx, sy, srot, scol in (
-        (380.8, -76.2, -0.10, c_sign_blue),
-        (381.6, -80.4, -0.10, c_sign_red),
-    ):
+    for sx, sy, scol in ((380.8, -76.2, "#24529E"), (381.6, -80.4, "#9E342D")):
         gz = terrain.sample(sx, sy) + 0.15
-        add_box_vc(bm, col_layer, sx, sy, gz, gz + 2.2, 0.06, 0.95, scol, scol, rot_rad=srot)
-
-    dx, dy = _local_to_world(55.2, 59.0)
-    add_box_vc(bm, col_layer, dx + 0.6, dy, z_top, z_top + 2.1, 0.14, 3.8, c_dugout, c_dugout, rot_rad=TRACK_ROT_RAD)
-    add_box_vc(bm, col_layer, dx, dy, z_top + 2.1, z_top + 2.32, 1.35, 4.0, c_parapet, c_dugout, rot_rad=TRACK_ROT_RAD)
-    add_box_vc(bm, col_layer, dx, dy, z_top, z_top + 0.48, 0.55, 3.5, c_bench, c_bench, rot_rad=TRACK_ROT_RAD)
-
-
-def _build_north_gallery(bm: bmesh.types.BMesh, col_layer: Any, terrain: Any, z_top: float) -> None:
-    """5-tier stepped pale concrete spectator gallery along North descending embankment."""
-    c_tread = _seen("#E3DFD4")
-    c_riser = _seen("#5B6167")
-    c_parapet = _seen("#E2DED2")
-    c_pave = srgb_hex_to_linear_rgba("#BCB8AF")
-
-    u_start, u_end = -38.0, 44.0
-    v_inner = 94.8
-    n_tiers = 5
-    tier_d = 1.25
-    n_bays = 7
-
-    for bi in range(n_bays):
-        ua = u_start + (u_end - u_start) * (bi / n_bays)
-        ub = u_start + (u_end - u_start) * ((bi + 1) / n_bays)
-        uc = 0.5 * (ua + ub)
-        wx, wy = _local_to_world(uc, v_inner + n_tiers * tier_d + 2.0)
-        zc = max(z_top + 2.55, terrain.sample(wx, wy) + 0.16)
-        is_stair = bi in (1, 5)
-        steps = 10 if is_stair else n_tiers
-        sh = (zc - z_top) / steps
-        sd = (n_tiers * tier_d) / steps
-        for si in range(steps):
-            va = v_inner + si * sd
-            vb = va + sd + 0.04
-            z_lo = z_top + si * sh
-            z_hi = z_top + (si + 1) * sh
-            p0, p1 = _local_to_world(ua, va), _local_to_world(ub, va)
-            q0, q1 = _local_to_world(ua, vb), _local_to_world(ub, vb)
-            add_quad_vc(
-                bm, col_layer,
-                bm.verts.new((*p0, z_lo - 0.15)), bm.verts.new((*p1, z_lo - 0.15)),
-                bm.verts.new((*p1, z_hi)), bm.verts.new((*p0, z_hi)),
-                c_riser,
-            )
-            add_quad_vc(
-                bm, col_layer,
-                bm.verts.new((*p0, z_hi)), bm.verts.new((*p1, z_hi)),
-                bm.verts.new((*q1, z_hi)), bm.verts.new((*q0, z_hi)),
-                c_pave if is_stair else c_tread,
-            )
-
-    px_c, py_c = _local_to_world(3.0, v_inner + n_tiers * tier_d + 0.35)
-    gz_c = max(z_top + 2.4, terrain.sample(px_c, py_c))
-    add_box_vc(bm, col_layer, px_c, py_c, gz_c - 1.2, gz_c + 0.55, 0.5 * (u_end - u_start), 0.22, c_riser, c_parapet, rot_rad=TRACK_ROT_RAD)
-    n_sw = [_local_to_world(uu, v_inner + n_tiers * tier_d + 2.1) for uu in (-42.0, -14.0, 14.0, 48.0)]
-    _draped_strip(bm, col_layer, terrain, n_sw, half_w=1.4, lift=0.20, rgba=c_pave, step_m=10.0)
-
-
-def _build_south_pavilion_and_west_structures(
-    bm: bmesh.types.BMesh,
-    col_layer: Any,
-    terrain: Any,
-    z_top: float,
-) -> None:
-    """Long-jump pit, NW podium & tower (the pavilion and dugouts are in `main_ground_pavilion.py`)."""
-    c_podium = srgb_hex_to_linear_rgba("#C8C3B9")
-    c_col = srgb_hex_to_linear_rgba("#F2EFE8")
-    c_steel = srgb_hex_to_linear_rgba("#6E7780")
-    c_sand = srgb_hex_to_linear_rgba("#DFD0B2")
-    c_runway = srgb_hex_to_linear_rgba("#BC7E55")
-
-    _add_rect_local(bm, col_layer, -58.5, -18.0, 0.7, 13.5, z_top + LAYER_2, c_runway)
-    _add_rect_local(bm, col_layer, -58.5, -34.5, 1.65, 3.8, z_top + LAYER_3, c_sand)  # pit overlaps the runway end
-
-    awx, awy = 232.0, 38.0
-    add_box_vc(bm, col_layer, awx, awy, z_top - 0.1, z_top + 0.55, 2.3, 2.3, c_podium, c_col, rot_rad=TRACK_ROT_RAD)
-    add_box_vc(bm, col_layer, awx, awy, z_top + 0.55, z_top + 6.5, 0.06, 0.06, c_col, c_col, rot_rad=TRACK_ROT_RAD)
-
-    tx, ty = 240.0, 88.0
-    tz0 = max(z_top, terrain.sample(tx, ty)) - 0.4
-    add_cylinder_vc(bm, col_layer, tx, ty, tz0, tz0 + 18.0, 0.65, 0.18, 4, c_steel, c_steel)
-    add_box_vc(bm, col_layer, tx, ty, tz0 + 17.8, tz0 + 18.4, 1.4, 0.14, c_col, c_col, rot_rad=TRACK_ROT_RAD)
+        colour = srgb_hex_to_linear_rgba(scol)
+        add_box_vc(bm, col_layer, sx, sy, gz, gz + 2.2, 0.06, 0.95, colour, colour, rot_rad=-0.10)
 
 
 def _build_east_labs_precinct(
@@ -780,10 +566,15 @@ def _populate_ground_trees(terrain: Any, hand_trees: list[tuple[Any, ...]], road
                     return False
         return True
 
-    for i, vv in enumerate(range(-74, 94, 8)):
-        wx, wy = _local_to_world(65.4, float(vv) + (1.5 if i % 2 else -1.0))
-        if _clear_roads(wx, wy, 1.2):
-            hand_trees.append((round(wx, 1), round(wy, 1), 1, (1.05, 1.38), i % 4))
+    # the line of thin trees on the walk right behind the white stand
+    for i in range(27):
+        v = -81.0 + i * 6.6
+        wx, wy = _local_to_world(58.6 + (0.5 if i % 2 else 0.0), v)
+        hand_trees.append((round(wx, 1), round(wy, 1), 1, (0.92, 1.18), i % 4))
+    # a few trees on the planted bank in the north-east corner
+    for i, u in enumerate((35.0, 40.5, 45.5, 52.0)):
+        wx, wy = _local_to_world(u, 99.0)
+        hand_trees.append((round(wx, 1), round(wy, 1), 1, (0.85, 1.05), i % 4))
 
     idx = 0
     for iy, yy in enumerate(range(-8, 106, 7)):
@@ -795,6 +586,9 @@ def _populate_ground_trees(terrain: Any, hand_trees: list[tuple[Any, ...]], road
                 continue
             if terrain_utils.dist_point_to_ring_2d(tx, ty, terrain_utils.MAIN_GROUND_BOWL_RING) < 3.2:
                 continue
+            tu_u, tu_v = _world_to_local(tx, ty)
+            if tu_u > -52.0 and tu_v > 100.0:
+                continue
             if tx < 152.0 or ty > 105.0 or (tx < 168.0 and ty < 12.0):
                 continue
             if _clear_roads(tx, ty, 1.5):
@@ -802,15 +596,12 @@ def _populate_ground_trees(terrain: Any, hand_trees: list[tuple[Any, ...]], road
                 hand_trees.append((round(tx, 1), round(ty, 1), ttype, (0.95, 1.42), (h >> 2) % 4))
                 idx += 1
 
-    for i, (tx, ty) in enumerate((
-        (184.0, -104.5), (192.0, -103.5), (200.0, -102.5), (208.0, -101.5), (216.0, -100.5),
-        (225.0, -99.5), (234.0, -98.5), (244.0, -97.5), (254.0, -96.5), (264.0, -95.2),
-        (274.0, -94.0), (284.0, -93.0), (294.0, -91.8), (304.0, -90.5),
-        (337.0, -86.8), (345.5, -85.8), (354.5, -84.8), (363.5, -83.8),
-    )):
-        if _clear_roads(tx, ty, 1.0):
-            ttype = 0 if i % 4 == 2 else 1
-            hand_trees.append((tx, ty, ttype, (1.10, 1.48), i % 4))
+    # big trees just inside the fence along the south road
+    for i in range(11):
+        tx = 220.0 + i * 7.6
+        ty = -104.4 + (tx - 214.0) * 0.0415 + 2.4
+        hand_trees.append((round(tx, 1), round(ty, 1), 1, (1.35, 1.75), i % 4))
+    hand_trees.append((197.0, -103.5, 1, (1.9, 1.9), 1))  # the spreading tree at the south-west corner
 
     _ = terrain
 
@@ -818,21 +609,18 @@ def _populate_ground_trees(terrain: Any, hand_trees: list[tuple[Any, ...]], road
 def get_main_ground_collider_ring() -> list[tuple[float, float]]:
     """Return sunken bowl + East/North gallery ring so scattered trees populate Oushadha vanam cleanly."""
     return [
-        (174.0, -102.0),
-        (379.5, -77.5),
-        (357.5, 116.5),
-        (238.5, 102.5),
+        (174.0, -101.5),
+        (379.5, -81.0),
+        (359.0, 122.0),
+        (236.0, 108.0),
         (206.0, 30.0),
         (169.0, -14.0),
     ]
 
 
 def get_main_ground_tree_belts() -> list[tuple[str, float, float, float, float, float]]:
-    """Return local (belt_name, u0, u1, v0, v1, spacing) strips for North/East perimeter shade belts."""
-    return [
-        ("east_gallery_screen", APRON_EAST_U + 9.0, APRON_EAST_U + 15.0, -76.0, 96.0, 7.0),
-        ("north_perimeter", -135.0, APRON_EAST_U + 10.0, 107.0, 138.0, 6.4),
-    ]
+    """Return local (belt_name, u0, u1, v0, v1, spacing) strips for the North perimeter shade belt."""
+    return [("north_perimeter", -135.0, 62.0, 110.0, 140.0, 6.4)]
 
 
 def belt_local_to_world(u: float, v: float) -> tuple[float, float]:
@@ -866,17 +654,14 @@ def build_hero(context: dict[str, Any]) -> None:
     panel_segs: list[tuple[tuple[float, float], tuple[float, float], float, float]] = []
 
     c_skirt = srgb_hex_to_linear_rgba("#8A857C")
-    c_track = _seen("#B4754C")
-    c_track_edge = _seen("#96603F")
-    c_lane = _seen("#E9E1D3")
-    c_wear = _seen("#B58D62")
-    c_wear_light = _seen("#B79A66")
-    c_pitch_line = _seen("#C9C49A")
+    c_track = _seen("#9F5F38")
+    c_lane = _seen("#E4DACB")
+    c_wear = _seen("#9E633C")
     c_goal = _seen("#E9E7E0")
 
     # 1. Subdivided sunken turf slab shaped strictly over MAIN_GROUND_BOWL_RING (keeps Oushadha vanam wooded!)
     ring = list(terrain_utils.MAIN_GROUND_BOWL_RING)
-    grid_n = 10
+    grid_n = 8
     sw, se, ne, nw = ring[0], ring[1], ring[2], ring[3]
 
     def _left_pt(ty: float) -> tuple[float, float]:
@@ -927,44 +712,35 @@ def build_hero(context: dict[str, Any]) -> None:
         j = (i + 1) % len(perim_top)
         add_quad_vc(bm, col_layer, perim_bot[i], perim_bot[j], perim_top[j], perim_top[i], c_skirt)
 
-    # 2. Bare red-earth wear + red-earth 400 m track + NW 100 m sprint chute + chalk lanes
-    z_wear = z_top + LAYER_1
-    _add_patch_local(bm, col_layer, -76.0, -18.0, 18.0, 26.0, z_wear, c_wear_light, segs=12)
-    for end_s in (-1.0, 1.0):
-        _add_patch_local(bm, col_layer, 0.0, end_s * (PITCH_HALF_L - 6.0), 8.5, 7.0, z_wear, c_wear, segs=8)
-    _add_patch_local(bm, col_layer, 0.0, -6.0, 13.0, 18.0, z_wear, c_wear_light, segs=12)
+    # 2. Bare red earth, the 400 m track with its sprint chute, and the chalk
+    for wx, wy, ru, rv in EARTH_PATCHES:
+        cu, cv = _world_to_local(wx, wy)
+        _add_patch_local(bm, col_layer, cu, cv, ru, rv, z_top + LAYER_1, c_wear, segs=11)
 
     z_track = z_top + LAYER_2
-    _add_stadium_strip(bm, col_layer, TRACK_INNER_RADIUS, TRACK_OUTER_RADIUS, z_track, c_track, skirt_z=z_top + 0.005, skirt_rgba=c_track_edge, arc_segs=14)
-    _add_rect_local(bm, col_layer, -0.5 * (TRACK_INNER_RADIUS + TRACK_OUTER_RADIUS), 62.25, 0.5 * TRACK_WIDTH, 23.75, z_top + LAYER_1, c_track)  # chute runs under the bend
+    _add_stadium_strip(bm, col_layer, TRACK_INNER_RADIUS, TRACK_OUTER_RADIUS, z_track, c_track, arc_segs=16)
+    chute_u = OVAL_U - 0.5 * (TRACK_INNER_RADIUS + TRACK_OUTER_RADIUS)
+    chute_v0 = OVAL_V + TRACK_HALF_STRAIGHT
+    _add_rect_local(bm, col_layer, chute_u, 0.5 * (chute_v0 + CHUTE_END_V), 0.5 * TRACK_WIDTH, 0.5 * (CHUTE_END_V - chute_v0), z_track, c_track)
     z_lane = z_top + LAYER_3
-    for lane_r in (TRACK_INNER_RADIUS + 0.35 + (TRACK_WIDTH - 0.7) * i / 8 for i in range(9)):
-        _add_stadium_strip(bm, col_layer, lane_r - 0.06, lane_r + 0.06, z_lane, c_lane, arc_segs=14)
+    _add_lanes(bm, col_layer, z_lane, c_lane)
+    for i in range(9):
+        u = chute_u - 0.5 * TRACK_WIDTH + 0.3 + (TRACK_WIDTH - 0.6) * i / 8
+        _add_thin_line_local(bm, col_layer, u, chute_v0, u, CHUTE_END_V, 0.12, z_lane, c_lane)
 
-    # 3. Football pitch markings + twin main goals + 2 compact cross-pitch training goals (`gmaps26_fb_photo_0.jpg`)
-    z_pitch = z_top + LAYER_2
-    _add_thin_line_local(bm, col_layer, -PITCH_HALF_W, -PITCH_HALF_L, PITCH_HALF_W, -PITCH_HALF_L, 0.24, z_pitch, c_pitch_line)
-    _add_thin_line_local(bm, col_layer, -PITCH_HALF_W, PITCH_HALF_L, PITCH_HALF_W, PITCH_HALF_L, 0.24, z_pitch, c_pitch_line)
-    _add_thin_line_local(bm, col_layer, -PITCH_HALF_W, -PITCH_HALF_L, -PITCH_HALF_W, PITCH_HALF_L, 0.24, z_pitch, c_pitch_line)
-    _add_thin_line_local(bm, col_layer, PITCH_HALF_W, -PITCH_HALF_L, PITCH_HALF_W, PITCH_HALF_L, 0.24, z_pitch, c_pitch_line)
-    _add_thin_line_local(bm, col_layer, -PITCH_HALF_W, 0.0, PITCH_HALF_W, 0.0, 0.20, z_pitch, c_pitch_line)
-    for end_s in (-1.0, 1.0):
-        gv = end_s * PITCH_HALF_L
-        bv = end_s * (PITCH_HALF_L - 16.0)
-        _add_thin_line_local(bm, col_layer, -19.5, bv, 19.5, bv, 0.20, z_pitch, c_pitch_line)
-        _add_thin_line_local(bm, col_layer, -19.5, bv, -19.5, gv, 0.20, z_pitch, c_pitch_line)
-        _add_thin_line_local(bm, col_layer, 19.5, bv, 19.5, gv, 0.20, z_pitch, c_pitch_line)
+    # 3. Goals (the pitches carry no chalk in the photos)
+    for goals, width, height in ((PITCH_GOALS, 3.66, 2.44), (WEST_GOALS, 3.66, 2.44)):
+        (ax, ay), (bx, by) = goals
+        for (gx, gy), facing in ((goals[0], 1.0 if ay < by else -1.0), (goals[1], 1.0 if by < ay else -1.0)):
+            gu, gv = _world_to_local(gx, gy)
+            _add_goalpost(bm, col_layer, gu, gv, facing, z_top, c_goal, goal_hw=width, goal_h=height)
+    for here, there in (HANDBALL_GOALS, HANDBALL_GOALS[::-1]):
+        _add_handball_goal(bm, col_layer, here, there, z_top)
 
-    _add_goalpost(bm, col_layer, 0.0, -PITCH_HALF_L, 1.0, z_top, c_goal)
-    _add_goalpost(bm, col_layer, 0.0, +PITCH_HALF_L, -1.0, z_top, c_goal)
-    _add_goalpost(bm, col_layer, -PITCH_HALF_W - 2.0, 8.0, 1.0, z_top, c_goal, goal_hw=2.1, goal_h=1.9, rot_extra=-0.5 * math.pi)
-    _add_goalpost(bm, col_layer, PITCH_HALF_W + 2.0, -14.0, 1.0, z_top, c_goal, goal_hw=2.1, goal_h=1.9, rot_extra=0.5 * math.pi)
-
-    # 4. Cricket square + practice nets, East/North stepped descending galleries, South pavilion & East Labs Precinct
-    _build_cricket_and_nets(bm, col_layer, z_top, panel_segs)
-    _build_east_embankment_and_gallery(bm, col_layer, terrain, z_top, panel_segs)
-    _build_north_gallery(bm, col_layer, terrain, z_top)
-    _build_south_pavilion_and_west_structures(bm, col_layer, terrain, z_top)
+    # 4. White stand, north wall, poles; East labs frontage and trees
+    _main_ground_stands.build_stands(bm, col_layer, terrain, z_top)
+    _build_walk_and_signs(bm, col_layer, terrain)
+    _build_south_fence(bm, col_layer, terrain, z_top, panel_segs)
     _build_east_labs_precinct(bm, col_layer, terrain, solid_colliders, hand_trees)
     _populate_ground_trees(terrain, hand_trees, road_colliders)
 
@@ -1001,5 +777,3 @@ def build_hero(context: dict[str, Any]) -> None:
     cx0, cy0 = min(p[0] for p in c_ring), min(p[1] for p in c_ring)
     cx1, cy1 = max(p[0] for p in c_ring), max(p[1] for p in c_ring)
     solid_colliders.append(((cx0, cy0, cx1, cy1), [c_ring]))
-
-    _ = add_tri_vc

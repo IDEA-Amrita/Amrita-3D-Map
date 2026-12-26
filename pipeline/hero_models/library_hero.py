@@ -187,6 +187,8 @@ def _build_moat_perimeter(kit: Kit, z_terrace: float, z_moat: float) -> None:
         (15.05, 15.60, 14.5, 31.8),
     ):
         kit.box(rect, z_terrace - 0.1, z_hedge - 0.15, hedge, hedge)
+        if rect[2] == -18.0:
+            continue  # the front hedge has big bushes before it (heroes/library_forecourt.py)
         long_u = rect[1] - rect[0] > rect[3] - rect[2]
         span = rect[1] - rect[0] if long_u else rect[3] - rect[2]
         for k in range(round(span / 1.5)):
@@ -460,12 +462,12 @@ def _entrance(kit: Kit, terrain: Any, z_terrace: float, z_moat: float, z_floor: 
         for k, (va, vb) in enumerate(stages):
             z = z_landing + (z_floor - z_landing) * (k + 1) / 3.0 + 0.5
             kit.box((ua, ub, va, vb), z_moat if vb > v0 else z_landing - 0.6, z, white, color("lib_band"))
-            _bush(kit, (ua + ub) / 2.0, (va + vb) / 2.0, z, 0.62, leaf[k % 2])
-            _bush(kit, (ua + ub) / 2.0 + 0.3, vb - 0.3, z, 0.45, leaf[(k + 1) % 2])
+            _bush(kit, (ua + ub) / 2.0, (va + vb) / 2.0, z, 0.9, leaf[k % 2])
+            _bush(kit, (ua + ub) / 2.0 + 0.3, vb - 0.3, z, 0.65, leaf[(k + 1) % 2])
         wa, wb = sorted((edge + sign * 0.6, edge + sign * 1.5))
         kit.box((wa, wb, v0, v1), z_floor, z_floor + 0.6, white, color("lib_band"))
         for k in range(4):
-            _bush(kit, (wa + wb) / 2.0, v0 + 1.2 + k * 2.0, z_floor + 0.55, 0.42, leaf[k % 2])
+            _bush(kit, (wa + wb) / 2.0, v0 + 1.2 + k * 2.0, z_floor + 0.55, 0.7, leaf[k % 2])
         # mint side wall below the canopy, down to the pavement
         side = sorted((edge + sign * 2.2, edge + sign * 2.4))
         kit.box((*side, STEPS_END_V + 1.4, v1), z_landing - 1.0, z_floor + 0.75, mint, white)

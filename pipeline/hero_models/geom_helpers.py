@@ -6,6 +6,7 @@ import math
 from typing import Any
 
 import bmesh
+from water_colours import WATER_HEX
 
 # Photo-verified Amrita Vishwa Vidyapeetham, Coimbatore architectural colors (sRGB hex)
 HERO_PALETTE: dict[str, str] = {
@@ -97,7 +98,7 @@ HERO_PALETTE: dict[str, str] = {
     "verandah_shadow": "#4A3A33",
     "timber_post": "#3B2E28",
     "walkway_red": "#A8553F",
-    "channel_water": "#2F5F66",
+    "channel_water": WATER_HEX["pond"],
     "skylight_vault": "#DCE3E4",
     "skylight_glass": "#6F7C80",
     "library_tile": "#DBAA97",
@@ -219,7 +220,7 @@ HERO_PALETTE: dict[str, str] = {
     "cir_bin": "#73BBB3",
     "cir_path": "#D4D1CC",
     "cir_shrub": "#A3C28E",
-    "cir_water": "#3E8F90",
+    "cir_water": WATER_HEX["stream"],
     "cir_slab": "#BDBBB4",
     "cir_joint": "#7E7D79",
     "cir_base": "#9C9C9A",

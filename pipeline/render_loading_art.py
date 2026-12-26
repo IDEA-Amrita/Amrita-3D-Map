@@ -212,6 +212,8 @@ def variant(kind, v, shade):
 
 rng = random.Random(11)
 for x, y, z, scale, rot, kind, shade in json.load(open(f"{repo}/web/public/data/trees.json", encoding="utf-8"))["trees"]:
+    if kind == 2:  # bushes are too small to read in the aerial art
+        continue
     obj = bpy.data.objects.new("t", variant(kind, rng.randrange(4), shade))
     obj.location = (x, -z, y - 0.2)
     obj.scale = (scale, scale, scale * rng.uniform(0.9, 1.12))

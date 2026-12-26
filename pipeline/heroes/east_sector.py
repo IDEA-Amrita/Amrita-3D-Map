@@ -22,6 +22,7 @@ from typing import Any
 import bmesh
 
 from hero_models.geom_helpers import add_box_vc, add_quad_vc, srgb_hex_to_linear_rgba
+from water_colours import WATER_HEX
 
 POND_CENTER = (587.0, -57.0)
 POND_W, POND_L = 48.0, 20.0  # E-W x N-S, outer edge of the concrete rim
@@ -31,7 +32,7 @@ RIM_H = 0.55
 APRON = 1.8
 C_RIM = "#B9B6AE"
 C_APRON = "#A9A69E"
-C_WATER = "#2C4436"
+C_WATER = WATER_HEX["pond"]
 
 PALM_X = (464.0, 554.0)
 PALM_ROWS_N = (-47.0, -55.0, -63.0, -71.0)

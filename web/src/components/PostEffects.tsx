@@ -1,0 +1,236 @@
+"use client";
+
+import { useEffect, useMemo } from "react";
+import { useFrame } from "@react-three/fiber";
+import * as THREE from "three";
+
+/**
+ * The finishing passes for strong devices: ambient occlusion (soft shade in corners and under eaves), a glow round
+ * lamps, lit windows and the sun, and a light colour grade. While mounted it takes over drawing the frame.
+ */
+
+const BLOOM_LEVELS = 4;
+
+const VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
+
+/** The renderer uses a logarithmic depth buffer, so turn depth back into metres from the camera. */
+const DEPTH = /* glsl */ `
+  uniform sampler2D tDepth;
+  uniform float uLogFar;
+  float metres(vec2 uv) { return exp2(texture2D(tDepth, uv).x * uLogFar) - 1.0; }
+`;
+
+const OCCLUSION = /* glsl */ `
+  ${DEPTH}
+  uniform vec2 uProj;
+  uniform vec2 uTexel;
+  uniform float uAspect;
+  varying vec2 vUv;
+  vec3 at(vec2 uv) {
+    float w = metres(uv);
+    return vec3((uv * 2.0 - 1.0) / uProj * w, -w);
+  }
+  void main() {
+    if (texture2D(tDepth, vUv).x > 0.9999) { gl_FragColor = vec4(1.0); return; }
+    vec3 p = at(vUv);
+    vec3 l = p - at(vUv - vec2(uTexel.x, 0.0)), r = at(vUv + vec2(uTexel.x, 0.0)) - p;
+    vec3 d = p - at(vUv - vec2(0.0, uTexel.y)), u = at(vUv + vec2(0.0, uTexel.y)) - p;
+    vec3 n = normalize(cross(abs(l.z) < abs(r.z) ? l : r, abs(d.z) < abs(u.z) ? d : u));
+    float dist = -p.z;
+    // wider from further off, so it still reads in the campus overview
+    float radius = clamp(dist * 0.022, 1.1, 9.0);
+    float reach = radius * uProj.y / dist * 0.5;
+    float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
+    float shut = 0.0;
+    for (int i = 0; i < 14; i++) {
+      float angle = turn + float(i) * 2.3999632;
+      vec2 offset = vec2(cos(angle) / uAspect, sin(angle)) * sqrt((float(i) + 0.5) / 14.0) * reach;
+      vec3 v = at(vUv + offset) - p;
+      float len = length(v) + 1e-4;
+      shut += max(dot(n, v / len) - 0.10, 0.0) * (1.0 - smoothstep(radius * 0.8, radius * 2.2, len));
+    }
+    float open = 1.0 - clamp(shut / 14.0 * 2.6, 0.0, 0.75);
+    gl_FragColor = vec4(mix(open, 1.0, smoothstep(700.0, 1600.0, dist)));
+  }
+`;
+
+const BRIGHT = /* glsl */ `
+  uniform sampler2D tColor;
+  uniform vec2 uTexel;
+  uniform float uThreshold;
+  varying vec2 vUv;
+  void main() {
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+      vec2 o = vec2(i == 0 || i == 2 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0) * uTexel;
+      vec3 c = min(texture2D(tColor, vUv + o).rgb, vec3(8.0));
+      float peak = max(c.r, max(c.g, c.b));
+      sum += c * max(peak - uThreshold, 0.0) / max(peak, 1e-4);
+    }
+    gl_FragColor = vec4(sum * 0.25, 1.0);
+  }
+`;
+
+const DOWN = /* glsl */ `
+  uniform sampler2D tColor;
+  uniform vec2 uTexel;
+  varying vec2 vUv;
+  void main() {
+    vec3 sum = texture2D(tColor, vUv).rgb * 4.0;
+    for (int i = 0; i < 4; i++) {
+      vec2 o = vec2(i == 0 || i == 2 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0) * uTexel;
+      sum += texture2D(tColor, vUv + o).rgb;
+    }
+    gl_FragColor = vec4(sum / 8.0, 1.0);
+  }
+`;
+
+const COMPOSITE = /* glsl */ `
+  ${DEPTH}
+  uniform sampler2D tColor;
+  uniform sampler2D tOcclusion;
+  uniform sampler2D tBloom0;
+  uniform sampler2D tBloom1;
+  uniform sampler2D tBloom2;
+  uniform sampler2D tBloom3;
+  uniform vec2 uTexel;
+  uniform float uBloom;
+  varying vec2 vUv;
+  void main() {
+    vec3 color = texture2D(tColor, vUv).rgb;
+    // smooth the occlusion without letting it bleed across edges
+    float w = metres(vUv);
+    float sum = 0.0, total = 0.0;
+    for (int x = -1; x <= 2; x++) {
+      for (int y = -1; y <= 2; y++) {
+        vec2 uv = vUv + (vec2(x, y) - 0.5) * uTexel;
+        float fit = 1.0 / (0.02 + abs(metres(uv) - w) / max(w * 0.01, 0.3));
+        sum += texture2D(tOcclusion, uv).r * fit;
+        total += fit;
+      }
+    }
+    float open = sum / total;
+    float lum = dot(color, vec3(0.2126, 0.7152, 0.0722));
+    open = mix(open, 1.0, smoothstep(0.7, 1.6, lum)); // lamps and lit windows are not shaded
+    color *= mix(vec3(0.20, 0.24, 0.34), vec3(1.0), open);
+
+    color += (texture2D(tBloom0, vUv).rgb * 0.45 + texture2D(tBloom1, vUv).rgb * 0.6
+      + texture2D(tBloom2, vUv).rgb * 0.75 + texture2D(tBloom3, vUv).rgb * 0.9) * uBloom;
+
+    gl_FragColor = vec4(color, 1.0);
+    #include <tonemapping_fragment>
+    vec3 c = gl_FragColor.rgb;
+    float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = mix(vec3(grey), c, 1.10);
+    c = mix(c, c * c * (3.0 - 2.0 * c), 0.16); // a touch of contrast
+    vec2 off = (vUv - 0.5) * vec2(1.15, 1.0);
+    c *= 1.0 - 0.20 * smoothstep(0.16, 0.62, dot(off, off));
+    gl_FragColor.rgb = clamp(c, 0.0, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
+function pass(fragmentShader: string, uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false });
+}
+
+function makePipeline() {
+  const colorOptions = { type: THREE.HalfFloatType, depthBuffer: false } as const;
+  const sceneTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+  sceneTarget.depthTexture = new THREE.DepthTexture(1, 1);
+  const occlusionTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  const bloomTargets = Array.from({ length: BLOOM_LEVELS }, () => new THREE.WebGLRenderTarget(1, 1, colorOptions));
+
+  const depth = { tDepth: { value: sceneTarget.depthTexture }, uLogFar: { value: 1 } };
+  const occlusion = pass(OCCLUSION, {
+    ...depth, uProj: { value: new THREE.Vector2() }, uTexel: { value: new THREE.Vector2() }, uAspect: { value: 1 },
+  });
+  const bright = pass(BRIGHT, {
+    tColor: { value: sceneTarget.texture }, uTexel: { value: new THREE.Vector2() }, uThreshold: { value: 1 },
+  });
+  const down = pass(DOWN, { tColor: { value: null }, uTexel: { value: new THREE.Vector2() } });
+  const composite = pass(COMPOSITE, {
+    ...depth,
+    tColor: { value: sceneTarget.texture },
+    tOcclusion: { value: occlusionTarget.texture },
+    tBloom0: { value: bloomTargets[0].texture },
+    tBloom1: { value: bloomTargets[1].texture },
+    tBloom2: { value: bloomTargets[2].texture },
+    tBloom3: { value: bloomTargets[3].texture },
+    uTexel: { value: new THREE.Vector2() },
+    uBloom: { value: 0.2 },
+  });
+
+  const geometry = new THREE.PlaneGeometry(2, 2);
+  const quad = new THREE.Mesh(geometry, composite);
+  quad.frustumCulled = false;
+  const stage = new THREE.Scene();
+  stage.add(quad);
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const size = new THREE.Vector2();
+  let width = 0;
+  let height = 0;
+
+  return {
+    render(gl: THREE.WebGLRenderer, scene: THREE.Scene, view: THREE.PerspectiveCamera, nightFactor: number) {
+      gl.getDrawingBufferSize(size);
+      if (size.x !== width || size.y !== height) {
+        width = size.x;
+        height = size.y;
+        sceneTarget.setSize(width, height);
+        occlusionTarget.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
+        bloomTargets.forEach((t, i) => t.setSize(Math.ceil(width / 2 ** (i + 1)), Math.ceil(height / 2 ** (i + 1))));
+      }
+      const draw = (material: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) => {
+        quad.material = material;
+        gl.setRenderTarget(target);
+        gl.render(stage, camera);
+      };
+
+      gl.setRenderTarget(sceneTarget);
+      gl.render(scene, view);
+
+      depth.uLogFar.value = Math.log2(view.far + 1);
+      occlusion.uniforms.uProj.value.set(view.projectionMatrix.elements[0], view.projectionMatrix.elements[5]);
+      occlusion.uniforms.uTexel.value.set(1 / width, 1 / height);
+      occlusion.uniforms.uAspect.value = width / height;
+      draw(occlusion, occlusionTarget);
+
+      bright.uniforms.uTexel.value.set(0.5 / width, 0.5 / height);
+      bright.uniforms.uThreshold.value = THREE.MathUtils.lerp(1.25, 0.55, nightFactor);
+      draw(bright, bloomTargets[0]);
+      for (let i = 1; i < BLOOM_LEVELS; i++) {
+        const from = bloomTargets[i - 1];
+        down.uniforms.tColor.value = from.texture;
+        down.uniforms.uTexel.value.set(1 / from.width, 1 / from.height);
+        draw(down, bloomTargets[i]);
+      }
+
+      composite.uniforms.uTexel.value.set(1 / occlusionTarget.width, 1 / occlusionTarget.height);
+      composite.uniforms.uBloom.value = THREE.MathUtils.lerp(0.14, 0.55, nightFactor);
+      draw(composite, null);
+    },
+    dispose() {
+      sceneTarget.depthTexture?.dispose();
+      [sceneTarget, occlusionTarget, ...bloomTargets].forEach((t) => t.dispose());
+      [occlusion, bright, down, composite].forEach((m) => m.dispose());
+      geometry.dispose();
+    },
+  };
+}
+
+export default function PostEffects({ nightFactor }: { nightFactor: number }) {
+  const pipeline = useMemo(() => makePipeline(), []);
+  useEffect(() => () => pipeline.dispose(), [pipeline]);
+  // a priority above zero tells the canvas that drawing the frame is now our job
+  useFrame((state) => {
+    pipeline.render(state.gl, state.scene, state.camera as THREE.PerspectiveCamera, nightFactor);
+  }, 1);
+  return null;
+}

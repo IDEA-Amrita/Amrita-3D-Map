@@ -65,7 +65,7 @@ export function paintContactShadows(
     dotCtx.fillStyle = fade;
     dotCtx.fillRect(0, 0, 64, 64);
     for (const tree of treesData?.trees ?? []) {
-      const radius = (tree[5] === 0 ? 2.6 : 4.2) * tree[3];
+      const radius = [2.6, 4.2, 1.5][tree[5]] * tree[3];
       ctx.drawImage(dot, px(tree[0] - radius), pz(tree[2] - radius), 2 * radius * sx, 2 * radius * sz);
     }
   }
@@ -122,9 +122,21 @@ function addGround(shader: Shader, mottle: boolean): void {
         meadow = mix(meadow, vec3(0.360, 0.215, 0.100), smoothstep(0.62, 0.78, patchy) * 0.85);
         meadow = mix(meadow, vec3(0.075, 0.150, 0.035), smoothstep(0.52, 0.30, broad) * 0.55);
         meadow *= 1.0 + (cloudNoise(p / 9.0) - 0.5) * 0.28 + grain * 0.30 * near;
+        // tufts and blades once the camera is close enough to tell them apart
+        float tuft = 1.0 - smoothstep(0.12, 0.6, length(fwidth(p)));
+        meadow *= 1.0 + ((cloudNoise(p * 1.4 + 9.0) - 0.5) * 0.42 + (cloudNoise(p * 4.6) - 0.5) * 0.50) * tuft;
         float hill = smoothstep(34.0, 90.0, vGroundPos.y);
         vec3 forest = mix(vec3(0.018, 0.055, 0.022), vec3(0.050, 0.100, 0.035), cloudNoise(p / 47.0));
         forest *= 1.0 + (cloudNoise(p / 13.0) - 0.5) * 0.5;
+        // canopy clumps, spurs and gullies, and rock where the slope is too steep for trees
+        float clump = cloudNoise(p / 7.0) * 0.6 + cloudNoise(p / 3.2 + 17.0) * 0.4;
+        forest *= mix(1.0, 0.35 + 1.45 * clump, 1.0 - smoothstep(1.5, 6.0, length(fwidth(p))));
+        float gully = 1.0 - abs(cloudNoise(p / 61.0 + 7.0) * 2.0 - 1.0);
+        forest *= 1.18 - 0.55 * gully * gully;
+        float steep = 1.0 - abs(normalize(cross(dFdx(vGroundPos), dFdy(vGroundPos))).y);
+        float crag = smoothstep(0.20, 0.42, steep + (cloudNoise(p / 29.0) - 0.5) * 0.30);
+        vec3 rock = vec3(0.150, 0.125, 0.105) * (0.65 + 0.70 * cloudNoise(vec2(p.x + p.y, vGroundPos.y * 4.0) / 11.0));
+        forest = mix(forest, rock, crag * smoothstep(70.0, 150.0, vGroundPos.y));
         diffuseColor.rgb = mix(mix(diffuseColor.rgb, meadow, green), forest, hill);
       }`
     : "";
