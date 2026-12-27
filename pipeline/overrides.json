@@ -51,7 +51,7 @@
     "shift_footprints": "Map OSM ID -> [dx_meters, dz_meters] in local 3D world space (+X East, +Z South / -Z North)",
     "footbridges": "Raised pedestrian bridges ({ id, name, points: [[lat, lon], ...] with ground-level ends, width, clearance, landing_rise, roof }) built by heroes/footbridge.py and routed by build_graph.py",
     "custom_buildings": "List of manual buildings missing from OSM, each with footprint as [[lat, lon], ...] polygon ring",
-    "building_entrances": "Map OSM ID -> { name, door: [lat, lon], drive: [[lat, lon], ...] (optional) }. A front door that routes may use besides the path nearest the building's middle; drive is a short link there that is walked but not drawn",
+    "building_entrances": "Map OSM ID -> { name, door: [lat, lon], drive: [[lat, lon], ...] (optional) }. A front door that routes may use besides the path nearest the building's middle; drive is a short link there that is walked but not drawn. only: true makes the door the one place routes start and end",
     "custom_roads": "List of custom campus road/footpath polylines missing from OSM ({ id, name, subtype, points: [[lat, lon], ...], render (optional) }) rendered & routed alongside OSM roads; render: false routes along paving another model already draws",
     "category_colors": "Optional map of category -> hex color string (e.g. '#E6DDD0') overriding default palette colors"
   },
@@ -779,6 +779,12 @@
       "name": "AB-2 front entrance (porch over the south road)",
       "door": [10.90357, 76.89839],
       "drive": [[10.903517, 76.898398], [10.903584, 76.898388]]
+    },
+    "way/380702790": {
+      "name": "Central Library porch, up the front walk",
+      "door": [10.903979, 76.899146],
+      "drive": [[10.903631, 76.899188], [10.903689, 76.899181], [10.903979, 76.899146]],
+      "only": true
     }
   },
   "custom_roads": [
