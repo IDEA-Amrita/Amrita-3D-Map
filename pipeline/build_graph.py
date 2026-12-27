@@ -421,6 +421,8 @@ def main() -> None:
             ex, ez = config.latlon_to_local_xz(*entrance["door"])
             door_id = min(range(len(nodes)), key=lambda n: math.hypot(nodes[n][0] - ex, nodes[n][2] - ez))
             b["entranceNodeIds"] = [door_id]
+            if entrance.get("only"):
+                b["nearestNodeId"] = door_id
         else:
             b.pop("entranceNodeIds", None)
         d = math.sqrt(best_d2)
