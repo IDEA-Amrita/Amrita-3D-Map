@@ -7,7 +7,6 @@ detail to a deterministic triangle target for the campus GLB.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import bpy
@@ -16,7 +15,6 @@ import bpy
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "pipeline" / "refs" / "kashyapa_v4_reference" / "kashyapa_bhavan_and_annexe-v4.glb"
 OUTPUT = ROOT / "pipeline" / "hero_models" / "kashyapa_complex.glb"
-SIDECAR = OUTPUT.with_suffix(".json")
 TARGET_TRIANGLES = 11_600
 HOSTEL_IVORY = "#EFE8DC"  # same wall tone used by the academic blocks, including AB-4
 
@@ -89,7 +87,7 @@ def main() -> None:
         export_draco_position_quantization=13,
         export_draco_normal_quantization=10,
     )
-    SIDECAR.write_text(json.dumps({"x": 600.0, "y": 52.0, "z_offset": 0.0, "scale": 1.0, "rot_z_deg": 90.0}, indent=2) + "\n", encoding="utf-8")
+    # Placement and building metadata live in the independently maintained JSON sidecar.
     print(f"Optimized reference: {final_tris:,} triangles; {OUTPUT.stat().st_size:,} bytes")
 
 

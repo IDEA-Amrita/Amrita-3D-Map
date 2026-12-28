@@ -90,7 +90,8 @@ class CoreTerrainSampler:
     def sample(self, x: float, y: float) -> float:
         cx = min(max(x, self.min_x), self.max_x)
         cy = min(max(y, self.min_y), self.max_y)
-        return terrain_utils.apply_ab1_grade(cx, cy, self._sample_grid(cx, cy), self._sample_grid, self)
+        z = terrain_utils.apply_ab1_grade(cx, cy, self._sample_grid(cx, cy), self._sample_grid, self)
+        return terrain_utils.apply_kashyapa_grade(cx, cy, z)
 
 
 def _extract_polygons(geom: Any) -> list[Polygon]:

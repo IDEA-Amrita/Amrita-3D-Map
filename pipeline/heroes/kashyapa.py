@@ -177,7 +177,7 @@ def _roof_slot(
 
 
 def build_hero(context: dict[str, Any]) -> None:
-    # The previous approximate slabs and corridor overlays are removed. The
-    # authored, optimized v4 GLB is imported as the sole Kashyapa geometry by
-    # build_scene._import_manual_hero_glbs().
-    return
+    # Keep these two new walks out of the seeded campus-wide road planting pass.
+    import scatter_legacy
+
+    scatter_legacy.register(road_ids=("road/kashyapa-entrance-walk", "road/kashyapa-annexe-walk"))

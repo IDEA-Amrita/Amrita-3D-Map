@@ -25,14 +25,14 @@
     "maxZ": 1110.18
   },
   "counts": {
-    "buildings": 57,
-    "namedBuildings": 57,
+    "buildings": 59,
+    "namedBuildings": 59,
     "bridges": 2,
-    "inspectables": 110,
+    "inspectables": 109,
     "trees": 8271,
     "palms": 733,
     "canopy": 7288,
-    "overtureBuildings": 28,
+    "overtureBuildings": 27,
     "overturePlaces": 17,
     "unmatchedPois": 2
   },
@@ -67,9 +67,9 @@
         "building": "university",
         "name": "Academic Block 1 - School of Engineering"
       },
-      "nearestNodeId": 852,
+      "nearestNodeId": 860,
       "entranceNodeIds": [
-        1011
+        1019
       ]
     },
     {
@@ -189,7 +189,7 @@
       ],
       "rawTags": {},
       "subtitle": "Amrita School of Artificial Intelligence",
-      "nearestNodeId": 788
+      "nearestNodeId": 796
     },
     {
       "id": "way/1256941484",
@@ -294,7 +294,7 @@
         "building": "university"
       },
       "subtitle": "Department of Aerospace Engineering — Aircraft Training Hangar (MiG-23 & Kamov-25)",
-      "nearestNodeId": 769
+      "nearestNodeId": 777
     },
     {
       "id": "way/380829422",
@@ -438,7 +438,7 @@
         "religion": "hindu"
       },
       "subtitle": "Campus Temple Shrine & Prayer Courtyard",
-      "nearestNodeId": 927
+      "nearestNodeId": 935
     },
     {
       "id": "way/380829419",
@@ -506,7 +506,7 @@
         "tourism": "guest_house"
       },
       "subtitle": "University Guest House, Rotunda Lobby, Conference Suites & Terraced Garden",
-      "nearestNodeId": 1010
+      "nearestNodeId": 1018
     },
     {
       "id": "overture/db73729f-7f9",
@@ -643,7 +643,7 @@
         "building": "university"
       },
       "subtitle": "Student Activity Center, Parcel Pickup Zone & Car Park Precinct",
-      "nearestNodeId": 949
+      "nearestNodeId": 957
     },
     {
       "id": "way/380829426",
@@ -709,7 +709,7 @@
         "overture_id": "5d5587c9-1c13-43d5-aa0d-bb46bfcdd6ac"
       },
       "subtitle": "Ashram Store & Utility Cottage along Store Shortcut",
-      "nearestNodeId": 936
+      "nearestNodeId": 944
     },
     {
       "id": "way/546394566",
@@ -743,7 +743,7 @@
         "building": "residential"
       },
       "subtitle": "Mata Amritanandamayi Math — Amrita Ashram Office & Quarters",
-      "nearestNodeId": 921
+      "nearestNodeId": 929
     },
     {
       "id": "way/546394567",
@@ -776,7 +776,7 @@
         "building": "residential"
       },
       "subtitle": "Amrita Ashram Staff Quarters & Two-Wheeler Shed",
-      "nearestNodeId": 923
+      "nearestNodeId": 931
     },
     {
       "id": "custom/bhrigu-bhavanam",
@@ -905,9 +905,9 @@
         "name": "Central Library",
         "operator": "Amrita Vishwa Vidyapeetham University"
       },
-      "nearestNodeId": 1016,
+      "nearestNodeId": 1024,
       "entranceNodeIds": [
-        1016
+        1024
       ]
     },
     {
@@ -960,7 +960,7 @@
           "rawCategory": "medical_supply_store"
         }
       ],
-      "nearestNodeId": 874
+      "nearestNodeId": 882
     },
     {
       "id": "way/380829757",
@@ -1222,7 +1222,7 @@
         "name": "IT Canteen"
       },
       "subtitle": "AB-2 IT Canteen: single-storey dining hall with garden seating",
-      "nearestNodeId": 800
+      "nearestNodeId": 808
     },
     {
       "id": "way/380829429",
@@ -1326,7 +1326,7 @@
         "building": "university"
       },
       "subtitle": "1-Floor Machine Shop & Production Sheds",
-      "nearestNodeId": 879
+      "nearestNodeId": 887
     },
     {
       "id": "way/546394562",
@@ -1431,7 +1431,7 @@
         "building": "university"
       },
       "subtitle": "Robotics, Automation, Mechatronics & Instrumentation Labs",
-      "nearestNodeId": 753
+      "nearestNodeId": 752
     },
     {
       "id": "way/380702807",
@@ -1466,7 +1466,7 @@
         "tourism": "hostel"
       },
       "subtitle": "UG girls' hostel",
-      "nearestNodeId": 843
+      "nearestNodeId": 851
     },
     {
       "id": "way/380925368",
@@ -1695,7 +1695,7 @@
         "overture_id": "92ed51bd-ee03-4a55-bd37-155b9a647a92"
       },
       "subtitle": "Campus Ambulance Yard & Stores Parking Shed",
-      "nearestNodeId": 938
+      "nearestNodeId": 946
     },
     {
       "id": "way/380829425",
@@ -1993,6 +1993,69 @@
       },
       "subtitle": "Main Gate Courtyard beside Dhanlaxmi Bank & Post Office",
       "nearestNodeId": 723
+    },
+    {
+      "id": "custom/kashyapa-bhavanam",
+      "name": "Kashyapa Bhavanam",
+      "subtitle": "First-year UG boys' hostel",
+      "category": "hostel",
+      "floors": 4,
+      "tags": [
+        "Kashyapa Bhavan",
+        "Kashyapa",
+        "First-Year Boys Hostel",
+        "UG Boys Hostel"
+      ],
+      "meshName": "BLDG_custom_kashyapa_bhavanam",
+      "source": "custom",
+      "isNamed": true,
+      "departments": [],
+      "heightM": 24.18,
+      "center": [
+        515.669,
+        16.531,
+        -31.361
+      ],
+      "boundingRadius": 88.8,
+      "latLon": [
+        10.902982,
+        76.905317
+      ],
+      "nearestNodeId": 772,
+      "entranceNodeIds": [
+        772
+      ]
+    },
+    {
+      "id": "custom/kashyapa-annexe",
+      "name": "Kashyapa Bhavan Annexe",
+      "subtitle": "Annexe wing of Kashyapa Bhavanam",
+      "category": "hostel",
+      "floors": 3,
+      "tags": [
+        "Kashyapa Annexe",
+        "Kashyapa",
+        "Hostel Services"
+      ],
+      "meshName": "BLDG_custom_kashyapa_annexe",
+      "source": "custom",
+      "isNamed": true,
+      "departments": [],
+      "heightM": 19.31,
+      "center": [
+        485.706,
+        14.095,
+        -11.624
+      ],
+      "boundingRadius": 34.87,
+      "latLon": [
+        10.902804,
+        76.905043
+      ],
+      "nearestNodeId": 775,
+      "entranceNodeIds": [
+        775
+      ]
     }
   ],
   "inspectables": [
@@ -8667,60 +8730,6 @@
         "building": "yes",
         "source": "Google Open Buildings",
         "overture_id": "56682229-07ec-4854-ac30-d8593b3b7584"
-      }
-    },
-    {
-      "id": "overture/9778816d-ac1",
-      "meshName": "STATIC_Buildings",
-      "kind": "building",
-      "name": "Unnamed Structure (overture/9778816d-ac1)",
-      "source": "overture",
-      "isNamed": false,
-      "category": "default",
-      "tags": [
-        "default"
-      ],
-      "departments": [],
-      "floors": 1,
-      "heightM": 3.6,
-      "center": [
-        510.593,
-        6.32,
-        -93.263
-      ],
-      "boundingRadius": 9.13,
-      "latLon": [
-        10.903538,
-        76.905271
-      ],
-      "boundsXZ": [
-        503.0,
-        -95.9,
-        518.2,
-        -90.7
-      ],
-      "footprintXZ": [
-        [
-          503.3,
-          -90.7
-        ],
-        [
-          518.2,
-          -91.8
-        ],
-        [
-          517.9,
-          -95.9
-        ],
-        [
-          503.0,
-          -94.7
-        ]
-      ],
-      "rawTags": {
-        "building": "yes",
-        "source": "Google Open Buildings",
-        "overture_id": "9778816d-ac17-4786-bc88-2634aef6e4ed"
       }
     },
     {
