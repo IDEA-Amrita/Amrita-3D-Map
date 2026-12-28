@@ -88,7 +88,8 @@ class TerrainSampler:
         """Sample glTF Y elevation at local (x_east, z_south) coordinates."""
         bx = min(max(x_east, self.min_x), self.max_x)
         by = min(max(-z_south, self.min_y), self.max_y)
-        return terrain_utils.apply_ab1_grade(bx, by, self._sample_grid(bx, by), self._sample_grid, self)
+        z = terrain_utils.apply_ab1_grade(bx, by, self._sample_grid(bx, by), self._sample_grid, self)
+        return terrain_utils.apply_kashyapa_grade(bx, by, z)
 
 
 def _add_footbridge_line(lines: list[LineString], bridge: footbridges.Footbridge) -> None:

@@ -7,10 +7,12 @@ import {
   Loader2,
   LocateFixed,
   LocateOff,
+  MessageSquarePlus,
   Settings,
   X,
 } from "lucide-react";
 import type { Tour } from "@/data/tourStops";
+import FeedbackLink from "./FeedbackLink";
 import Presence from "./Presence";
 import {
   BRAND_BAR,
@@ -71,7 +73,7 @@ export default function HudBar({
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [openMenu, onSetMenu]);
 
-  const btn = `inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-3 text-[0.9375rem] font-semibold sm:h-10 ${BRAND_BAR_BTN}`;
+  const btn = `inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[0.9375rem] font-semibold sm:h-10 xl:px-3 ${BRAND_BAR_BTN}`;
   const active = "bg-white/20";
 
   const locateLabel: Record<LocateStatus, string> = {
@@ -109,7 +111,7 @@ export default function HudBar({
           className={`${btn} ${listOpen ? active : ""}`}
         >
           <List className="h-4 w-4 lg:hidden" />
-          <span className="hidden sm:inline">Places</span>
+          <span className="hidden min-[900px]:inline">Places</span>
         </button>
         <button
           type="button"
@@ -120,7 +122,7 @@ export default function HudBar({
           className={`${btn} ${tourActive || openMenu === "tours" ? active : ""}`}
         >
           {tourActive ? <X className="h-4 w-4 lg:hidden" /> : <Compass className="h-4 w-4 lg:hidden" />}
-          <span className="hidden sm:inline">{tourActive ? "Exit tour" : "Tours"}</span>
+          <span className="hidden min-[900px]:inline">{tourActive ? "Exit tour" : "Tours"}</span>
         </button>
         <button
           type="button"
@@ -133,6 +135,10 @@ export default function HudBar({
           <Settings className="h-4 w-4 lg:hidden" />
           <span className="hidden lg:inline">Settings</span>
         </button>
+        <FeedbackLink className={btn}>
+          <MessageSquarePlus className="h-4 w-4 lg:hidden" aria-hidden="true" />
+          <span className="sr-only lg:not-sr-only">Feedback</span>
+        </FeedbackLink>
       </nav>
 
       <Presence show={openMenu === "tours"}>

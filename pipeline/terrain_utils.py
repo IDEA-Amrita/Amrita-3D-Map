@@ -690,6 +690,18 @@ def apply_amriteshwari_canteen_grade(x: float, y: float, base_z: float) -> float
     return base_z
 
 
+def kashyapa_grade_weight(x: float, y: float) -> float:
+    """Keep the five Kashyapa meshes level and ease into the lower cycle shed and palm grove."""
+    # The rotated GLB spans E 459.7..571.7, N -36.5..99.2. Allow one fine terrain cell at its edges.
+    d = math.hypot(max(455.0 - x, 0.0, x - 577.0), max(-42.0 - y, 0.0, y - 104.0))
+    return 1.0 - smoothstep(0.0, 16.0, d)
+
+
+def apply_kashyapa_grade(x: float, y: float, base_z: float) -> float:
+    # The original site elevation at the GLB pivot (516, 31) in east_sector_cropped_v2.
+    return base_z + kashyapa_grade_weight(x, y) * (4.44 - base_z)
+
+
 def bhrigu_grade_weight(x: float, y: float) -> float:
     """1 on Bhrigu Bhavanam's level pad (building, courtyards, front plaza), easing to 0 over the blend."""
     ox, oy = campus_frame.BHRIGU_ORIGIN_XY

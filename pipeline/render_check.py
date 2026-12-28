@@ -206,6 +206,17 @@ def _resolve_target(target: str) -> tuple[str, tuple[float, float, float, float,
             return ("Campus Overview", (min_x, max_x, min_y, max_y, min_z, max_z))
         return ("Campus Overview", (-440.0, 460.0, -420.0, 480.0, -10.0, 40.0))
 
+    if q_norm == "kashyapa":
+        # The manual GLB has five root meshes. Frame the entire complex, not just the annexe.
+        bounds = [
+            _world_bbox_from_object(obj) for obj in bpy.data.objects
+            if obj.type == "MESH" and re.match(r"^0[1-5]_Kashyapa_", obj.name)
+        ]
+        if bounds:
+            return "Kashyapa Bhavanam and Annexe", tuple(
+                (min if i % 2 == 0 else max)(b[i] for b in bounds) for i in range(6)
+            )
+
     if q_norm == "maingate":
         return (
             "Amrita Main Gate, Security Office & Parking Zone",
@@ -422,6 +433,11 @@ def main() -> None:
         d = max(72.0, radius * 1.95)
         front_loc = (cx - d * 0.42, cy - d * 0.92, max_z + d * 0.40)
         front_target = (cx + 4.0, cy, min_z + span_z * 0.35)
+        front_lens = 34.0
+    elif _norm(args.target) == "kashyapa":
+        # Approach from the cycle shed road in the west, high enough to see the courtyard.
+        front_loc = (cx - radius * 1.8, cy - radius * 0.7, max_z + radius * 1.45)
+        front_target = (cx, cy, min_z + span_z * 0.38)
         front_lens = 34.0
     elif _norm(args.target) == "maingate":
         d = max(70.0, radius * 1.65)

@@ -32,6 +32,8 @@ const MAJOR_LANDMARKS: LandmarkSpec[] = [
   { id: "way/380829759", shortLabel: "ASB", tier: "primary" },
   { id: "way/546394562", shortLabel: "Main Canteen", tier: "primary" },
   { id: "way/380925366", shortLabel: "Hostels", tier: "primary" },
+  { id: "custom/kashyapa-bhavanam", shortLabel: "Kashyapa Bhavanam", tier: "secondary" },
+  { id: "custom/bhrigu-bhavanam", shortLabel: "Bhrigu Bhavanam", tier: "secondary" },
   { id: "way/380925370", shortLabel: "Amriteshwari Hall", tier: "secondary" },
   { id: "way/380829758", shortLabel: "Pandhal", tier: "secondary" },
   { id: "way/380829757", shortLabel: "CIR", tier: "secondary" },

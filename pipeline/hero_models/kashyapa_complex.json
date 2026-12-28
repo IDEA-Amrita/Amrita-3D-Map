@@ -3,5 +3,30 @@
   "y": 31.0,
   "z_offset": 0.0,
   "scale": 1.25,
-  "rot_z_deg": 90.0
+  "rot_z_deg": 90.0,
+  "buildings": [
+    {
+      "id": "custom/kashyapa-bhavanam",
+      "name": "Kashyapa Bhavanam",
+      "subtitle": "First-year UG boys' hostel",
+      "category": "hostel",
+      "floors": 4,
+      "tags": ["Kashyapa Bhavan", "Kashyapa", "First-Year Boys Hostel", "UG Boys Hostel"],
+      "nodes": [
+        "02_Kashyapa_Main_Northwest_Wing",
+        "03_Kashyapa_Main_Entrance_Frontage",
+        "04_Kashyapa_Interior_Open_Courtyard",
+        "05_Kashyapa_Main_East_Wings"
+      ]
+    },
+    {
+      "id": "custom/kashyapa-annexe",
+      "name": "Kashyapa Bhavan Annexe",
+      "subtitle": "Annexe wing of Kashyapa Bhavanam",
+      "category": "hostel",
+      "floors": 3,
+      "tags": ["Kashyapa Annexe", "Kashyapa", "Hostel Services"],
+      "nodes": ["01_Kashyapa_Bhavan_Annexe"]
+    }
+  ]
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "@/lib/ui";
+import FeedbackLink from "./FeedbackLink";
 
 interface LoadingOverlayProps {
   progress: number;
@@ -101,8 +102,9 @@ export default function LoadingOverlay({
     <div
       aria-live="polite"
       aria-hidden={isExiting}
+      inert={isExiting}
       data-parallax-root
-      className={`fixed inset-0 z-50 flex flex-col items-center px-4 pb-20 pt-[6vh] ${
+      className={`fixed inset-0 z-50 flex flex-col items-center px-4 pb-[calc(env(safe-area-inset-bottom)+4.25rem)] pt-[6vh] ${
         isExiting ? "pointer-events-none" : ""
       }`}
     >
@@ -125,12 +127,12 @@ export default function LoadingOverlay({
             style={{ filter: isNight ? "brightness(0.42) saturate(0.7) hue-rotate(-12deg)" : undefined }}
           />
         </picture>
-        {/* darkens only the lower part, behind the title and progress bar */}
+        {/* Keep the title, progress and feedback prompt legible against the campus artwork. */}
         <div
           className="absolute inset-0"
           style={{
             background:
-              "linear-gradient(180deg, rgba(18,14,34,0.58) 0%, rgba(18,14,34,0.20) 22%, rgba(20,6,12,0) 34%, rgba(20,6,12,0) 72%, rgba(34,4,16,0.90) 100%)",
+              "linear-gradient(180deg, rgba(18,14,34,0.58) 0%, rgba(18,14,34,0.20) 22%, rgba(20,6,12,0) 34%, rgba(20,6,12,0) min(68%, calc(100% - 225px)), rgba(34,4,16,0.68) 85%, rgba(34,4,16,0.90) 100%)",
           }}
         />
       </div>
@@ -196,6 +198,12 @@ export default function LoadingOverlay({
             />
           </div>
         </div>
+        <p className="mt-2 text-[13px] text-white sm:text-sm">
+          Have feedback or suggestions?{" "}
+          <FeedbackLink className="inline-block rounded px-1 py-2 font-semibold text-[#F6D88C] underline underline-offset-4 hover:text-white focus-visible:outline-2 focus-visible:outline-white">
+            Click here<span className="sr-only"> to share feedback</span>
+          </FeedbackLink>
+        </p>
       </div>
 
       {/* Floating control tip */}

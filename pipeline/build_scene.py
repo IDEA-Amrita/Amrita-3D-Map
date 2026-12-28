@@ -428,7 +428,8 @@ class TerrainSurface:
         z = terrain_utils.apply_amriteshwari_canteen_grade(cx, cy, z)
         for bed in self.road_beds:
             z = bed.apply(cx, cy, z)
-        return terrain_utils.apply_bhrigu_grade(cx, cy, z)
+        z = terrain_utils.apply_bhrigu_grade(cx, cy, z)
+        return terrain_utils.apply_kashyapa_grade(cx, cy, z)
 
     def _sample_graded_grid(self, x: float, y: float) -> float:
         """Grid height (triangle-interpolated) plus the campus_frame rise offsets."""
@@ -1199,13 +1200,17 @@ def _fine_terrain_cells(terrain: TerrainSurface) -> dict[tuple[int, int], float]
             if not (float(terrain.ys[r + 1]) < cy0 or float(terrain.ys[r]) > cy1
                     or float(terrain.xs[c + 1]) < cx0 or float(terrain.xs[c]) > cx1):
                 cells[(r, c)] = FINE_TERRAIN_STEP_M
-    # Bhrigu Bhavanam level pad: every coarse cell that any part of the pad's blend touches
+    # Resolve the edges of both east hostel terraces, where the coarse grid would leave gaps.
     for r in range(len(terrain.ys) - 1):
         for c in range(len(terrain.xs) - 1):
             x0, x1 = float(terrain.xs[c]), float(terrain.xs[c + 1])
             y0, y1 = float(terrain.ys[r]), float(terrain.ys[r + 1])
-            if any(
-                terrain_utils.bhrigu_grade_weight(x0 + (x1 - x0) * (ix / 6.0), y0 + (y1 - y0) * (iy / 6.0)) > 0.0
+            # One level quad suffices inside the rectangular pad. Only its slopes need subdivision.
+            if terrain_utils.kashyapa_grade_weight(x0, y0) == terrain_utils.kashyapa_grade_weight(x1, y1) == 1.0:
+                cells[(r, c)] = max(x1 - x0, y1 - y0)
+            elif any(
+                grade(x0 + (x1 - x0) * (ix / 6.0), y0 + (y1 - y0) * (iy / 6.0)) > 0.0
+                for grade in (terrain_utils.bhrigu_grade_weight, terrain_utils.kashyapa_grade_weight)
                 for iy in range(7)
                 for ix in range(7)
             ):
@@ -4269,7 +4274,33 @@ def generate_trees_data(
 
     return placed[:MAX_TREE_COUNT]
 
-def _import_manual_hero_glbs(hero_models_dir: Path, terrain: TerrainSurface) -> int:
+
+def _manual_building_meta(spec: dict[str, Any], meshes: dict[str, bpy.types.Object]) -> dict[str, Any]:
+    """Derive the map focus from the same transformed meshes used for the GLB."""
+    corners = [
+        meshes[name].matrix_world @ mathutils.Vector(corner)
+        for name in spec["nodes"]
+        for corner in meshes[name].bound_box
+    ]
+    lo = mathutils.Vector([min(p[i] for p in corners) for i in range(3)])
+    hi = mathutils.Vector([max(p[i] for p in corners) for i in range(3)])
+    center = (lo + hi) * 0.5
+    return {
+        **{key: value for key, value in spec.items() if key != "nodes"},
+        "meshName": "BLDG_" + re.sub(r"[^A-Za-z0-9_]+", "_", spec["id"]),
+        "source": "custom",
+        "isNamed": True,
+        "departments": [],
+        "heightM": round(hi.z - lo.z, 2),
+        "center": blender_to_gltf_xyz(*center),
+        "boundingRadius": round(max((p - center).length for p in corners), 2),
+        "latLon": list(config.local_xz_to_latlon(center.x, -center.y)),
+    }
+
+
+def _import_manual_hero_glbs(
+    hero_models_dir: Path, terrain: TerrainSurface, meta_buildings: list[dict[str, Any]]
+) -> int:
     """Auto-import any manual `.glb` hero assets from `pipeline/hero_models/` onto terrain."""
     if not hero_models_dir.exists():
         return 0
@@ -4288,12 +4319,18 @@ def _import_manual_hero_glbs(hero_models_dir: Path, terrain: TerrainSurface) -> 
             pz = float(cfg.get("z", terrain.sample(px, py) + float(cfg.get("z_offset", 0.0))))
             rot_z = math.radians(float(cfg.get("rot_z_deg", 0.0)))
             scale = float(cfg.get("scale", 1.0))
+            # glTF roots use quaternion mode, so changing rotation_euler alone has no effect.
+            # Transform the assembly as a whole, preserving offsets between its parts.
+            placement = mathutils.Matrix.LocRotScale(
+                (px, py, pz), mathutils.Quaternion((0, 0, 1), rot_z), (scale, scale, scale)
+            )
             for obj in added:
                 if obj.parent is None:
-                    obj.location = (px, py, pz)
-                    obj.rotation_euler[2] += rot_z
-                    if scale != 1.0:
-                        obj.scale = (obj.scale[0] * scale, obj.scale[1] * scale, obj.scale[2] * scale)
+                    obj.matrix_world = placement @ obj.matrix_world
+            bpy.context.view_layer.update()
+            meshes = {obj.name: obj for obj in added if obj.type == "MESH"}
+            for spec in cfg.get("buildings", []):
+                meta_buildings.append(_manual_building_meta(spec, meshes))
         imported_count += 1
     return imported_count
 
@@ -4454,7 +4491,7 @@ def main() -> None:
     if ran_heroes:
         print(f"Executed modular hero generators ({len(ran_heroes)}): {', '.join(ran_heroes)}")
 
-    manual_glb_count = _import_manual_hero_glbs(config.HERO_MODELS_DIR, terrain)
+    manual_glb_count = _import_manual_hero_glbs(config.HERO_MODELS_DIR, terrain, meta_buildings)
     if manual_glb_count:
         print(f"Auto-imported {manual_glb_count} manual hero GLB asset(s) from {config.HERO_MODELS_DIR}")
 

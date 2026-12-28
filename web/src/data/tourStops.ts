@@ -145,7 +145,7 @@ export const TOURS: Tour[] = [
         title: "Kashyapa Bhavan",
         subtitle: "First-year UG boys' hostel",
         narration: "Kashyapa Bhavan and its annexe blocks house first-year undergraduate boys.",
-        cameraOffset: [120, 110, 135],
+        cameraOffset: [-165, 155, 65],
       },
       {
         id: "guest-house",
