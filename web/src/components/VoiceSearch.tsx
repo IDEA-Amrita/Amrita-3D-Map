@@ -1,9 +1,9 @@
 "use client";
 
 import {
-  ArrowRight, ArrowUp, AudioLines, BookOpen, Compass, Footprints, Landmark,
-  LoaderCircle, LocateFixed, MapPin, Mic, MicOff, Navigation, PhoneOff,
-  RotateCcw, Sparkles, Square, Sun, Trophy, Utensils, Volume2, VolumeX, X,
+  ArrowRight, ArrowUp, AudioLines, BookOpen, Building2, Check, Compass, Footprints,
+  Keyboard, Landmark, LoaderCircle, LocateFixed, MapPin, Mic, MicOff, Navigation,
+  PhoneOff, RotateCcw, Square, Trophy, Utensils, Volume2, VolumeX, X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getBuildingDetails } from "@/data/buildingDetails";
@@ -33,24 +33,6 @@ interface Recognition {
 }
 type Engine = new () => Recognition;
 
-interface ChatMessage {
-  id: number;
-  role: "user" | "assistant";
-  text: string;
-  spoken?: string;
-  aiEnhanced?: boolean;
-  reply?: AssistantReply;
-}
-
-const QUICK_PROMPTS = [
-  { label: "I'm hungry", Icon: Utensils },
-  { label: "Highlight sports", Icon: Trophy },
-  { label: "About Central Library", Icon: BookOpen },
-  { label: "AB-1 to AB-3", Icon: Navigation },
-  { label: "Freshers tour", Icon: Compass },
-  { label: "Golden hour", Icon: Sun },
-];
-
 type Props = {
   isNight: boolean;
   onOpen: () => void;
@@ -66,6 +48,13 @@ type Props = {
   onStartTour: (tourId: string) => void;
   onSetTimePreset: (preset: Exclude<TimePreset, "custom">) => void;
 };
+
+interface ActiveTurn {
+  question: string;
+  reply: AssistantReply;
+  text: string;
+  aiEnhanced?: boolean;
+}
 
 export default function VoiceSearch({
   isNight,
@@ -83,34 +72,27 @@ export default function VoiceSearch({
   onSetTimePreset,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const feedRef = useRef<HTMLDivElement>(null);
   const recognition = useRef<Recognition | null>(null);
   const stopReply = useRef<(() => void) | null>(null);
   const conversation = useRef<ReturnType<typeof startConversation> | null>(null);
   const memoryRef = useRef<AssistantMemory>(createInitialMemory());
-  const msgSeqRef = useRef(1);
+  const turnIdRef = useRef(0);
 
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState("");
-  const [heard, setHeard] = useState("");
-  const [listening, setListening] = useState(false);
-  const [speakReplies, setSpeakReplies] = useState(true);
-  const [notice, setNotice] = useState("");
-  const [gps, setGps] = useState(false);
-
-  const [chat, setChat] = useState(false);
   const [ready, setReady] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [liveStatus, setLiveStatus] = useState("");
+  const [heard, setHeard] = useState("");
+  const [listening, setListening] = useState(false);
+  const [message, setMessage] = useState("");
+  const [input, setInput] = useState("");
+  const [gps, setGps] = useState(false);
+  const [speakReplies, setSpeakReplies] = useState(true);
+  const [turn, setTurn] = useState<ActiveTurn | null>(null);
+  const [chat, setChat] = useState(false);
   const [code, setCode] = useState("");
 
   const origin = gps ? position : gate;
   const byId = new Map(buildings.map((b) => [b.id, b]));
   const named = buildings.filter((b) => b.isNamed);
-
-  useEffect(() => {
-    feedRef.current?.scrollTo({ top: feedRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, listening]);
 
   useEffect(() => () => {
     recognition.current?.abort();
@@ -134,7 +116,6 @@ export default function VoiceSearch({
     setChat(false);
     setReady(false);
     setMuted(false);
-    setLiveStatus("");
   }, []);
 
   const stopAll = useCallback(() => {
@@ -142,25 +123,25 @@ export default function VoiceSearch({
     stopLive();
   }, [stopAudio, stopLive]);
 
-  const closeAndNavigate = useCallback((toId: string, useGps = gps, fromId?: string | null) => {
+  const navigate = useCallback((id: string, live = gps, fromId?: string | null) => {
     stopAll();
     dialog.current?.close();
-    onRoute(toId, useGps, fromId);
+    onRoute(id, live, fromId);
   }, [gps, onRoute, stopAll]);
 
-  const closeAndFocus = useCallback((building: BuildingMeta) => {
+  const focusBuilding = useCallback((building: BuildingMeta) => {
     stopAll();
     dialog.current?.close();
     onSelectBuilding(building);
   }, [onSelectBuilding, stopAll]);
 
-  const closeAndFilter = useCallback((category: FilterCategory) => {
+  const filterCategory = useCallback((category: FilterCategory) => {
     stopAll();
     dialog.current?.close();
     onSelectCategory(category);
   }, [onSelectCategory, stopAll]);
 
-  const closeAndTour = useCallback((tourId: string) => {
+  const launchTour = useCallback((tourId: string) => {
     stopAll();
     dialog.current?.close();
     onStartTour(tourId);
@@ -171,10 +152,10 @@ export default function VoiceSearch({
     stopReply.current = playGuide(text);
   }, []);
 
-  function lookupForLive(query: string) {
+  function lookupForLive(text: string) {
     const start = origin ?? gate;
     if (!start) return [];
-    const results = askCampusAssistant(query, { buildings, origin: start, originIsGps: gps && Boolean(position), walk }).places ?? [];
+    const results = askCampusAssistant(text, { buildings, origin: start, originIsGps: gps && Boolean(position), walk }).places ?? [];
     return results.flatMap((card) => {
       const target = byId.get(card.id);
       if (!target) return [];
@@ -183,12 +164,21 @@ export default function VoiceSearch({
     });
   }
 
-  function submit(raw: string, fromVoice = false) {
+  function reset() {
+    stopAll();
+    memoryRef.current = createInitialMemory();
+    setTurn(null);
+    setInput("");
+    setMessage("");
+    setCode("");
+  }
+
+  function ask(raw: string, fromVoice = false) {
     const text = raw.trim();
     if (!text) return;
     stopAudio();
     setInput("");
-    setNotice("");
+    setMessage("");
 
     const live = gps && Boolean(position);
     const result = askCampusAssistant(
@@ -203,19 +193,13 @@ export default function VoiceSearch({
     );
     memoryRef.current = result.memory;
 
-    const userId = msgSeqRef.current++;
-    const botId = msgSeqRef.current++;
-    setMessages((prev) => [
-      ...prev,
-      { id: userId, role: "user", text },
-      { id: botId, role: "assistant", text: result.reply, spoken: result.spokenReply, reply: result },
-    ]);
+    const myTurnId = ++turnIdRef.current;
+    setTurn({ question: text, reply: result, text: result.reply });
 
     if (fromVoice || speakReplies) {
       speak(result.spokenReply);
     }
 
-    // Immediate non-disruptive map updates behind the dialog for category/time/focus intents
     const fx = result.mapEffect;
     if (fx) {
       if (fx.type === "filter_category") {
@@ -226,13 +210,14 @@ export default function VoiceSearch({
         const target = byId.get(fx.id);
         if (target) onSelectBuilding(target);
       } else if (fx.type === "start_route") {
-        closeAndNavigate(fx.toId, fx.useGps, fx.fromId);
+        navigate(fx.toId, fx.useGps, fx.fromId);
+        return;
       } else if (fx.type === "start_tour") {
-        closeAndTour(fx.tourId);
+        launchTour(fx.tourId);
+        return;
       }
     }
 
-    // Optional Gemini Flash enhancement when configured server-side
     if (
       process.env.NEXT_PUBLIC_AI_CHAT_ENABLED === "true" &&
       (result.intent === "place_info" || result.intent === "no_match" || result.intent === "need_match" || result.intent === "greeting")
@@ -250,10 +235,8 @@ export default function VoiceSearch({
       })
         .then((res) => (res.ok ? res.json() : null))
         .then((data: { reply?: string } | null) => {
-          if (!data?.reply) return;
-          setMessages((prev) =>
-            prev.map((m) => (m.id === botId ? { ...m, text: data.reply!, aiEnhanced: true } : m)),
-          );
+          if (!data?.reply || turnIdRef.current !== myTurnId) return;
+          setTurn((prev) => (prev ? { ...prev, text: data.reply!, aiEnhanced: true } : prev));
         })
         .catch(() => {});
     }
@@ -261,13 +244,10 @@ export default function VoiceSearch({
 
   function listen() {
     stopAudio();
-    setNotice("");
+    setMessage("");
     const browser = window as Window & { SpeechRecognition?: Engine; webkitSpeechRecognition?: Engine };
     const Speech = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
-    if (!Speech) {
-      setNotice("Voice input isn't available in this browser. Type your question below.");
-      return;
-    }
+    if (!Speech) return setMessage("Voice input unavailable. Type a destination below.");
     const mic = new Speech();
     recognition.current = mic;
     mic.lang = "en-IN";
@@ -275,24 +255,21 @@ export default function VoiceSearch({
     mic.onresult = (e) => {
       if (recognition.current !== mic) return;
       const text = e.results[0][0].transcript;
-      if (e.results[0].isFinal === false) {
-        setHeard(text);
-        return;
-      }
+      if (e.results[0].isFinal === false) return setHeard(text);
       setHeard("");
       setListening(false);
       recognition.current = null;
-      submit(text, true);
+      ask(text, true);
       void interpretDestination(text, named.map((b) => b.name)).catch(() => {});
     };
     mic.onerror = (e) => {
       if (recognition.current !== mic) return;
       setListening(false);
       setHeard("");
-      setNotice(
+      setMessage(
         e.error === "not-allowed"
-          ? "Allow microphone access to talk, or type your question below."
-          : "Couldn't hear that clearly. Try again or type below.",
+          ? "Allow microphone access or type below."
+          : "Couldn’t hear that. Try again or type below.",
       );
     };
     mic.onend = () => {
@@ -306,24 +283,22 @@ export default function VoiceSearch({
       mic.start();
       setListening(true);
     } catch {
-      setNotice("Microphone unavailable. Type your question below.");
+      setMessage("Microphone unavailable. Type below.");
     }
   }
 
   function connectLive() {
     if (!origin || !code.trim()) return;
     stopAll();
+    setTurn(null);
     setChat(true);
-    setLiveStatus("Connecting to Gemini Live…");
+    setMessage("");
     conversation.current = startConversation({
-      ready: () => {
-        setReady(true);
-        setLiveStatus("");
-      },
+      ready: () => setReady(true),
       code: code.trim(),
       origin: gps && position ? "Your location" : "Main Gate preview",
       lookup: lookupForLive,
-      navigate: (id) => closeAndNavigate(id, gps && Boolean(position)),
+      navigate: (id) => navigate(id, gps && Boolean(position)),
       getDetails: (id) => {
         const b = byId.get(id);
         const d = getBuildingDetails(id);
@@ -342,351 +317,311 @@ export default function VoiceSearch({
         if (b) onSelectBuilding(b);
       },
       filterCategory: (cat) => onSelectCategory(cat),
-      startTour: (tourId) => closeAndTour(tourId),
-      status: setLiveStatus,
+      startTour: (tourId) => launchTour(tourId),
+      status: setMessage,
       ended: (reason) => {
         stopLive();
-        setNotice(reason);
+        setMessage(reason);
       },
     });
     setCode("");
   }
 
-  function clearChat() {
-    stopAudio();
-    memoryRef.current = createInitialMemory();
-    setMessages([]);
-    setInput("");
-    setNotice("");
-  }
-
   function selectStart(live: boolean) {
+    stopAudio();
+    setMessage("");
     setGps(live);
-    setNotice("");
     if (live && !position) onLocate();
   }
 
-  const latestReply = [...messages].reverse().find((m) => m.role === "assistant")?.reply;
+  const offer = turn?.reply.routeOffer;
+  const activeMic = chat ? ready && !muted : listening;
+  const title = chat
+    ? (!ready ? "Connecting…" : muted ? "Microphone muted" : "Gemini Live")
+    : listening ? "Listening…" : offer ? "Ready to go?" : turn ? "Campus guide" : "Where to?";
+  const hint = chat
+    ? (ready ? "Ask about a place or say “I’m hungry”" : "Setting up your voice chat")
+    : listening
+      ? (offer ? "Say “Yes, let’s go” to start" : "Try “Take me to the library”")
+      : offer
+        ? "Tap the mic to answer, or choose below"
+        : turn
+          ? "Tap the mic to ask a follow-up"
+          : "Tap the mic or type a place below";
   const gpsLabel =
-    locateStatus === "locating" ? "Locating…"
-      : position ? "My GPS"
+    locateStatus === "locating" ? "Finding you…"
+      : position ? "Live guidance"
         : locateStatus === "outside" ? "Off campus"
           : locateStatus === "denied" ? "GPS blocked"
-            : "My GPS";
+            : "Use GPS";
+
+  const filterCat =
+    turn?.reply.intent === "filter_category" &&
+    turn.reply.mapEffect?.type === "filter_category" &&
+    turn.reply.mapEffect.category !== "all"
+      ? turn.reply.mapEffect.category
+      : null;
 
   return (
     <>
       <button
         type="button"
-        aria-label="AI Campus Guide"
-        title="AI Campus Guide"
+        aria-label="Campus guide"
+        title="Campus guide"
         aria-haspopup="dialog"
         className="grid size-12 place-items-center rounded-2xl border border-brand/60 bg-white text-brand shadow-md hover:bg-rose-50 sm:size-11"
         onClick={() => {
           onOpen();
           setGps(Boolean(position));
-          setNotice("");
+          setMessage("");
           dialog.current?.showModal();
         }}
       >
-        <Sparkles size={21} strokeWidth={2.2} />
+        <AudioLines size={23} strokeWidth={2.4} />
       </button>
 
       <dialog
         ref={dialog}
         onClose={stopAll}
         onKeyDown={(e) => e.stopPropagation()}
-        aria-label="AI Campus Guide"
+        aria-label="Campus guide"
         className={styles.dialog}
         data-night={isNight}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) e.currentTarget.close();
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
         }}
       >
-        <div className={styles.header}>
-          <div className={styles.headerTop}>
-            <span className={styles.brandMark}><Sparkles size={18} /></span>
-            <div className={styles.headerTitle}>
-              <h2>AI Campus Guide</h2>
-              <p>Amrita Coimbatore · Voice &amp; Chat</p>
-            </div>
+        <div className={styles.hero}>
+          <div className={styles.top}>
+            <AudioLines size={20} /> Campus guide
             {chat && ready && <TimeLeft />}
-            <button
-              type="button"
-              className={styles.iconBtn}
-              aria-label={speakReplies ? "Mute spoken replies" : "Speak replies aloud"}
-              title={speakReplies ? "Mute spoken replies" : "Speak replies aloud"}
-              onClick={() => {
-                if (speakReplies) stopReply.current?.();
-                setSpeakReplies((v) => !v);
-              }}
-            >
-              {speakReplies ? <Volume2 size={16} /> : <VolumeX size={16} />}
-            </button>
-            {messages.length > 0 && !chat && (
+            <div className={styles.topActions}>
               <button
                 type="button"
-                className={styles.iconBtn}
-                aria-label="Clear conversation"
-                title="Clear conversation"
-                onClick={clearChat}
+                aria-label={speakReplies ? "Mute spoken replies" : "Speak replies aloud"}
+                title={speakReplies ? "Mute spoken replies" : "Speak replies aloud"}
+                onClick={() => {
+                  if (speakReplies) stopReply.current?.();
+                  setSpeakReplies((v) => !v);
+                }}
               >
-                <RotateCcw size={15} />
+                {speakReplies ? <Volume2 size={16} /> : <VolumeX size={16} />}
               </button>
-            )}
-            <button
-              type="button"
-              className={styles.iconBtn}
-              aria-label="Close AI Campus Guide"
-              onClick={() => dialog.current?.close()}
-            >
-              <X size={18} />
-            </button>
+              {turn && !chat && (
+                <button
+                  type="button"
+                  aria-label="Start over"
+                  title="Start over"
+                  onClick={reset}
+                >
+                  <RotateCcw size={15} />
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Close voice guide"
+                onClick={() => dialog.current?.close()}
+              >
+                <X size={19} />
+              </button>
+            </div>
           </div>
 
-          {!chat && (
-            <div className={styles.controlsRow} role="group" aria-label="Starting point">
-              <button
-                type="button"
-                className={styles.originPill}
-                aria-pressed={!gps}
-                onClick={() => selectStart(false)}
-              >
-                <Landmark size={13} /> Main Gate
-              </button>
-              <button
-                type="button"
-                className={styles.originPill}
-                aria-pressed={gps}
-                onClick={() => selectStart(true)}
-              >
-                <LocateFixed size={13} /> {gpsLabel}
-              </button>
-              {gps && !position && (
-                <span className="ml-1 text-[11px] text-rose-100">
-                  {locateStatus === "locating" ? "Getting fix…" : "Using preview"}
-                </span>
+          <div className={styles.stage} data-active={activeMic}>
+            <Wave />
+            <button
+              type="button"
+              className={styles.mic}
+              disabled={chat && !ready}
+              aria-label={chat ? (muted ? "Unmute microphone" : "Mute microphone") : listening ? "Stop listening" : "Listen"}
+              onClick={() => {
+                if (chat) {
+                  conversation.current?.setMuted(!muted);
+                  setMuted(!muted);
+                } else if (listening) stopAudio();
+                else listen();
+              }}
+            >
+              {chat && !ready ? (
+                <LoaderCircle className="animate-spin" />
+              ) : muted ? (
+                <MicOff />
+              ) : listening ? (
+                <Square size={22} fill="currentColor" />
+              ) : (
+                <Mic size={30} />
               )}
-            </div>
-          )}
+            </button>
+            <Wave />
+          </div>
+
+          <h2>{title}</h2>
+          <p aria-live="polite">{heard ? `“${heard}”` : hint}</p>
         </div>
 
-        {chat ? (
-          <div className={styles.liveActive}>
-            <button
-              type="button"
-              className={styles.liveMicBig}
-              disabled={!ready}
-              aria-label={muted ? "Unmute microphone" : "Mute microphone"}
-              onClick={() => {
-                conversation.current?.setMuted(!muted);
-                setMuted(!muted);
-              }}
-            >
-              {!ready ? <LoaderCircle className="animate-spin" size={28} /> : muted ? <MicOff size={26} /> : <AudioLines size={28} />}
-            </button>
-            <h3>{!ready ? "Connecting…" : muted ? "Microphone muted" : "Listening live"}</h3>
-            <p aria-live="polite">
-              {liveStatus || "Ask about any building, department, food spot, sports court, or start a campus tour."}
-            </p>
-            <button type="button" className={styles.primary} style={{ flex: "none", minWidth: 190 }} onClick={stopLive}>
-              <PhoneOff size={16} /> End voice chat
-            </button>
-          </div>
-        ) : (
-          <>
-            {listening && (
-              <div className={styles.listenBanner}>
-                <span className={styles.waveMini} aria-hidden="true">
-                  <i style={{ height: 10, animationDelay: "0s" }} />
-                  <i style={{ height: 18, animationDelay: "-0.2s" }} />
-                  <i style={{ height: 14, animationDelay: "-0.4s" }} />
-                  <i style={{ height: 19, animationDelay: "-0.1s" }} />
-                </span>
-                <p aria-live="polite">{heard ? `“${heard}”` : "Listening… speak naturally"}</p>
-                <button type="button" className={styles.miniBtn} onClick={stopAudio}>
-                  <Square size={10} fill="currentColor" /> Stop
-                </button>
-              </div>
-            )}
+        <div className={styles.body}>
+          {chat ? (
+            <>
+              <p className={styles.origin}>
+                <MapPin size={16} /> From {gps && position ? "your location" : "Main Gate · Preview"}
+              </p>
+              {message && <p role="status" className={styles.response}>{message}</p>}
+              <button type="button" className={styles.primary} onClick={reset}>
+                <PhoneOff size={17} /> End voice chat
+              </button>
+            </>
+          ) : (
+            <>
+              {message && <p className={styles.notice} role="status">{message}</p>}
 
-            <div ref={feedRef} className={styles.feed}>
-              {messages.length === 0 ? (
-                <div className={styles.emptyState}>
-                  <div className={styles.introCard}>
-                    <h3>Ask me anything about campus</h3>
-                    <p>
-                      Get walking routes, find the nearest canteen or sports court, highlight entire categories on the 3D map, learn about departments and floors, or switch to Golden Hour or Night.
-                    </p>
-                  </div>
+              {!turn && (
+                <>
+                  <fieldset>
+                    <legend>Start from</legend>
+                    <div className={styles.starts}>
+                      <button type="button" aria-pressed={!gps} onClick={() => selectStart(false)}>
+                        <Landmark />
+                        <span>Main Gate<small>Preview walk</small></span>
+                        {!gps && <Check />}
+                      </button>
+                      <button type="button" aria-pressed={gps} onClick={() => selectStart(true)}>
+                        <LocateFixed />
+                        <span>My location<small>{gpsLabel}</small></span>
+                        {gps && <Check />}
+                      </button>
+                    </div>
+                  </fieldset>
+
                   <div>
-                    <div className={styles.sectionLabel}>Quick prompts</div>
-                    <div className={styles.chipGrid}>
-                      {QUICK_PROMPTS.map(({ label, Icon }) => (
-                        <button key={label} type="button" className={styles.chip} onClick={() => submit(label)}>
-                          <Icon size={14} /> {label}
-                        </button>
-                      ))}
+                    <h3 className={styles.caption}>Try asking</h3>
+                    <div className={styles.suggestions}>
+                      <button type="button" onClick={() => ask("I’m hungry")}><Utensils />I’m hungry</button>
+                      <button type="button" onClick={() => ask("Library")}><BookOpen />Library</button>
+                      <button type="button" onClick={() => ask("AB 3")}><Building2 />AB 3</button>
+                      <button type="button" onClick={() => ask("Highlight sports")}><Trophy />Sports</button>
+                      <button type="button" onClick={() => ask("AB-1 to AB-3")}><Navigation />AB-1 → AB-3</button>
                     </div>
                   </div>
-                </div>
-              ) : (
-                messages.map((msg) => (
-                  <MessageBubble
-                    key={msg.id}
-                    msg={msg}
-                    byId={byId}
-                    useGps={gps && Boolean(position)}
-                    onSpeak={speak}
-                    onNavigate={closeAndNavigate}
-                    onFocus={closeAndFocus}
-                    onTour={closeAndTour}
-                    onFilter={closeAndFilter}
-                  />
-                ))
+                </>
               )}
 
-              {latestReply && latestReply.followUps.length > 0 && (
-                <div className={styles.chipGrid}>
-                  {latestReply.followUps.map((f) => (
-                    <button key={f} type="button" className={styles.chip} onClick={() => submit(f)}>
-                      {f}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {process.env.NEXT_PUBLIC_VOICE_ENABLED === "true" && (
-              <details className={styles.liveBox} onToggle={(e) => { if (e.currentTarget.open) stopAudio(); }}>
-                <summary>Switch to Gemini Live (two-way voice)</summary>
-                <p>Real-time audio processed by Google. Ends after 90 seconds or when walking guidance begins.</p>
-                <input
-                  type="password"
-                  autoComplete="off"
-                  aria-label="Pilot access code"
-                  placeholder="Pilot access code"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
+              {turn && (
+                <TurnView
+                  turn={turn}
+                  byId={byId}
+                  useGps={gps && Boolean(position)}
+                  filterCat={filterCat}
+                  onSpeak={speak}
+                  onCancel={reset}
+                  onNavigate={navigate}
+                  onFocus={focusBuilding}
+                  onTour={launchTour}
+                  onFilter={filterCategory}
+                  onFollowUp={(q) => ask(q)}
                 />
-                <button type="button" className={styles.primary} style={{ width: "100%" }} disabled={!origin || !code.trim()} onClick={connectLive}>
-                  Start live voice chat
-                </button>
-              </details>
-            )}
+              )}
 
-            <div className={styles.footer}>
-              {notice && <p className={styles.notice} role="status">{notice}</p>}
               <form
                 className={styles.composer}
                 onSubmit={(e) => {
                   e.preventDefault();
-                  submit(input);
+                  if (input.trim()) ask(input.trim());
                 }}
               >
+                <Keyboard size={20} />
                 <input
-                  aria-label="Ask AI Campus Guide"
-                  placeholder="Ask about buildings, routes, food, sports…"
+                  aria-label="Destination"
+                  placeholder={offer ? "Type a reply…" : "Type a destination or question…"}
                   value={input}
-                  onChange={(e) => setInput(e.target.value)}
+                  onChange={(e) => {
+                    setMessage("");
+                    setInput(e.target.value);
+                  }}
                 />
-                <button
-                  type="button"
-                  data-active={listening}
-                  className={styles.micBtn}
-                  aria-label={listening ? "Stop listening" : "Speak a question"}
-                  onClick={() => (listening ? stopAudio() : listen())}
-                >
-                  {listening ? <Square size={14} fill="currentColor" /> : <Mic size={18} />}
-                </button>
-                <button
-                  type="submit"
-                  className={styles.sendBtn}
-                  aria-label="Send"
-                  disabled={!input.trim()}
-                >
-                  <ArrowUp size={18} />
+                <button aria-label="Send" type="submit" disabled={!input.trim()}>
+                  <ArrowUp size={19} />
                 </button>
               </form>
-              <p className={styles.privacy}>
-                Grounded in Amrita Coimbatore map data · voice uses browser speech recognition.
-              </p>
-            </div>
-          </>
-        )}
+
+              {process.env.NEXT_PUBLIC_VOICE_ENABLED === "true" && !turn && (
+                <details onToggle={(e) => { if (e.currentTarget.open) stopAudio(); }}>
+                  <summary>Talk to Gemini Live</summary>
+                  <p>Google processes your audio and place results and may use free-tier data to improve its products. Avoid personal details. Chat ends after 90 seconds or when guidance starts.</p>
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    aria-label="Pilot access code"
+                    placeholder="Pilot access code"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                  />
+                  <button type="button" className={styles.primary} disabled={!origin || !code.trim()} onClick={connectLive}>
+                    Start AI voice chat
+                  </button>
+                </details>
+              )}
+
+              <p className={styles.privacy}>Your browser may process speech online.</p>
+            </>
+          )}
+        </div>
       </dialog>
     </>
   );
 }
 
-function MessageBubble({
-  msg,
+function TurnView({
+  turn,
   byId,
   useGps,
+  filterCat,
   onSpeak,
+  onCancel,
   onNavigate,
   onFocus,
   onTour,
   onFilter,
+  onFollowUp,
 }: {
-  msg: ChatMessage;
+  turn: ActiveTurn;
   byId: Map<string, BuildingMeta>;
   useGps: boolean;
+  filterCat: FilterCategory | null;
   onSpeak: (text: string) => void;
+  onCancel: () => void;
   onNavigate: (toId: string, gps: boolean, fromId?: string | null) => void;
   onFocus: (building: BuildingMeta) => void;
   onTour: (tourId: string) => void;
   onFilter: (category: FilterCategory) => void;
+  onFollowUp: (q: string) => void;
 }) {
-  if (msg.role === "user") {
-    return <div className={styles.msgUser}>{msg.text}</div>;
-  }
-  const r = msg.reply;
-  const offer = r?.routeOffer;
-  const filterCat = r?.intent === "filter_category" && r.mapEffect?.type === "filter_category" && r.mapEffect.category !== "all"
-    ? r.mapEffect.category
-    : null;
+  const r = turn.reply;
+  const offer = r.routeOffer;
 
   return (
-    <div className={styles.msgBot}>
-      <div className={styles.botBubble}>
-        <div>{msg.text}</div>
-        <div className={styles.botFooter}>
-          {msg.spoken && (
-            <button type="button" className={styles.replayBtn} onClick={() => onSpeak(msg.spoken!)}>
-              <Volume2 size={13} /> Speak
-            </button>
-          )}
-          {msg.aiEnhanced && <span className={styles.aiBadge}>Gemini Flash</span>}
-        </div>
-      </div>
+    <>
+      <p className={styles.question}>{turn.question}</p>
 
-      {offer && (
-        <div className={styles.routeCard}>
-          <div className={styles.routeMeta}><Footprints size={13} /> Walking route</div>
-          <div className={styles.routeTitle}>{offer.fromName} → {offer.toName}</div>
-          <div className={styles.routeStats}>
-            <span>{offer.minutes} min</span>
-            <span>·</span>
-            <span>{offer.distanceM} m</span>
-            {offer.elevationGainM > 2 && (
-              <>
-                <span>·</span>
-                <span>+{offer.elevationGainM} m climb</span>
-              </>
-            )}
+      {offer ? (
+        <div className={styles.place}>
+          <div className="flex items-center gap-3">
+            <span className={styles.badge}>
+              {r.intent === "food_nearest" ? <Utensils size={20} /> : <Footprints size={20} />}
+            </span>
+            <div className="min-w-0">
+              <small>{r.intent === "food_nearest" ? "Closest canteen" : "Walking route"}</small>
+              <h3>{offer.toName}</h3>
+            </div>
           </div>
-          <div className={styles.routeActions}>
+          <p>
+            <Footprints size={17} /> {offer.minutes} min · {offer.distanceM} {offer.distanceM === 1 ? "meter" : "meters"}
+            {offer.elevationGainM > 2 ? ` · +${offer.elevationGainM} m` : ""} from {offer.fromName}
+          </p>
+          <div className="flex gap-2">
+            <button type="button" className={styles.cancel} onClick={onCancel}>Cancel</button>
             <button
               type="button"
-              className={styles.primary}
-              onClick={() => onNavigate(offer.toId, offer.fromId === null, offer.fromId)}
-            >
-              Start walking guide <ArrowRight size={15} />
-            </button>
-            <button
-              type="button"
-              className={styles.secondaryBtn}
+              className={styles.cancel}
               onClick={() => {
                 const target = byId.get(offer.toId);
                 if (target) onFocus(target);
@@ -694,24 +629,39 @@ function MessageBubble({
             >
               Show
             </button>
+            <button
+              type="button"
+              className={styles.primary}
+              onClick={() => onNavigate(offer.toId, offer.fromId === null, offer.fromId)}
+            >
+              Yes, let’s go <ArrowRight size={17} />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className={styles.response} role="status">
+          <div>{turn.text}</div>
+          <div className={styles.responseActions}>
+            <button type="button" className={styles.speakBtn} onClick={() => onSpeak(r.spokenReply)}>
+              <Volume2 size={14} /> Speak
+            </button>
+            {turn.aiEnhanced && <span className="ml-auto text-xs text-[var(--secondary)]">Gemini Flash</span>}
           </div>
         </div>
       )}
 
-      {r?.tours && r.tours.length > 0 && (
-        <div className={styles.placeList}>
+      {!offer && r.tours && r.tours.length > 0 && (
+        <div className={styles.cardList}>
           {r.tours.map((t) => (
-            <div key={t.id} className={styles.placeCard}>
-              <div className={styles.placeTop}>
-                <div className={styles.placeInfo}>
-                  <div className={styles.placeName}>{t.title}</div>
-                  <div className={styles.placeSub}>{t.description} · {t.stopCount} stops</div>
-                </div>
+            <div key={t.id} className={styles.cardRow}>
+              <div className={styles.cardMeta}>
+                <div className={styles.cardTitle}>{t.title}</div>
+                <div className={styles.cardSub}>{t.description} · {t.stopCount} stops</div>
               </div>
-              <div className={styles.placeActions}>
-                <span className={styles.distPill}><Compass size={12} /> Guided 3D tour</span>
+              <div className={styles.cardActions}>
+                <span className={styles.distNote}><Compass size={13} /> Guided tour</span>
                 <button type="button" className={styles.miniPrimary} onClick={() => onTour(t.id)}>
-                  Start <ArrowRight size={12} />
+                  Start <ArrowRight size={13} />
                 </button>
               </div>
             </div>
@@ -719,65 +669,76 @@ function MessageBubble({
         </div>
       )}
 
-      {r?.places && r.places.length > 0 && !offer && (
-        <div className={styles.placeList}>
-          {r.places.map((p) => (
-            <PlaceRow
-              key={p.id}
-              place={p}
-              onShow={() => {
-                const b = byId.get(p.id);
-                if (b) onFocus(b);
-              }}
-              onWalk={() => onNavigate(p.id, useGps)}
-            />
-          ))}
+      {!offer && r.places && r.places.length > 0 && (
+        <div className={styles.cardList}>
+          {r.places.map((p: AssistantPlaceCard) => {
+            const cat = CATEGORY_META[p.category];
+            return (
+              <div key={p.id} className={styles.cardRow}>
+                <div className={styles.cardHead}>
+                  <span className={styles.catDot} style={{ backgroundColor: cat.highlightColor }} aria-hidden="true" />
+                  <div className={styles.cardMeta}>
+                    <div className={styles.cardTitle}>{p.name}</div>
+                    {(p.subtitle || p.highlights?.[0]) && (
+                      <div className={styles.cardSub}>{p.subtitle ?? p.highlights?.[0]}</div>
+                    )}
+                  </div>
+                </div>
+                <div className={styles.cardActions}>
+                  <span className={styles.distNote}>
+                    <MapPin size={12} />
+                    {p.distanceM !== undefined
+                      ? `${p.minutes} min · ${p.distanceM} m`
+                      : `${cat.label}${p.floors > 0 ? ` · ${p.floors}F` : ""}`}
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.miniBtn}
+                    onClick={() => {
+                      const b = byId.get(p.id);
+                      if (b) onFocus(b);
+                    }}
+                  >
+                    Show
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.miniPrimary}
+                    onClick={() => onNavigate(p.id, useGps)}
+                  >
+                    Walk
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
       {filterCat && (
-        <button type="button" className={styles.secondaryBtn} onClick={() => onFilter(filterCat)}>
+        <button type="button" className={styles.cancel} onClick={() => onFilter(filterCat)}>
           View highlighted map
         </button>
       )}
-    </div>
+
+      {r.followUps.length > 0 && (
+        <div className={styles.followUps}>
+          {r.followUps.map((f) => (
+            <button key={f} type="button" onClick={() => onFollowUp(f)}>{f}</button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
-function PlaceRow({
-  place,
-  onShow,
-  onWalk,
-}: {
-  place: AssistantPlaceCard;
-  onShow: () => void;
-  onWalk: () => void;
-}) {
-  const cat = CATEGORY_META[place.category];
+function Wave() {
   return (
-    <div className={styles.placeCard}>
-      <div className={styles.placeTop}>
-        <span className={styles.catDot} style={{ backgroundColor: cat.highlightColor }} aria-hidden="true" />
-        <div className={styles.placeInfo}>
-          <div className={styles.placeName}>{place.name}</div>
-          {place.subtitle && <div className={styles.placeSub}>{place.subtitle}</div>}
-          {!place.subtitle && place.highlights?.[0] && (
-            <div className={styles.placeSub}>{place.highlights[0]}</div>
-          )}
-        </div>
-        {place.isClosest && <span className={styles.closestTag}>Closest</span>}
-      </div>
-      <div className={styles.placeActions}>
-        <span className={styles.distPill}>
-          <MapPin size={12} />
-          {place.distanceM !== undefined
-            ? `${place.minutes} min · ${place.distanceM} m`
-            : `${cat.label}${place.floors > 0 ? ` · ${place.floors}F` : ""}`}
-        </span>
-        <button type="button" className={styles.miniBtn} onClick={onShow}>Show</button>
-        <button type="button" className={styles.miniPrimary} onClick={onWalk}>Walk</button>
-      </div>
-    </div>
+    <span aria-hidden="true" className={styles.wave}>
+      {[4, 7, 11, 17, 9, 26, 37, 19, 10, 24, 46, 32, 16, 9, 19, 29, 14, 6].map((height, i) => (
+        <i key={i} style={{ height, animationDelay: `${-i * 0.17}s` }} />
+      ))}
+    </span>
   );
 }
 
@@ -788,5 +749,5 @@ function TimeLeft() {
     const timer = window.setInterval(() => setSeconds(Math.max(0, Math.ceil((end - Date.now()) / 1000))), 1000);
     return () => clearInterval(timer);
   }, []);
-  return <span className="text-xs font-medium tabular-nums text-rose-100">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>;
+  return <span className="text-sm font-normal tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")} left</span>;
 }
