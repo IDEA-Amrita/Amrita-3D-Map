@@ -218,25 +218,29 @@ export function parseLocalTripPlan(rawText: string): AbstractTripPlan | null {
     }
   }
 
-  // 5. "<X> after <Y>" -> [Y, X]
-  const afterMatch = text.match(/^(.+?)\s+after\s+(.+)$/i);
-  if (afterMatch) {
-    const later = clauseToStopSpec(afterMatch[1]);
-    const earlier = clauseToStopSpec(afterMatch[2]);
-    if (earlier && later) {
-      return {
-        intent: "multi_stop_trip",
-        stops: [earlier, later],
-        reply: "Sequenced your stops in order.",
-      };
+  // 5. "<X> after <Y>" -> [Y, X] (do NOT match "after that", which is sequential Rule 6)
+  if (!/\bafter\s+that\b/i.test(text)) {
+    const afterMatch = text.match(/^(.+?)\s+after\s+(.+)$/i);
+    if (afterMatch) {
+      const later = clauseToStopSpec(afterMatch[1]);
+      const earlier = clauseToStopSpec(afterMatch[2]);
+      if (earlier && later) {
+        return {
+          intent: "multi_stop_trip",
+          stops: [earlier, later],
+          reply: "Sequenced your stops in order.",
+        };
+      }
     }
   }
 
-  // 6. Chained "first X, then Y (, then Z)" or "X, Y, then Z"
+  // 6. Chained "first X, then Y (, then Z)" / "X and then after that Y"
   if (/\b(?:then|and then|after that)\b/i.test(text)) {
     const cleaned = text.replace(/^first\s+/i, "");
     const parts = cleaned
-      .split(/\s*(?:,\s*(?:and\s+)?then\s+|,\s*after that\s+|\s+(?:and\s+)?then\s+|\s+after that\s+|,\s*)\s*/i)
+      .split(
+        /\s*(?:,\s*)?(?:(?:and\s+)?then(?:\s+after\s+that)?|(?:and\s+)?after\s+that)\s+|,\s*/i,
+      )
       .map((p) => p.trim())
       .filter(Boolean);
     const stops = parts.map((p) => clauseToStopSpec(p)).filter((s): s is TripStopSpec => s !== null);

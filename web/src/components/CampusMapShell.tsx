@@ -14,11 +14,15 @@ import { decodeMultiStopSearch, encodeMultiStopSearch } from "@/lib/multiStopUrl
 import { buildAdjacency, findNearestNodeId, findWalkingRoute } from "@/lib/pathfinding";
 import { TIME_PRESETS, computeSolarLighting, getCurrentIstMinutes, type TimePreset } from "@/lib/solar";
 import {
+  FOG_ENABLED_KEY,
   GRAPHICS_QUALITY_KEY,
+  IST_MINUTES_KEY,
   ONBOARDING_KEY,
   RECENT_KEY,
   SAVED_KEY,
+  SHADOWS_ENABLED_KEY,
   TEXT_SCALE_KEY,
+  TIME_PRESET_KEY,
   pushRecent,
   toggleSaved,
   useStoredValue,
@@ -66,6 +70,7 @@ const FALLBACK_BBOX: [number, number, number, number] = [10.8965, 76.8935, 10.90
 /** Accept fixes slightly outside the modelled bbox (GPS jitter at the gate / boundary roads). */
 const ON_CAMPUS_MARGIN_DEG = 0.0012;
 const EMPTY_IDS: string[] = [];
+const GOLDEN_HOUR_MINUTES = 17 * 60 + 35;
 
 function subscribeLocation(callback: () => void) {
   window.addEventListener("popstate", callback);
@@ -131,11 +136,11 @@ export default function CampusMapShell() {
   const [activeTourId, setActiveTourId] = useState<string | null>(null);
   const [tourIndex, setTourIndex] = useState<number | null>(null);
 
-  // Default to crisp 10:30 AM IST South Indian sunlight with Fog OFF by default
-  const [timePreset, setTimePreset] = useState<TimePreset>("midday");
-  const [istMinutes, setIstMinutes] = useState<number>(10 * 60 + 30);
-  const [fogEnabled, setFogEnabled] = useState<boolean>(true);
-  const [shadowsEnabled, setShadowsEnabled] = useState<boolean>(true);
+  // Default to Golden Hour (5:35 PM IST) and remember every setting in localStorage.
+  const [timePreset, setTimePreset] = useStoredValue<TimePreset>(TIME_PRESET_KEY, "golden");
+  const [istMinutes, setIstMinutes] = useStoredValue<number>(IST_MINUTES_KEY, GOLDEN_HOUR_MINUTES);
+  const [fogEnabled, setFogEnabled] = useStoredValue<boolean>(FOG_ENABLED_KEY, true);
+  const [shadowsEnabled, setShadowsEnabled] = useStoredValue<boolean>(SHADOWS_ENABLED_KEY, true);
 
   const [dataProgress, setDataProgress] = useState(0);
   const [loadProgress, setLoadProgress] = useState(0);
@@ -362,7 +367,7 @@ export default function CampusMapShell() {
       window.clearTimeout(syncId);
       window.clearInterval(intervalId);
     };
-  }, [timePreset]);
+  }, [timePreset, setIstMinutes]);
 
   // Text size preference scales every rem-based size in the UI.
   useEffect(() => {
@@ -761,12 +766,12 @@ export default function CampusMapShell() {
     setTimePreset(preset);
     const found = TIME_PRESETS.find((p) => p.id === preset);
     setIstMinutes(preset === "live" || !found || found.minutes === null ? getCurrentIstMinutes() : found.minutes);
-  }, []);
+  }, [setTimePreset, setIstMinutes]);
 
   const handleChangeMinutes = useCallback((minutes: number) => {
     setTimePreset("custom");
     setIstMinutes(minutes);
-  }, []);
+  }, [setTimePreset, setIstMinutes]);
 
   const dismissOnboarding = useCallback(() => {
     setHelpOpen(false);

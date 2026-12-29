@@ -16,16 +16,17 @@ function notify() {
 }
 
 export function readStored<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") {
+    return fallback;
+  }
   if (cache.has(key)) {
     return cache.get(key) as T;
   }
   let value = fallback;
   try {
-    if (typeof window !== "undefined") {
-      const raw = window.localStorage.getItem(PREFIX + key);
-      if (raw !== null) {
-        value = JSON.parse(raw) as T;
-      }
+    const raw = window.localStorage.getItem(PREFIX + key);
+    if (raw !== null) {
+      value = JSON.parse(raw) as T;
     }
   } catch {
     value = fallback;
@@ -48,7 +49,20 @@ export function writeStored<T>(key: string, value: T): void {
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  if (typeof window === "undefined") {
+    return () => listeners.delete(listener);
+  }
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === null || e.key.startsWith(PREFIX)) {
+      cache.clear();
+      listener();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
 }
 
 /** React hook: a persisted value with a setter; SSR-safe (server snapshot = fallback). */
@@ -67,6 +81,10 @@ export const SAVED_KEY = "savedPlaces";
 export const ONBOARDING_KEY = "onboardingSeen.v1";
 export const TEXT_SCALE_KEY = "textScale";
 export const GRAPHICS_QUALITY_KEY = "graphicsQuality";
+export const TIME_PRESET_KEY = "timePreset";
+export const IST_MINUTES_KEY = "istMinutes";
+export const FOG_ENABLED_KEY = "fogEnabled";
+export const SHADOWS_ENABLED_KEY = "shadowsEnabled";
 
 export const MAX_RECENT = 6;
 
