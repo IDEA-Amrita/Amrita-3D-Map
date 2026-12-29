@@ -6,8 +6,8 @@ import {
 } from "lucide-react";
 import styles from "./VoiceSearch.module.css";
 import { useRef, useState, useEffect } from "react";
-import { searchBuildings } from "@/lib/search";
-import { confirmsWalk, destinationQuery, interpretDestination, wantsFood, type WalkOption } from "@/lib/voice";
+import { destinationQuery, searchBuildings, wantsFood } from "@/lib/search";
+import { confirmsWalk, interpretDestination, type WalkOption } from "@/lib/voice";
 import { playGuide } from "@/lib/guideSpeech";
 import { startConversation } from "@/lib/realtime";
 import type { BuildingMeta, RouteResult } from "@/types/campus";

@@ -1,14 +1,5 @@
 import type { DirectionStep } from "./directions";
 
-export function destinationQuery(input: string) {
-  const numbers: Record<string, string> = { one: "1", two: "2", three: "3", four: "4", to: "2", for: "4" };
-  return input.toLowerCase().replace(/[.,?!]/g, "").trim()
-    .replace(/^(?:.*\b(?:to|towards|where is|find|show me)\s+)(?!(?:please)?$)/, "")
-    .replace(/^the\s+|\s+(?:please|from here)$/g, "")
-    .replace(/\ba\s+b\b/g, "ab")
-    .replace(/\b(ab|block)\s+(one|two|three|four|to|for)$/, (_, prefix, n) => prefix + " " + numbers[n]);
-}
-
 // Use an installed browser model only. Never trigger a model download or send GPS to a model.
 interface PromptAPI {
   availability(): Promise<string>;
@@ -42,11 +33,6 @@ export function liveCue(steps: DirectionStep[], distance: number) {
 }
 
 export type WalkOption = { id: string; name: string; metres: number; minutes: number };
-
-export function wantsFood(text: string) {
-  return /\b(hungry|starving|food|eat|lunch|breakfast|dinner|snacks?)\b/i.test(text) ||
-    /^(?:(?:nearest|closest|nearby) )?canteens?$/i.test(destinationQuery(text));
-}
 
 export function confirmsWalk(text: string) {
   return /^(?:yes|yeah|yep|sure|ok(?:ay)?|let'?s go|take me there|start)(?: let'?s go| please)?$/i

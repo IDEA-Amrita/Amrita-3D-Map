@@ -2,8 +2,8 @@
 import { walkingDistance } from "../src/lib/geo.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { confirmsWalk, createMapTools, destinationQuery, liveCue, wantsFood } from "../src/lib/voice.ts";
-import { searchBuildings } from "../src/lib/search.ts";
+import { confirmsWalk, createMapTools, liveCue } from "../src/lib/voice.ts";
+import { destinationQuery, searchBuildings, wantsFood } from "../src/lib/search.ts";
 import meta from "../public/data/campus_meta.json" with { type: "json" };
 
 test("spoken campus aliases resolve against the published map", () => {
@@ -13,6 +13,8 @@ test("spoken campus aliases resolve against the published map", () => {
     ["How do I get to A B two?", "Academic Block 2"],
     ["Guide me to the library please", "Central Library"],
     ["Directions to the main canteen", "Main Canteen"],
+    ["tak me to the libary please", "Central Library"],
+    ["main canteem", "Main Canteen"],
   ]) {
     assert.equal(searchBuildings(places, destinationQuery(input), "all")[0]?.name, name);
   }
@@ -28,6 +30,12 @@ test("live guidance previews nearby turns and reports arrival", () => {
 
 test("food requests and confirmations remain distinct from named destinations and refusals", () => {
   assert.ok(wantsFood("Bro, I'm hungry"));
+  assert.ok(wantsFood("im hungru"));
+  assert.ok(wantsFood("i’m hungery"));
+  assert.ok(wantsFood("where is the closset canteem"));
+  assert.ok(!wantsFood("i’m not hungru"));
+  assert.ok(!wantsFood("MBA canteem"));
+  assert.ok(!wantsFood("libary"));
   assert.ok(wantsFood("Take me to the nearest canteen"));
   assert.ok(!wantsFood("Take me to MBA Canteen"));
   assert.ok(confirmsWalk("Yeah, let’s go!"));
