@@ -6,6 +6,7 @@ import { PerformanceMonitor, useProgress } from "@react-three/drei";
 import * as THREE from "three";
 import AmbientLife from "./AmbientLife";
 import CampusModel from "./CampusModel";
+import CategoryHighlights from "./CategoryHighlights";
 import "../lib/depthTieBreak";
 import CameraRig, { DEFAULT_CAMERA_POSITION } from "./CameraRig";
 import { DevPerfProbe, type DevPerfStats } from "./DevPerfMonitor";
@@ -521,8 +522,17 @@ export default function CampusCanvas({
         <NightLights nightFactor={lighting.nightFactor} />
         {profile.postEffects && <PostEffects nightFactor={lighting.nightFactor} />}
         <TennisFloodlights nightFactor={lighting.nightFactor} />
+        <CategoryHighlights
+          buildings={buildings}
+          activeCategory={activeCategory}
+          selectedId={selectedId}
+          debugMode={debugMode}
+          isNight={lighting.isNight}
+          onSelect={onSelectLandmark}
+        />
         <LandmarkLabels
           buildings={buildings}
+          activeCategory={activeCategory}
           selectedId={selectedId}
           hoveredId={hoveredId}
           debugMode={debugMode}

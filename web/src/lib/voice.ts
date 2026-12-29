@@ -1,4 +1,5 @@
 import type { DirectionStep } from "./directions";
+import type { FilterCategory } from "@/types/campus";
 
 // Use an installed browser model only. Never trigger a model download or send GPS to a model.
 interface PromptAPI {
@@ -39,16 +40,61 @@ export function confirmsWalk(text: string) {
     .test(text.trim().replace(/[.,?!]/g, "").replace(/’/g, "'"));
 }
 
-// Restrict routes to results of the latest successful search in this conversation.
-export function createMapTools(origin: string, lookup: (query: string) => WalkOption[]) {
+export type MapToolArgs = {
+  query?: string;
+  id?: string;
+  category?: string;
+  tour_id?: string;
+};
+
+export interface MapToolExtras {
+  getDetails?: (id: string) => Record<string, unknown> | null;
+  focusPlace?: (id: string) => void;
+  filterCategory?: (category: FilterCategory) => void;
+  startTour?: (tourId: string) => void;
+}
+
+const VALID_CATEGORIES = new Set<FilterCategory>(["all", "academic", "hostel", "food", "sports"]);
+const VALID_TOURS = new Set(["freshers", "parents", "sports", "food"]);
+
+// Restrict routes and focus targets to results of the latest successful search in this conversation.
+export function createMapTools(
+  origin: string,
+  lookup: (query: string) => WalkOption[],
+  extras: MapToolExtras = {},
+) {
   let choices: WalkOption[] = [];
-  return (name: string, args: { query?: string; id?: string }) => {
+  return (name: string, args: MapToolArgs) => {
     if (name === "find_places" && typeof args.query === "string" && args.query.trim()) {
       choices = lookup(args.query.slice(0, 120));
       return { origin, choices };
     }
     if (name === "start_route" && choices.some(place => place.id === args.id)) {
       return { destination: args.id };
+    }
+    if (name === "get_place_details" && typeof args.id === "string" && choices.some(place => place.id === args.id)) {
+      const details = extras.getDetails?.(args.id) ?? null;
+      return details ? { id: args.id, ...details } : { error: "No extra details found for that place." };
+    }
+    if (name === "focus_place" && typeof args.id === "string" && choices.some(place => place.id === args.id)) {
+      extras.focusPlace?.(args.id);
+      return { ok: true, focus: args.id };
+    }
+    if (name === "filter_category" && typeof args.category === "string") {
+      const cat = args.category.toLowerCase() as FilterCategory;
+      if (!VALID_CATEGORIES.has(cat)) {
+        return { error: "Category must be one of: all, academic, hostel, food, sports." };
+      }
+      extras.filterCategory?.(cat);
+      return { ok: true, category: cat };
+    }
+    if (name === "start_tour" && typeof args.tour_id === "string") {
+      const tourId = args.tour_id.toLowerCase();
+      if (!VALID_TOURS.has(tourId)) {
+        return { error: "Tour must be one of: freshers, parents, sports, food." };
+      }
+      extras.startTour?.(tourId);
+      return { ok: true, tourId };
     }
     return { error: "Search for a valid campus place first." };
   };

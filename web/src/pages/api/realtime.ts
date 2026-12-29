@@ -8,23 +8,45 @@ const setup = {
   model,
   generationConfig: { responseModalities: ["AUDIO"] },
   outputAudioTranscription: {},
-  systemInstruction: { parts: [{ text: `You are the AI walking guide for Amrita Coimbatore. Reply in one or two short sentences.
-Use find_places before recommending a destination. For hunger or food use "canteen".
-Use only returned map facts. Mention the starting point and walking distance, then ask if the user wants to go.
-For Main Gate previews state that it is a preview. Do not assume current location, opening hours, menu, or accessibility.
-If there are no results ask for a different name. Do not invent directions.
-Only after an explicit affirmative reply to your proposal call start_route for that exact result.
-The map takes over walking directions and closes the conversation when guidance begins.` }] },
+  systemInstruction: { parts: [{ text: `You are the friendly AI Campus Guide for Amrita Vishwa Vidyapeetham, Coimbatore (Ettimadai). Keep replies crisp and conversational (1 to 3 short sentences).
+Use find_places before naming or recommending a campus destination. For hunger or food use "canteen".
+Use get_place_details when the user asks what is inside a building, departments, floors, or sports facilities.
+Use filter_category when the user wants to highlight or see all academic blocks, hostels, food spots, or sports venues (or "all" to clear).
+Use focus_place to fly the 3D camera to a place without starting a walking route.
+Use start_tour to begin a guided campus tour (freshers, parents, sports, or food).
+Use only returned map facts. Mention the starting point and walking distance when proposing a route, and state clearly if it is a Main Gate preview.
+Do not invent opening hours, menus, or accessibility details.
+Only after an explicit affirmative reply to your route proposal, call start_route for that exact result ID. The map then takes over walking directions and ends the voice call.` }] },
   tools: [{ functionDeclarations: [
     {
       name: "find_places",
-      description: "Look up campus destinations using a short place name, alias or canteen. Returns mapped walking distances.",
+      description: "Look up campus destinations using a short place name, alias, department, or canteen. Returns mapped walking distances.",
       parameters: { type: "OBJECT", properties: { query: { type: "STRING" } }, required: ["query"] },
     },
     {
       name: "start_route",
-      description: "Begin guidance for the previously offered place ID after the user says yes.",
+      description: "Begin walking guidance for the previously offered place ID after the user says yes.",
       parameters: { type: "OBJECT", properties: { id: { type: "STRING" } }, required: ["id"] },
+    },
+    {
+      name: "get_place_details",
+      description: "Get verified highlights, floors, and departments for a place returned by the last find_places call.",
+      parameters: { type: "OBJECT", properties: { id: { type: "STRING" } }, required: ["id"] },
+    },
+    {
+      name: "focus_place",
+      description: "Fly the 3D camera to focus on a place returned by the last find_places call without ending the conversation.",
+      parameters: { type: "OBJECT", properties: { id: { type: "STRING" } }, required: ["id"] },
+    },
+    {
+      name: "filter_category",
+      description: "Highlight all places in a category on the 3D map (all, academic, hostel, food, or sports).",
+      parameters: { type: "OBJECT", properties: { category: { type: "STRING" } }, required: ["category"] },
+    },
+    {
+      name: "start_tour",
+      description: "Start a guided 3D campus tour (freshers, parents, sports, or food).",
+      parameters: { type: "OBJECT", properties: { tour_id: { type: "STRING" } }, required: ["tour_id"] },
     },
   ] }],
 };

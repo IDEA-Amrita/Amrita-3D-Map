@@ -1,10 +1,18 @@
-// Run with Node 24+ using node --test tests/voice.test.mjs
+// Run with Node 22.18+ / 24+ using node --test tests/voice.test.mjs
 import { walkingDistance } from "../src/lib/geo.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { confirmsWalk, createMapTools, liveCue } from "../src/lib/voice.ts";
+import { getCategoryPlaces } from "../src/lib/categories.ts";
 import { destinationQuery, searchBuildings, wantsFood } from "../src/lib/search.ts";
 import meta from "../public/data/campus_meta.json" with { type: "json" };
+
+const OUTDOOR_SPORTS = [
+  { id: "place/main-ground", meshName: "PLACE_main_ground", name: "Main Sports Ground", isNamed: true, category: "sports", tags: ["ground"], departments: [], floors: 0, heightM: 0, center: [310.6, -2.6, -10.7], boundingRadius: 105 },
+  { id: "place/tennis-courts", meshName: "PLACE_tennis_courts", name: "Tennis Courts", isNamed: true, category: "sports", tags: ["tennis"], departments: [], floors: 0, heightM: 0, center: [124.4, -4.5, 349.3], boundingRadius: 30 },
+  { id: "place/swimming-pool", meshName: "PLACE_swimming_pool", name: "Swimming Pool", isNamed: true, category: "sports", tags: ["pool"], departments: [], floors: 0, heightM: 0, center: [-215.0, 13.6, -365.0], boundingRadius: 40 },
+  { id: "place/yagnavalkya-courts", meshName: "PLACE_yagnavalkya_courts", name: "Yagnavalkya Courts", isNamed: true, category: "sports", tags: ["basketball"], departments: [], floors: 0, heightM: 0, center: [393.5, 0.1, 191.5], boundingRadius: 45 },
+];
 
 test("spoken campus aliases resolve against the published map", () => {
   const places = meta.buildings.filter(b => b.isNamed);
@@ -15,9 +23,27 @@ test("spoken campus aliases resolve against the published map", () => {
     ["Directions to the main canteen", "Main Canteen"],
     ["tak me to the libary please", "Central Library"],
     ["main canteem", "Main Canteen"],
+    ["parcel delivery", "Anokha Hub"],
+    ["campus clinic", "Amenity Complex, General Store & Amrita Clinic"],
   ]) {
     assert.equal(searchBuildings(places, destinationQuery(input), "all")[0]?.name, name);
   }
+});
+
+test("category places deduplicate wings and include outdoor sports venues", () => {
+  const all = [...meta.buildings, ...OUTDOOR_SPORTS];
+  const sports = getCategoryPlaces(all, "sports");
+  assert.equal(sports.length, 7);
+  for (const outdoor of OUTDOOR_SPORTS) {
+    assert.ok(sports.some(p => p.id === outdoor.id), `Missing ${outdoor.name}`);
+  }
+  const academic = getCategoryPlaces(all, "academic");
+  const food = getCategoryPlaces(all, "food");
+  const hostels = getCategoryPlaces(all, "hostel");
+  assert.ok(academic.length >= 10);
+  assert.ok(food.length >= 6);
+  assert.ok(hostels.length >= 10);
+  assert.equal(getCategoryPlaces(all, "all").length, 0);
 });
 
 test("live guidance previews nearby turns and reports arrival", () => {
@@ -43,13 +69,32 @@ test("food requests and confirmations remain distinct from named destinations an
   assert.ok(!confirmsWalk("No, stop"));
 });
 
-test("Gemini Live tool accepts only destinations from the last search", () => {
+test("Gemini Live tools accept only validated destinations, categories, and tours", () => {
   const place = { id: "a", name: "Main Canteen", metres: 479, minutes: 6 };
-  const call = createMapTools("Main Gate preview", q => q === "canteen" ? [place] : []);
+  let focused = null;
+  let filtered = null;
+  let toured = null;
+  const call = createMapTools("Main Gate preview", q => q === "canteen" ? [place] : [], {
+    getDetails: id => id === "a" ? { name: "Main Canteen", floors: 1 } : null,
+    focusPlace: id => { focused = id; },
+    filterCategory: cat => { filtered = cat; },
+    startTour: id => { toured = id; },
+  });
   assert.ok(call("start_route", { id: "a" }).error);
+  assert.ok(call("focus_place", { id: "a" }).error);
+  assert.ok(call("get_place_details", { id: "a" }).error);
   assert.deepEqual(call("find_places", { query: "canteen" }).choices, [place]);
   assert.ok(call("start_route", { id: "invalid" }).error);
   assert.equal(call("start_route", { id: "a" }).destination, "a");
+  assert.deepEqual(call("get_place_details", { id: "a" }), { id: "a", name: "Main Canteen", floors: 1 });
+  assert.deepEqual(call("focus_place", { id: "a" }), { ok: true, focus: "a" });
+  assert.equal(focused, "a");
+  assert.ok(call("filter_category", { category: "invalid" }).error);
+  assert.deepEqual(call("filter_category", { category: "sports" }), { ok: true, category: "sports" });
+  assert.equal(filtered, "sports");
+  assert.ok(call("start_tour", { tour_id: "bogus" }).error);
+  assert.deepEqual(call("start_tour", { tour_id: "freshers" }), { ok: true, tourId: "freshers" });
+  assert.equal(toured, "freshers");
   call("find_places", { query: "unknown" });
   assert.ok(call("start_route", { id: "a" }).error);
 });

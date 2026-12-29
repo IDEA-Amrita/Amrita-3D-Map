@@ -1,10 +1,15 @@
-import { createMapTools, type WalkOption } from "./voice";
+import { createMapTools, type MapToolArgs, type WalkOption } from "./voice";
+import type { FilterCategory } from "@/types/campus";
 
 type Conversation = {
   code: string;
   origin: string;
   lookup: (query: string) => WalkOption[];
   navigate: (id: string) => void;
+  getDetails?: (id: string) => Record<string, unknown> | null;
+  focusPlace?: (id: string) => void;
+  filterCategory?: (category: FilterCategory) => void;
+  startTour?: (tourId: string) => void;
   status: (text: string) => void;
   ready: () => void;
   ended: (reason: string) => void;
@@ -19,16 +24,28 @@ type LiveEvent = {
     modelTurn?: { parts: { inlineData?: { mimeType: string; data: string } }[] };
   };
   toolCall?: {
-    functionCalls: { id?: string; name: string; args?: { query?: string; id?: string } }[];
+    functionCalls: { id?: string; name: string; args?: MapToolArgs }[];
   };
   error?: object;
 };
 
 const endpoint = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained";
 
-export function startConversation({ code, origin, lookup, navigate, status, ready, ended }: Conversation) {
+export function startConversation({
+  code,
+  origin,
+  lookup,
+  navigate,
+  getDetails,
+  focusPlace,
+  filterCategory,
+  startTour,
+  status,
+  ready,
+  ended,
+}: Conversation) {
   const controller = new AbortController();
-  const tools = createMapTools(origin, lookup);
+  const tools = createMapTools(origin, lookup, { getDetails, focusPlace, filterCategory, startTour });
   let context: AudioContext | undefined;
   let stream: MediaStream | undefined;
   let socket: WebSocket | undefined;
@@ -108,7 +125,7 @@ export function startConversation({ code, origin, lookup, navigate, status, read
       const functionResponses = [];
       for (const { id, name, args } of event.toolCall.functionCalls) {
         const result = tools(name, args ?? {});
-        if (result.destination) {
+        if ("destination" in result && typeof result.destination === "string") {
           stop();
           navigate(result.destination);
           return;

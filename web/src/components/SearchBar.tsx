@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { History, Navigation, Search, Star, TrendingUp, X } from "lucide-react";
 import { POPULAR_PLACES } from "@/data/places";
+import { getCategoryPlaces } from "@/lib/categories";
 import { searchBuildings, suggestBuildings } from "@/lib/search";
 import { BRAND_BAR, FOCUS_RING, PANEL_CAP, PANEL_SHADOW, mutedText, panelCls } from "@/lib/ui";
 import {
@@ -257,7 +258,8 @@ export default function SearchBar({
       <div role="group" aria-label="Filter by category" className="scrollbar-none flex items-center gap-1.5 overflow-x-auto pb-2.5 -mb-2">
         {FILTER_PILLS.map((pill) => {
           const active = activeCategory === pill.value;
-          const dot = pill.value === "all" ? null : CATEGORY_META[pill.value].dotColor;
+          const dot = pill.value === "all" ? null : CATEGORY_META[pill.value].highlightColor;
+          const count = active && pill.value !== "all" ? getCategoryPlaces(buildings, pill.value).length : 0;
           return (
             <button
               key={pill.value}
@@ -273,6 +275,11 @@ export default function SearchBar({
             >
               {dot && <span className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10" style={{ backgroundColor: dot }} aria-hidden="true" />}
               {pill.label}
+              {count > 0 && (
+                <span className="ml-0.5 rounded-full bg-white/22 px-1.5 py-0.25 text-[0.7rem] font-semibold leading-tight tabular-nums text-white">
+                  {count}
+                </span>
+              )}
             </button>
           );
         })}

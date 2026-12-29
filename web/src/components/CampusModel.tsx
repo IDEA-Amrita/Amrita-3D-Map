@@ -23,12 +23,17 @@ const HOVER_EMISSIVE = new THREE.Color("#8A4356");
 const SELECT_EMISSIVE = new THREE.Color("#8E1238");
 const NIGHT_HOVER_EMISSIVE = new THREE.Color("#38BDF8");
 const NIGHT_SELECT_EMISSIVE = new THREE.Color("#E23B6B");
-const CATEGORY_LIFT_EMISSIVE = new THREE.Color("#334155");
+const CATEGORY_HIGHLIGHT_EMISSIVE: Record<Exclude<FilterCategory, "all">, THREE.Color> = {
+  academic: new THREE.Color(CATEGORY_META.academic.highlightColor),
+  hostel: new THREE.Color(CATEGORY_META.hostel.highlightColor),
+  food: new THREE.Color(CATEGORY_META.food.highlightColor),
+  sports: new THREE.Color(CATEGORY_META.sports.highlightColor),
+};
 const WARM_FACADE_EMISSIVE = new THREE.Color("#D99148");
 const WARM_WINDOW_EMISSIVE = new THREE.Color("#FFC466");
 /** Warm light spilling onto walls at night. Kept faint: any stronger and whole buildings look painted orange. */
 const NIGHT_SPILL = 0.008;
-const DIM_COLOR_FACTOR = 0.78;
+const DIM_COLOR_FACTOR = 0.56;
 const STATIC_WINDOW_KEY = "__STATIC_WINDOW__";
 const STATIC_WINDOW_LIT_KEY = "__STATIC_WINDOW_LIT__";
 const STATIC_WINDOW_DARK_KEY = "__STATIC_WINDOW_DARK__";
@@ -420,6 +425,10 @@ export default function CampusModel({
       if (id === STATIC_BLDG_KEY) {
         for (const rec of records) {
           setRecordGhostOpacity(rec, ghosted, 0.34);
+          rec.material.color.copy(rec.baseColor);
+          if (activeCategory !== "all") {
+            rec.material.color.multiplyScalar(DIM_COLOR_FACTOR);
+          }
           if (nightFactor > 0.01) {
             rec.material.emissive.copy(WARM_FACADE_EMISSIVE);
             rec.material.emissiveIntensity = NIGHT_SPILL * nightFactor;
@@ -437,6 +446,9 @@ export default function CampusModel({
         for (const rec of records) {
           setRecordGhostOpacity(rec, ghosted, 0.34);
           rec.material.color.copy(rec.baseColor);
+          if (activeCategory !== "all" && !isDbgSelected && !isDbgHovered) {
+            rec.material.color.multiplyScalar(DIM_COLOR_FACTOR);
+          }
           rec.material.emissive.copy(rec.baseEmissive);
           rec.material.emissiveIntensity = 0;
           if (isDbgSelected) {
@@ -480,13 +492,9 @@ export default function CampusModel({
           );
           rec.material.emissiveIntensity = isNight ? 0.4 : 0.28;
         } else if (activeCategory !== "all" && matchesFilter) {
-          if (nightFactor > 0.05) {
-            rec.material.emissive.copy(WARM_FACADE_EMISSIVE);
-            rec.material.emissiveIntensity = 0.22 * nightFactor;
-          } else {
-            rec.material.emissive.copy(CATEGORY_LIFT_EMISSIVE);
-            rec.material.emissiveIntensity = 0.08;
-          }
+          rec.material.color.multiplyScalar(1.06);
+          rec.material.emissive.copy(CATEGORY_HIGHLIGHT_EMISSIVE[activeCategory]);
+          rec.material.emissiveIntensity = isNight ? 0.62 : 0.44;
         } else if (nightFactor > 0.01) {
           rec.material.emissive.copy(WARM_FACADE_EMISSIVE);
           rec.material.emissiveIntensity = NIGHT_SPILL * nightFactor;

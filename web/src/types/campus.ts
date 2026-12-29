@@ -153,41 +153,48 @@ export interface CampusMeta {
 
 export const CATEGORY_META: Record<
   BuildingCategory,
-  { label: string; dotColor: string; badgeClass: string }
+  { label: string; dotColor: string; highlightColor: string; badgeClass: string }
 > = {
   academic: {
     label: "Academic",
     dotColor: "#B39B7D",
+    highlightColor: "#E09F3E",
     badgeClass: "bg-stone-500/12 text-stone-800 border-stone-500/25",
   },
   hostel: {
     label: "Hostel",
     dotColor: "#B58562",
+    highlightColor: "#EA580C",
     badgeClass: "bg-orange-900/10 text-orange-950 border-orange-900/20",
   },
   food: {
     label: "Food",
     dotColor: "#C87A32",
+    highlightColor: "#F59E0B",
     badgeClass: "bg-amber-600/12 text-amber-950 border-amber-700/25",
   },
   sports: {
     label: "Sports",
     dotColor: "#4886A4",
+    highlightColor: "#0EA5E9",
     badgeClass: "bg-sky-700/12 text-sky-950 border-sky-700/25",
   },
   admin: {
     label: "Admin",
     dotColor: "#6B7C93",
+    highlightColor: "#6366F1",
     badgeClass: "bg-slate-600/12 text-slate-900 border-slate-600/25",
   },
   landmark: {
     label: "Landmark",
     dotColor: "#A67B35",
+    highlightColor: "#EAB308",
     badgeClass: "bg-yellow-700/12 text-yellow-950 border-yellow-700/25",
   },
   default: {
     label: "Campus",
     dotColor: "#858079",
+    highlightColor: "#94A3B8",
     badgeClass: "bg-zinc-500/12 text-zinc-800 border-zinc-500/25",
   },
 };
