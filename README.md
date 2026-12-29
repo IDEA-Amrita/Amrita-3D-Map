@@ -46,6 +46,29 @@ Also included:
 
 ## Using the map
 
+### Voice guide
+
+Tap the waveform button beside search, allow microphone access and say “Take me to AB three” or “Guide me to the library”. Confirm the place by tapping its name. Choose **My location** for live walking cues or **Main Gate** for a preview. The guide defaults to Main Gate until it has a campus GPS fix. In preview mode use the back arrow, **Repeat** and **Next** to review each step. Any walking route also has a voice control for typed destinations.
+
+Keep the map open and allow location access for live guidance. The guide uses the nearest mapped path and announces upcoming turns. Follow campus signs and check crossings yourself. GPS can be inaccurate near buildings.
+
+Use HTTPS or localhost. Browser speech recognition may process audio online. The guide uses Indian English, campus aliases and, when already available, the browser’s on-device language model. No API key is required. Type if microphone access is unavailable. Spoken output depends on browser speech synthesis.
+
+**Try the canteen demo** by opening the waveform button and choosing **I’m hungry**. The app compares routes to mapped canteens from your active GPS position or previews the walk from Main Gate. Tap the mic again and say “Yeah, let’s go”, type your reply and press Enter, or tap the confirmation button. This example uses local rules and browser speech. It works without a paid voice session.
+
+### Optional Gemini Live pilot
+
+To enable multi-turn speech, set both server variables in `web/.env.local` for local development or the hosting provider’s secret settings for a deployment.
+
+- `GEMINI_API_KEY` is a server-side key for an API project with access to `gemini-3.1-flash-live-preview`. Check your Google AI Studio quota and billing settings. Google may use free-tier audio and place results to improve its products. Avoid sharing personal details.
+- `VOICE_ACCESS_CODE` is a separate long, random pilot passcode. Generate one with `openssl rand -hex 24`. Only give this code to trusted testers. Never enter an API key in the browser.
+
+Restart `npm run dev` in `web/` or rebuild with both values present at build and runtime. With both set, the app requires a Next.js server (`npm run build && npm start` or a Next.js deployment on Vercel). Without them the build exports static files under `out/` and omits the live chat control.
+
+Tap the waveform button, choose **Main Gate** or enable on-campus GPS, expand **Talk to Gemini Live**, enter the pilot code and start talking. The Next.js API exchanges the key for a single-use Gemini Live token. The browser sends audio directly to Google over a secure WebSocket. The browser answers model requests with campus place names, identifiers and route estimates. The guide uses the starting point at connection time for suggestions. When a route starts, the session closes and browser speech handles walking cues. Mute and unmute with the central microphone. The countdown continues while muted. Chat ends when dismissed or after 90 seconds.
+
+This shared code is for a private pilot. Before public access, replace it with user authentication, enforce server-side rate and usage limits, and monitor API spending. Run `node --test tests/*.test.mjs` in `web/` with Node 24 for the voice tests.
+
 ### Controls
 
 | Action | Mouse and keyboard | Touch |

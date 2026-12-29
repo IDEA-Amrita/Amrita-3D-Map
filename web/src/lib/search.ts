@@ -342,3 +342,33 @@ export function suggestBuildings(buildings: BuildingMeta[], query: string, limit
   ranked.sort((x, y) => x.d - y.d || x.b.name.localeCompare(y.b.name));
   return ranked.slice(0, limit).map((r) => r.b);
 }
+
+export function destinationQuery(input: string) {
+  const numbers: Record<string, string> = { one: "1", two: "2", three: "3", four: "4", to: "2", for: "4" };
+  return input.toLowerCase().replace(/[.,?!]/g, "").trim()
+    .replace(/^(?:.*\b(?:to|towards|where is|find|show me)\s+)(?!(?:please)?$)/, "")
+    .replace(/^the\s+|\s+(?:please|from here)$/g, "")
+    .replace(/\ba\s+b\b/g, "ab")
+    .replace(/\b(ab|block)\s+(one|two|three|four|to|for)$/, (_, prefix, n) => prefix + " " + numbers[n]);
+}
+
+const FOOD_WORDS = ["hungry", "starving", "food", "eat", "lunch", "breakfast", "dinner", "snack", "snacks"];
+const NEARBY_WORDS = ["nearest", "closest", "nearby"];
+
+export function wantsFood(text: string) {
+  const tokens = text.toLowerCase().match(/[a-z]+(?:['’][a-z]+)?/g) ?? [];
+  if (tokens.some(token => /^(?:no|not|never|don['’]?t|isn['’]?t)$/.test(token))) return false;
+
+  const destination = destinationQuery(text)
+    .replace(/\s+(?:near me|nearby|please)$/i, "")
+    .split(/\s+/);
+  const [first, second] = destination;
+  const canteen = destination.length === 1 ? first : second;
+  const nearby = destination.length === 2 && NEARBY_WORDS.some(word => editDistance(word, first, 1) <= 1);
+  if ((destination.length === 1 || nearby) &&
+    ["canteen", "canteens"].some(word => editDistance(word, canteen, 1) <= 1)) return true;
+
+  return tokens.some(token => FOOD_WORDS.includes(token) ||
+    FOOD_WORDS.some(word => word.length >= 5 && editDistance(word, token, 1) <= 1)
+  );
+}
