@@ -6,6 +6,7 @@ import { getBuildingDetails } from "@/data/buildingDetails";
 import { OUTDOOR_PLACES } from "@/data/places";
 import { TOURS, getTour } from "@/data/tourStops";
 import { PAGE_TONE } from "@/lib/pageTone";
+import { computePlacesFraming, getCategoryPlaces } from "@/lib/categories";
 import { buildDirectionSteps } from "@/lib/directions";
 import { DEFAULT_ORIGIN, formatMeters, formatWalkMinutes, isInsideBbox, latLonToLocal } from "@/lib/geo";
 import { buildAdjacency, findNearestNodeId, findWalkingRoute } from "@/lib/pathfinding";
@@ -563,11 +564,17 @@ export default function CampusMapShell() {
   const handleCategoryChange = useCallback(
     (nextCategory: FilterCategory) => {
       setActiveCategory(nextCategory);
-      if (nextCategory !== "all" && selectedBuilding && selectedBuilding.category !== nextCategory) {
-        setSelectedId(null);
+      if (nextCategory !== "all") {
+        if (selectedBuilding && selectedBuilding.category !== nextCategory) {
+          setSelectedId(null);
+        }
+        const framing = computePlacesFraming(getCategoryPlaces(buildings, nextCategory));
+        if (framing) {
+          setCustomFocusTarget({ center: framing.center, offset: framing.offset, nonce: Date.now() });
+        }
       }
     },
-    [selectedBuilding],
+    [selectedBuilding, buildings],
   );
 
   const handleReady = useCallback(() => {
@@ -920,12 +927,20 @@ export default function CampusMapShell() {
                   locateStatus={locateStatus}
                   onLocate={() => startLocate({ focus: false, asStart: false })}
                   walk={(from, to) => walkGraph && adjacency ? findWalkingRoute(walkGraph, adjacency, from, to) : null}
-                  onRoute={(id, gps) => {
-                    openDirections(id);
+                  onRoute={(toId, gps, explicitFromId) => {
+                    openDirections(toId);
                     setVoiceEnabled(true);
-                    setFromId(gps ? MY_LOCATION_TOKEN : MAIN_GATE_ID);
-                    if (gps && !myLocationBuilding) startLocate({ focus: false, asStart: false });
+                    if (explicitFromId) {
+                      setFromId(explicitFromId);
+                    } else {
+                      setFromId(gps ? MY_LOCATION_TOKEN : MAIN_GATE_ID);
+                      if (gps && !myLocationBuilding) startLocate({ focus: false, asStart: false });
+                    }
                   }}
+                  onSelectBuilding={handleSelectBuilding}
+                  onSelectCategory={handleCategoryChange}
+                  onStartTour={handleStartTour}
+                  onSetTimePreset={handleSelectPreset}
                 />
               }
               onOpenDirections={() => openDirections(selectedBuilding?.id ?? null)}

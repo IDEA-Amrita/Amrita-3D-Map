@@ -34,7 +34,7 @@ test("Gemini issues one constrained session per authorized request", async t => 
   assert.ok(Date.parse(session.newSessionExpireTime) < Date.parse(session.expireTime));
   assert.equal(session.bidiGenerateContentSetup.model, model);
   assert.deepEqual(session.bidiGenerateContentSetup.tools[0].functionDeclarations.map(tool => tool.name),
-    ["find_places", "start_route"]);
+    ["find_places", "start_route", "get_place_details", "focus_place", "filter_category", "start_tour"]);
   assert.equal(await request("Bearer test-code"), 429);
   delete process.env.GEMINI_API_KEY;
   assert.equal(await request("Bearer test-code"), 503);

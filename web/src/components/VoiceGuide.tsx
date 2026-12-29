@@ -16,11 +16,17 @@ export default function VoiceGuide({ enabled, toggle, steps, route, location }: 
   route: RouteResult;
   location: UserLocation3D | null;
 }) {
-  const [index, setIndex] = useState(0);
+  const routeKey = `${route.fromId}->${route.toId}`;
+  const [stepState, setStepState] = useState({ routeKey, index: 0 });
+  const index = stepState.routeKey === routeKey ? stepState.index : 0;
+  const setIndex = (next: number) => setStepState({ routeKey, index: next });
   const previous = useRef("");
   const stopPlayback = useRef<(() => void) | null>(null);
   const [voice, setVoice] = useStoredValue(VOICE_KEY, "");
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  useEffect(() => {
+    previous.current = "";
+  }, [routeKey]);
   useEffect(() => {
     const engine = window.speechSynthesis;
     if (!engine) return;
@@ -29,14 +35,15 @@ export default function VoiceGuide({ enabled, toggle, steps, route, location }: 
     engine.addEventListener("voiceschanged", update);
     return () => engine.removeEventListener("voiceschanged", update);
   }, []);
+  const safeIndex = Math.min(index, Math.max(0, steps.length - 1));
   const start = route.points[0];
   const weak = location && (location.accuracyM > 25 || !start ||
     Math.hypot(location.x - start[0], location.z - start[2]) > 40);
   const cue = weak ? "Waiting for a better GPS fix. Check the map."
-    : location ? liveCue(steps, route.distanceM) : steps[index].text;
+    : location ? liveCue(steps, route.distanceM) : (steps[safeIndex]?.text ?? "");
 
   // The route is rebuilt on every fix. Announce turns once, ignoring small distance changes.
-  const key = location ? cue.replace(/[0-9.]+\s*(?:kilo)?meters?\b/g, "#") : String(index);
+  const key = location ? cue.replace(/[0-9.]+\s*(?:kilo)?meters?\b/g, "#") : String(safeIndex);
   useEffect(() => {
     if (!enabled) return;
     return () => {
@@ -58,7 +65,7 @@ export default function VoiceGuide({ enabled, toggle, steps, route, location }: 
   }
 
   const mode = location ? "guide" : "preview";
-  const last = index === steps.length - 1;
+  const last = safeIndex >= steps.length - 1;
   if (!enabled) return (
     <button type="button" onClick={toggle}
       className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand text-sm font-semibold text-white">
@@ -72,7 +79,7 @@ export default function VoiceGuide({ enabled, toggle, steps, route, location }: 
       <div className="flex items-center gap-2">
         <AudioLines className="text-rose-200" size={17} />
         <span className="text-sm font-semibold">{location ? "Live guidance" : "Voice preview"}</span>
-        {!location && <span className="text-xs tabular-nums text-rose-100">Step {index + 1} of {steps.length}</span>}
+        {!location && <span className="text-xs tabular-nums text-rose-100">Step {safeIndex + 1} of {steps.length}</span>}
         <button aria-label={`Mute voice ${mode}`} title="Mute voice" onClick={toggle}
           className="ml-auto grid size-10 place-items-center rounded-xl hover:bg-white/15">
           <VolumeX size={17} />
@@ -80,7 +87,7 @@ export default function VoiceGuide({ enabled, toggle, steps, route, location }: 
       </div>
       {!location && <div className="mb-2 flex gap-1" aria-hidden="true">
         {steps.map((_, i) => <span key={i}
-          className={`h-0.5 flex-1 rounded-full ${i <= index ? "bg-rose-100" : "bg-white/25"}`} />)}
+          className={`h-0.5 flex-1 rounded-full ${i <= safeIndex ? "bg-rose-100" : "bg-white/25"}`} />)}
       </div>}
       <p className="text-[0.97rem] leading-snug font-medium">{cue}</p>
       <div className="mt-2 flex items-center gap-1 text-sm font-semibold">
@@ -99,11 +106,11 @@ export default function VoiceGuide({ enabled, toggle, steps, route, location }: 
           </select>
         )}
         {!location && <>
-          <button aria-label="Previous step" title="Previous step" disabled={index === 0} onClick={() => setIndex(index - 1)}
+          <button aria-label="Previous step" title="Previous step" disabled={safeIndex === 0} onClick={() => setIndex(Math.max(0, safeIndex - 1))}
             className="ml-auto grid size-10 shrink-0 place-items-center rounded-xl hover:bg-white/15 disabled:opacity-40">
             <ChevronLeft size={18} />
           </button>
-          <button onClick={() => last && steps.length === 1 ? replay(voice) : setIndex(last ? 0 : index + 1)}
+          <button onClick={() => last && steps.length === 1 ? replay(voice) : setIndex(last ? 0 : safeIndex + 1)}
             className="flex h-10 shrink-0 items-center gap-1 rounded-xl bg-white px-3 text-brand hover:bg-rose-50">
             {last ? "Restart" : "Next"} {!last && <ArrowRight size={15} />}
           </button>
