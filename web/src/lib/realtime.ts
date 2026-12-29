@@ -6,6 +6,7 @@ type Conversation = {
   lookup: (query: string) => WalkOption[];
   navigate: (id: string) => void;
   status: (text: string) => void;
+  ready: () => void;
   ended: (reason: string) => void;
 };
 
@@ -25,7 +26,7 @@ type LiveEvent = {
 
 const endpoint = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained";
 
-export function startConversation({ code, origin, lookup, navigate, status, ended }: Conversation) {
+export function startConversation({ code, origin, lookup, navigate, status, ready, ended }: Conversation) {
   const controller = new AbortController();
   const tools = createMapTools(origin, lookup);
   let context: AudioContext | undefined;
@@ -34,6 +35,7 @@ export function startConversation({ code, origin, lookup, navigate, status, ende
   let capture: AudioWorkletNode | undefined;
   let transcript = "";
   let nextAudio = 0;
+  let muted = false;
   const playing = new Set<AudioBufferSourceNode>();
   let timer = window.setTimeout(() => end("Connection timed out. Try again."), 30000);
 
@@ -85,13 +87,14 @@ export function startConversation({ code, origin, lookup, navigate, status, ende
       timer = window.setTimeout(() => end("90-second chat ended."), 90000);
       audio.createMediaStreamSource(stream).connect(capture);
       capture.connect(audio.destination);
-      status("Listening… Try “I’m hungry.”");
+      ready();
+      status("");
     }
     const content = event.serverContent;
     if (content?.interrupted) {
       silence();
       transcript = "";
-      status("Listening…");
+      status("");
     }
     for (const { inlineData } of content?.modelTurn?.parts ?? []) {
       if (inlineData?.mimeType.startsWith("audio/pcm")) play(audio, inlineData.data);
@@ -139,7 +142,7 @@ export function startConversation({ code, origin, lookup, navigate, status, ende
     ws.binaryType = "arraybuffer";
     capture = new AudioWorkletNode(audio, "voice-capture");
     capture.port.onmessage = ({ data }) => {
-      if (ws.readyState !== WebSocket.OPEN || ws.bufferedAmount > 64000) return;
+      if (muted || ws.readyState !== WebSocket.OPEN || ws.bufferedAmount > 64000) return;
       const encoded = btoa(String.fromCharCode(...new Uint8Array(data)));
       ws.send(JSON.stringify({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: encoded } } }));
     };
@@ -157,5 +160,14 @@ export function startConversation({ code, origin, lookup, navigate, status, ende
 
   void connect().catch(error => end(error.name === "NotAllowedError"
     ? "Allow microphone access to start voice chat." : "Couldn’t connect. Try campus search instead."));
-  return stop;
+  return {
+    stop,
+    setMuted(value: boolean) {
+      muted = value;
+      stream?.getAudioTracks().forEach(track => { track.enabled = !value; });
+      if (value && socket?.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
+      }
+    },
+  };
 }

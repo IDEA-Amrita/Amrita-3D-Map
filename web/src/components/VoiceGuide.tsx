@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ArrowRight, AudioLines, ChevronLeft, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import type { DirectionStep } from "@/lib/directions";
 import type { RouteResult } from "@/types/campus";
 import { englishVoices, playGuide, recordingFor, VOICE_KEY } from "@/lib/guideSpeech";
@@ -56,32 +57,58 @@ export default function VoiceGuide({ enabled, toggle, steps, route, location }: 
     stopPlayback.current = playGuide(cue, selected);
   }
 
-  return <div className="mt-2 rounded-xl bg-slate-500/10 px-3 py-1 text-sm">
-    <div className="flex items-center justify-between gap-2 font-semibold">
-      <button className="min-h-10" onClick={toggle}>
-        {enabled ? "Mute" : "Start"} voice {location ? "guide" : "preview"}
-      </button>
-      {enabled && <>
-        <button className="min-h-10" onClick={() => replay(voice)}>Repeat</button>
-        {!location && <button className="min-h-10" onClick={() => setIndex((index + 1) % steps.length)}>
-          {index === steps.length - 1 ? "Restart" : "Next"}
-        </button>}
-      </>}
-    </div>
-    {enabled && <p className="pb-2">{cue}</p>}
-    {enabled && voices.length > 0 && (
-      <label className="flex items-center gap-2 border-t border-current/10 py-1 text-xs font-medium">
-        Voice
-        <select className="h-8 min-w-0 flex-1 truncate rounded-md bg-transparent px-1"
-          value={voices.some(v => v.voiceURI === voice) ? voice : ""}
-          onChange={event => {
-            setVoice(event.target.value);
-            replay(event.target.value);
-          }}>
-          <option value="">Auto · {recordingFor(cue) ? "Campus guide" : voices[0].name}</option>
-          {voices.map(v => <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>)}
-        </select>
-      </label>
-    )}
-  </div>;
+  const mode = location ? "guide" : "preview";
+  const last = index === steps.length - 1;
+  if (!enabled) return (
+    <button type="button" onClick={toggle}
+      className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand text-sm font-semibold text-white">
+      <Volume2 size={17} /> Start voice {mode}
+    </button>
+  );
+
+  return (
+    <section aria-label="Spoken directions"
+      className="mt-3 shrink-0 rounded-2xl bg-linear-to-br from-[#971b47] to-[#5d102e] px-3 pb-2 text-white">
+      <div className="flex items-center gap-2">
+        <AudioLines className="text-rose-200" size={17} />
+        <span className="text-sm font-semibold">{location ? "Live guidance" : "Voice preview"}</span>
+        {!location && <span className="text-xs tabular-nums text-rose-100">Step {index + 1} of {steps.length}</span>}
+        <button aria-label={`Mute voice ${mode}`} title="Mute voice" onClick={toggle}
+          className="ml-auto grid size-10 place-items-center rounded-xl hover:bg-white/15">
+          <VolumeX size={17} />
+        </button>
+      </div>
+      {!location && <div className="mb-2 flex gap-1" aria-hidden="true">
+        {steps.map((_, i) => <span key={i}
+          className={`h-0.5 flex-1 rounded-full ${i <= index ? "bg-rose-100" : "bg-white/25"}`} />)}
+      </div>}
+      <p className="text-[0.97rem] leading-snug font-medium">{cue}</p>
+      <div className="mt-2 flex items-center gap-1 text-sm font-semibold">
+        <button onClick={() => replay(voice)} className="flex min-h-10 items-center gap-1.5 rounded-xl px-1 hover:bg-white/15">
+          <RotateCcw size={15} /> Repeat
+        </button>
+        {voices.length > 0 && (
+          <select aria-label="Guide voice" title="Guide voice" className="h-10 w-16 min-w-0 flex-1 truncate rounded-xl bg-white/10 px-1 text-xs font-medium [color-scheme:dark]"
+            value={voices.some(v => v.voiceURI === voice) ? voice : ""}
+            onChange={event => {
+              setVoice(event.target.value);
+              replay(event.target.value);
+            }}>
+            <option value="">Auto · {recordingFor(cue) ? "Campus guide" : voices[0].name}</option>
+            {voices.map(v => <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>)}
+          </select>
+        )}
+        {!location && <>
+          <button aria-label="Previous step" title="Previous step" disabled={index === 0} onClick={() => setIndex(index - 1)}
+            className="ml-auto grid size-10 shrink-0 place-items-center rounded-xl hover:bg-white/15 disabled:opacity-40">
+            <ChevronLeft size={18} />
+          </button>
+          <button onClick={() => last && steps.length === 1 ? replay(voice) : setIndex(last ? 0 : index + 1)}
+            className="flex h-10 shrink-0 items-center gap-1 rounded-xl bg-white px-3 text-brand hover:bg-rose-50">
+            {last ? "Restart" : "Next"} {!last && <ArrowRight size={15} />}
+          </button>
+        </>}
+      </div>
+    </section>
+  );
 }

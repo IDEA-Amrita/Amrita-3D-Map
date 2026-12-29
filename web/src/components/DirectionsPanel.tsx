@@ -226,7 +226,7 @@ export default function DirectionsPanel({
     >
       <section
         aria-label="Walking directions"
-        className={`flex max-h-[calc(100dvh-1.5rem)] flex-col rounded-2xl border p-3.5 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
+        className={`flex max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top))] flex-col overflow-y-auto overscroll-contain rounded-2xl border p-3.5 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold tracking-tight">Walking directions</h2>
@@ -251,7 +251,7 @@ export default function DirectionsPanel({
             toggle={toggleVoice} steps={steps} route={route} location={location} />
         )}
         {route ? (
-          <div className={`mt-3 flex min-h-0 flex-col border-t pt-3 ${border}`}>
+          <div className={`mt-3 flex min-h-0 max-[690px]:shrink-0 flex-col border-t pt-3 ${border}`}>
             <div className="grid grid-cols-3 gap-2" aria-live="polite">
               {[
                 { Icon: Clock, label: "Walk", value: formatWalkMinutes(route.estimatedSeconds), tint: "text-[#14B8A6]" },

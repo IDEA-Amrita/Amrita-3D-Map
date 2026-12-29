@@ -106,6 +106,7 @@ export default function SearchBar({
   // Global keyboard shortcut: '/' or Cmd/Ctrl+K focuses search
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       const target = e.target as HTMLElement | null;
       const isTyping =
         target instanceof HTMLInputElement ||
@@ -237,7 +238,7 @@ export default function SearchBar({
           )}
         </div>
 
-        {voiceSearch}
+        <div className="shrink-0" onFocus={() => setIsOpen(false)}>{voiceSearch}</div>
         <button
           type="button"
           aria-label="Open walking directions"

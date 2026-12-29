@@ -678,7 +678,7 @@ export default function CampusMapShell() {
   // Escape closes the top-most open panel (dialogs and lists handle their own Escape first).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) {
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog[open]")) {
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -903,6 +903,11 @@ export default function CampusMapShell() {
               onSelectBuilding={handleSelectBuilding}
               voiceSearch={
                 <VoiceSearch
+                  isNight={isNight}
+                  onOpen={() => {
+                    setListOpen(false);
+                    setOpenMenu(null);
+                  }}
                   buildings={buildings}
                   gate={byId.get(MAIN_GATE_ID)}
                   position={myLocationBuilding}
