@@ -5,6 +5,10 @@
   /* behind the browser's own bars on phones; CampusMapShell keeps it in step with the scene */
   --page-bg: #22101a;
   --foreground: #0f172a;
+  /* Space for the mobile toolbar, its bottom margin and a gap above it. */
+  --map-dock-clearance: calc(env(safe-area-inset-bottom) + 5rem);
+  /* Leave the search field and category filters visible above open panels. */
+  --map-panel-space: calc(100dvh - env(safe-area-inset-top) - 7.25rem - var(--map-dock-clearance));
   /* UIKit's sheet/navigation curve: fast out, long soft settle. */
   --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
   /* Hover glow tints ("r g b"): --glow (set per surface below) colours icon glow and bloom; --wash tints rows. */

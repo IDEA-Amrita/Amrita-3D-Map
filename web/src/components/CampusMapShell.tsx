@@ -718,7 +718,8 @@ export default function CampusMapShell() {
     : Math.round(dataProgress * 0.2 + loadProgress * 0.8);
   const sceneReady = modelReady && Boolean(meta);
   const showInfoCard = !activeTourStop && !directionsOpen && !debugMode && Boolean(selectedBuilding);
-  const hideNavOnMobile = Boolean(activeTourStop) || showInfoCard || listOpen || directionsOpen;
+  const hideToolsOnMobile = showInfoCard || directionsOpen;
+  const hideNavOnMobile = hideToolsOnMobile || Boolean(activeTourStop) || listOpen || Boolean(openMenu);
   const showOnboarding = helpOpen || (sceneReady && loadingRevealed && !onboardingSeen && !debugMode);
 
   // Polite live-region text so screen readers hear what the map just did.
@@ -821,6 +822,7 @@ export default function CampusMapShell() {
           isNight={isNight}
           listOpen={listOpen}
           tourActive={Boolean(activeTourStop)}
+          hideOnMobile={hideToolsOnMobile}
           openMenu={openMenu}
           locateStatus={locateStatus}
           tours={TOURS}
@@ -830,7 +832,10 @@ export default function CampusMapShell() {
             setListOpen((v) => !v);
           }}
           onLocate={handleLocate}
-          onSetMenu={setOpenMenu}
+          onSetMenu={(menu) => {
+            if (menu) setListOpen(false);
+            setOpenMenu(menu);
+          }}
           onStartTour={handleStartTour}
           onExitTour={handleExitTour}
         />
@@ -880,6 +885,12 @@ export default function CampusMapShell() {
               isNight={isNight}
               savedIds={savedIds}
               recentIds={recentIds}
+              onSearchFocus={() => {
+                if (isMobile) {
+                  setListOpen(false);
+                  setOpenMenu(null);
+                }
+              }}
               onQueryChange={setSearchQuery}
               onCategoryChange={handleCategoryChange}
               onSelectBuilding={handleSelectBuilding}
