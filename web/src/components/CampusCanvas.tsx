@@ -1,10 +1,11 @@
 "use client";
 
-import { memo, Suspense, useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { PerformanceMonitor, useProgress } from "@react-three/drei";
+import { useProgress } from "@react-three/drei";
 import * as THREE from "three";
 import AmbientLife from "./AmbientLife";
+import FrameScheduler from "./FrameScheduler";
 import CampusModel from "./CampusModel";
 import CategoryHighlights from "./CategoryHighlights";
 import "../lib/depthTieBreak";
@@ -24,7 +25,7 @@ import SatelliteOverlay from "./SatelliteOverlay";
 import SkyDome from "./SkyDome";
 import UserLocationMarker, { type UserLocation3D } from "./UserLocationMarker";
 import type { TourStop } from "@/data/tourStops";
-import { useRenderProfile, reportWebGlRenderer, type QualityPreference } from "@/lib/deviceProfile";
+import { useCameraProfile, reportWebGlRenderer, type QualityPreference } from "@/lib/deviceProfile";
 import { paintContactShadows, setGroundDetailEnabled } from "@/lib/ground";
 import { setSurfaceDetailEnabled } from "@/lib/surfaces";
 import type { SolarLightingState } from "@/lib/solar";
@@ -66,6 +67,7 @@ interface CampusCanvasProps {
   fogEnabled: boolean;
   shadowsEnabled?: boolean;
   qualityPreference?: QualityPreference;
+  performanceMode: boolean;
   selectedId: string | null;
   hoveredId: string | null;
   debugMode: boolean;
@@ -137,6 +139,7 @@ function ShadowTypeSync({
         }
       });
       gl.shadowMap.needsUpdate = true;
+      get().invalidate();
     }
   }, [get, basic, modelReady]);
 
@@ -173,21 +176,27 @@ function SunShadowLight({
   shadowsEnabled,
   shadowMapSize,
   staticShadows,
+  moving,
   modelReady,
+  treesData,
 }: {
   lighting: SolarLightingState;
   shadowsEnabled: boolean;
   shadowMapSize: number;
   staticShadows: boolean;
+  moving: boolean;
   modelReady: boolean;
+  treesData: TreesData | null;
 }) {
+  const invalidate = useThree((state) => state.invalidate);
   const shadowKeyRef = useRef("");
   const lightRef = useRef<THREE.DirectionalLight | null>(null);
   const targetRef = useRef<THREE.Object3D | null>(null);
   const halfExtentRef = useRef<number>(440);
   const lastProjHalfRef = useRef<number>(-1);
 
-  useEffect(() => {
+  // Invalidate when a new caster arrives or the sunlight changes, even at rest.
+  useLayoutEffect(() => {
     const light = lightRef.current;
     const target = targetRef.current;
     if (light && target) {
@@ -195,7 +204,8 @@ function SunShadowLight({
       lastProjHalfRef.current = -1;
     }
     shadowKeyRef.current = "";
-  }, [shadowsEnabled, shadowMapSize, staticShadows, modelReady]);
+    invalidate();
+  }, [shadowsEnabled, shadowMapSize, staticShadows, modelReady, treesData, lighting.sunPosition, invalidate]);
 
   useFrame((state) => {
     const light = lightRef.current;
@@ -215,6 +225,9 @@ function SunShadowLight({
       light.updateMatrixWorld();
       return;
     }
+
+    // Freeze both light and shadow projection during motion. Refocus once settled.
+    if (shadowKeyRef.current && (staticShadows || moving)) return;
 
     _sunDir.set(...lighting.sunPosition);
     if (_sunDir.lengthSq() < 1e-6) {
@@ -317,9 +330,8 @@ function SunShadowLight({
     light.shadow.bias = -0.0001;
     light.shadow.radius = 2.0;
 
-    // Redraw the shadow map only when the focus, extent, or sun direction changes
     state.gl.shadowMap.autoUpdate = false;
-    const key = `${rx}|${ry}|${halfExtent}|${_sunDir.x.toFixed(3)}|${_sunDir.y.toFixed(3)}|${shadowMapSize}`;
+    const key = `${rx}|${ry}|${halfExtent}`;
     if (key !== shadowKeyRef.current) {
       shadowKeyRef.current = key;
       state.gl.shadowMap.needsUpdate = true;
@@ -366,6 +378,7 @@ function CampusCanvas({
   fogEnabled,
   shadowsEnabled = false,
   qualityPreference = "auto",
+  performanceMode,
   selectedId,
   hoveredId,
   debugMode,
@@ -403,48 +416,26 @@ function CampusCanvas({
   onReady,
   userLocation = null,
 }: CampusCanvasProps) {
-  const { profile, stepDown, stepUp } = useRenderProfile(qualityPreference);
+  const { profile, dpr, moving, onMotionChange, adjust, reducedMotion, highEnd, adaptive } = useCameraProfile(qualityPreference);
+  const [modelReady, setModelReady] = useState(false);
+  const animateMarkers = !reducedMotion && !performanceMode;
   const lowPower = profile.tier === "low";
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setGroundDetailEnabled(!lowPower);
     setSurfaceDetailEnabled(!lowPower);
   }, [lowPower]);
-
-  // Only judge the frame rate once loading has settled
-  const [watchFps, setWatchFps] = useState(false);
-  const [modelReady, setModelReady] = useState(false);
-  useEffect(() => {
-    if (!modelReady) return;
-    const timer = window.setTimeout(() => setWatchFps(true), 5000);
-    return () => window.clearTimeout(timer);
-  }, [modelReady]);
-  const lastVisibleAtRef = useRef<number>(0);
-  useEffect(() => {
-    const onVisibility = () => {
-      if (!document.hidden) lastVisibleAtRef.current = performance.now();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, []);
-  const handlePerfDecline = useCallback(() => {
-    if (typeof document !== "undefined" && document.hidden) return;
-    if (performance.now() - lastVisibleAtRef.current < 3000) return;
-    stepDown();
-  }, [stepDown]);
-  const handlePerfIncline = useCallback(() => {
-    if (typeof document !== "undefined" && document.hidden) return;
-    stepUp();
-  }, [stepUp]);
   const handleReady = useCallback(() => {
     setModelReady(true);
     onReady();
   }, [onReady]);
 
+  // A static texture only needs to be painted once per campus data set.
+  const [contactSize] = useState(() => profile.tier === "low" ? 1024 : 2048);
   useEffect(() => {
-    const texture = paintContactShadows(inspectables, treesData, profile.tier === "low" ? 1024 : 2048);
+    const texture = paintContactShadows(inspectables, treesData, contactSize);
     return () => texture?.dispose();
-  }, [inspectables, treesData, profile.tier]);
+  }, [inspectables, treesData, contactSize]);
 
   const selectedBuilding =
     selectedId ? buildings.find((b) => b.id === selectedId) ?? null : null;
@@ -457,7 +448,8 @@ function CampusCanvas({
     <div className="relative h-full w-full touch-none select-none">
       <Canvas
         shadows={shadowsEnabled ? (lowPower ? "basic" : "percentage") : false}
-        dpr={profile.dpr}
+        frameloop="demand"
+        dpr={dpr}
         camera={{
           position: DEFAULT_CAMERA_POSITION,
           fov: 42,
@@ -465,7 +457,8 @@ function CampusCanvas({
           far: 4500,
         }}
         gl={{
-          antialias: true,
+          // Context MSAA is fixed at creation. Avoid it on Low and on the offscreen High path.
+          antialias: profile.tier === "medium",
           logarithmicDepthBuffer: true,
           powerPreference: "high-performance",
           toneMapping: THREE.NeutralToneMapping,
@@ -506,7 +499,9 @@ function CampusCanvas({
           shadowsEnabled={shadowsEnabled}
           shadowMapSize={profile.shadowMapSize}
           staticShadows={profile.staticShadows}
+          moving={moving}
           modelReady={modelReady}
+          treesData={profile.treeShadows ? treesData : null}
         />
         <ShadowTypeSync basic={lowPower} modelReady={modelReady} />
         <directionalLight
@@ -515,15 +510,14 @@ function CampusCanvas({
           color={lighting.fillColor}
         />
 
-        {watchFps && qualityPreference === "auto" && (
-          <PerformanceMonitor
-            ms={500}
-            iterations={6}
-            bounds={() => [20, 48]}
-            onDecline={handlePerfDecline}
-            onIncline={handlePerfIncline}
-          />
-        )}
+        <FrameScheduler
+          ready={modelReady}
+          moving={moving}
+          animateMarkers={animateMarkers && Boolean(activeRoute || activeMultiStopRoute || userLocation)}
+          adaptive={adaptive}
+          onMotionChange={onMotionChange}
+          onAdjust={adjust}
+        />
         <AmbientLife enabled={profile.ambientMotion} nightFactor={lighting.nightFactor} />
 
         <ExposureSync exposure={lighting.toneMappingExposure} />
@@ -584,6 +578,7 @@ function CampusCanvas({
           lush={profile.lushTrees}
           castShadows={profile.treeShadows}
           sway={profile.ambientMotion}
+          moving={moving}
           lowPower={lowPower}
         />
         <InstancedStreetlamps
@@ -591,7 +586,11 @@ function CampusCanvas({
           nightFactor={lighting.nightFactor}
         />
         <NightLights nightFactor={lighting.nightFactor} />
-        {profile.postEffects && <PostEffects nightFactor={lighting.nightFactor} />}
+        {/* Keep the same scene output across automatic tier changes. Switching
+            between a render target and the canvas recompiles every material. */}
+        {highEnd && (
+          <PostEffects nightFactor={lighting.nightFactor} lightweight={moving || !profile.postEffects} />
+        )}
         <TennisFloodlights nightFactor={lighting.nightFactor} />
         <CategoryHighlights
           buildings={buildings}
@@ -613,13 +612,14 @@ function CampusCanvas({
         {activeMultiStopRoute ? (
           <MultiStopRouteRibbon
             route={activeMultiStopRoute}
+            animate={animateMarkers}
             activeLegIndex={activeLegIndex}
             onSelectStop={onSelectMultiStopStop}
           />
         ) : (
-          activeRoute && <RouteRibbon route={activeRoute} />
+          activeRoute && <RouteRibbon route={activeRoute} animate={animateMarkers} />
         )}
-        {userLocation && <UserLocationMarker location={userLocation} />}
+        {userLocation && <UserLocationMarker location={userLocation} animate={animateMarkers} />}
 
         <CameraRig
           selectedBuilding={selectedBuilding}

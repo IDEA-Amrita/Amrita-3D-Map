@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { ambientUniforms } from "@/lib/ambient";
@@ -24,12 +24,12 @@ export default function AmbientLife({ enabled, nightFactor }: { enabled: boolean
   const showBirds = enabled && nightFactor < 0.5;
 
   useEffect(() => () => geometry.dispose(), [geometry]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     ambientUniforms.uCloudStrength.value = enabled ? 0.22 * (1 - nightFactor) : 0;
   }, [enabled, nightFactor]);
 
   useFrame((_, delta) => {
-    if (!enabled) return;
+    if (!enabled || document.hidden) return;
     ambientUniforms.uAmbientTime.value += Math.min(delta, 0.1);
     const mesh = birdsRef.current;
     if (!mesh) return;

@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
+import type { WebGLRenderer } from "three";
+
+/** Both post-processing and the sky reflection probe write to half-float targets. */
+export function supportsHalfFloatTargets(gl: WebGLRenderer): boolean {
+  return gl.extensions.has("EXT_color_buffer_float") || gl.extensions.has("EXT_color_buffer_half_float");
+}
 
 /** Render quality, picked from the device and stepped down if the frame rate stays low. */
 export type QualityTier = "low" | "medium" | "high";
@@ -9,6 +15,7 @@ export type QualityPreference = "auto" | QualityTier;
 export interface RenderProfile {
   tier: QualityTier;
   dpr: [number, number];
+  movingDpr: number;
   shadowMapSize: number;
   /** One whole-campus shadow map that is only redrawn when the light changes. */
   staticShadows: boolean;
@@ -24,18 +31,36 @@ export interface RenderProfile {
 
 const PROFILES: Record<QualityTier, RenderProfile> = {
   high: {
-    tier: "high", dpr: [1, 1.5], shadowMapSize: 2048, staticShadows: false,
+    tier: "high", dpr: [1, 1.5], movingDpr: 0.95, shadowMapSize: 2048, staticShadows: false,
     treeShadows: true, simpleTrees: true, lushTrees: true, ambientMotion: true, postEffects: true,
   },
   medium: {
-    tier: "medium", dpr: [1, 1.35], shadowMapSize: 2048, staticShadows: true,
+    tier: "medium", dpr: [1, 1.35], movingDpr: 0.85, shadowMapSize: 1536, staticShadows: true,
     treeShadows: false, simpleTrees: true, lushTrees: false, ambientMotion: true, postEffects: false,
   },
   low: {
-    tier: "low", dpr: [0.78, 0.8], shadowMapSize: 512, staticShadows: true,
+    tier: "low", dpr: [0.78, 0.8], movingDpr: 0.72, shadowMapSize: 512, staticShadows: true,
     treeShadows: false, simpleTrees: true, lushTrees: false, ambientMotion: false, postEffects: false,
   },
 };
+export interface MotionQuality {
+  moving: boolean;
+  penalty: number;
+  settledPenalty: number;
+}
+
+// Change pixel count immediately. Rebuilding geometry and shadow maps during
+// a drag costs a long frame, so apply those changes only when motion ends.
+export function setMotion(state: MotionQuality, moving: boolean): MotionQuality {
+  if (state.moving === moving) return state;
+  return { ...state, moving, settledPenalty: state.penalty };
+}
+
+export function adjustMotion(state: MotionQuality, direction: -1 | 1, ceiling: number): MotionQuality {
+  const penalty = Math.min(ceiling, Math.max(0, state.penalty - direction));
+  return penalty === state.penalty ? state : { ...state, penalty };
+}
+
 const ORDER: QualityTier[] = ["low", "medium", "high"];
 const MAX_AUTO_PENALTY = 1;
 const STEP_DOWN_COOLDOWN_MS = 4000;
@@ -43,7 +68,8 @@ const STEP_UP_COOLDOWN_MS = 8000;
 
 let gpuTierCap: QualityTier | null = null;
 let gpuLabel = "GPU?";
-let autoPenalty = 0;
+const INITIAL_QUALITY: MotionQuality = { moving: false, penalty: 0, settledPenalty: 0 };
+let motionQuality = INITIAL_QUALITY;
 let lastAutoAdjustMs = -Infinity;
 const stateListeners = new Set<() => void>();
 
@@ -142,12 +168,7 @@ function subscribeMotion(onChange: () => void): () => void {
   return () => media.removeEventListener("change", onChange);
 }
 
-export function useRenderProfile(preference: QualityPreference = "auto"): {
-  profile: RenderProfile;
-  autoTier: QualityTier;
-  stepDown: () => void;
-  stepUp: () => void;
-} {
+export function useRenderProfile(preference: QualityPreference = "auto") {
   const detected = useSyncExternalStore(subscribe, detectTier, () => "medium" as QualityTier);
   const reducedMotion = useSyncExternalStore(
     subscribeMotion,
@@ -155,33 +176,45 @@ export function useRenderProfile(preference: QualityPreference = "auto"): {
     () => false,
   );
   const gpuCap = useSyncExternalStore(subscribeProfileState, () => gpuTierCap, () => null);
-  const penalty = useSyncExternalStore(subscribeProfileState, () => autoPenalty, () => 0);
-
-  const stepDown = useCallback(() => {
-    const now = performance.now();
-    if (autoPenalty < MAX_AUTO_PENALTY && now - lastAutoAdjustMs >= STEP_DOWN_COOLDOWN_MS) {
-      autoPenalty += 1;
-      lastAutoAdjustMs = now;
-      notifyProfileListeners();
-    }
-  }, []);
-
-  const stepUp = useCallback(() => {
-    const now = performance.now();
-    if (autoPenalty > 0 && now - lastAutoAdjustMs >= STEP_UP_COOLDOWN_MS) {
-      autoPenalty -= 1;
-      lastAutoAdjustMs = now;
-      notifyProfileListeners();
-    }
-  }, []);
-
+  const penalty = useSyncExternalStore(subscribeProfileState, () => motionQuality.settledPenalty, () => 0);
   const autoTier = resolveAutoTier(detected, gpuCap, penalty);
   const tier = preference === "auto" ? autoTier : preference;
   const base = PROFILES[tier];
+  const ceiling = preference === "auto" ? resolveAutoTier(detected, gpuCap, 0) : preference;
   return {
     profile: reducedMotion ? { ...base, ambientMotion: false } : base,
     autoTier,
-    stepDown,
-    stepUp,
+    ceiling,
+    reducedMotion,
   };
+}
+
+function onMotionChange(moving: boolean) {
+  const next = setMotion(motionQuality, moving);
+  if (next === motionQuality) return;
+  motionQuality = next;
+  notifyProfileListeners();
+}
+
+function adjust(direction: -1 | 1) {
+  const now = performance.now();
+  const cooldown = direction < 0 ? STEP_DOWN_COOLDOWN_MS : STEP_UP_COOLDOWN_MS;
+  if (now - lastAutoAdjustMs < cooldown) return;
+  const next = adjustMotion(motionQuality, direction, MAX_AUTO_PENALTY);
+  if (next === motionQuality) return;
+  motionQuality = next;
+  lastAutoAdjustMs = now;
+  notifyProfileListeners();
+}
+
+// Only the canvas needs to subscribe to movement. Settings and the developer
+// badge read the settled tier, so a drag doesn't rerender the map shell.
+export function useCameraProfile(preference: QualityPreference) {
+  const { profile, ceiling, reducedMotion } = useRenderProfile(preference);
+  const { moving, penalty } = useSyncExternalStore(subscribeProfileState, () => motionQuality, () => INITIAL_QUALITY);
+  const highEnd = ceiling === "high";
+  const adaptive = preference === "auto" && highEnd;
+  const motionProfile = adaptive && penalty ? PROFILES.medium : PROFILES[ceiling];
+  const dpr = moving ? motionProfile.movingDpr : profile.dpr;
+  return { profile, reducedMotion, highEnd, adaptive, moving, dpr, onMotionChange, adjust };
 }

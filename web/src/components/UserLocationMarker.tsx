@@ -12,21 +12,19 @@ export interface UserLocation3D {
 }
 
 /** Blue "you are here" puck with a pulsing ring and a translucent accuracy disc. */
-export default function UserLocationMarker({ location }: { location: UserLocation3D }) {
+export default function UserLocationMarker({ location, animate }: { location: UserLocation3D; animate: boolean }) {
   const ringRef = useRef<THREE.Mesh | null>(null);
   const ringMat = useRef<THREE.MeshBasicMaterial | null>(null);
   const accuracy = Math.max(4, Math.min(80, location.accuracyM));
 
   useFrame((state) => {
-    const reduced =
-      typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t = reduced ? 0.35 : (state.clock.elapsedTime * 0.7) % 1;
+    const t = animate ? (state.clock.elapsedTime * 0.7) % 1 : 0.35;
     if (ringRef.current) {
       const s = 1 + t * 2.4;
       ringRef.current.scale.set(s, s, s);
     }
     if (ringMat.current) {
-      ringMat.current.opacity = reduced ? 0.35 : 0.55 * (1 - t);
+      ringMat.current.opacity = animate ? 0.55 * (1 - t) : 0.35;
     }
   });
 

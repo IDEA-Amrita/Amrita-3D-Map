@@ -193,9 +193,9 @@ export function addSurfaceDetail(material: THREE.Material, kind: SurfaceKind): v
   material.needsUpdate = true;
 }
 
-/** Textures every mesh of the loaded campus model. */
+/** Leave the cached source meshes behind multi-draw batches untouched. */
 export function detailSurfaces(model: THREE.Object3D): void {
-  model.traverse((object) => {
+  model.traverseVisible((object) => {
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh || /^(TERRAIN_|WATER_|TREES_)/.test(mesh.name)) return;
     for (const material of [mesh.material].flat()) {

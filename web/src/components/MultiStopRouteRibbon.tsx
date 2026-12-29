@@ -8,6 +8,7 @@ import type { MultiStopRouteResult, ResolvedTripStop, RouteLeg } from "@/types/a
 
 export interface MultiStopRouteRibbonProps {
   route: MultiStopRouteResult;
+  animate: boolean;
   activeLegIndex?: number;
   onSelectStop?: (stop: ResolvedTripStop) => void;
 }
@@ -185,6 +186,7 @@ function displayStopText(stop: ResolvedTripStop): string {
 const FLAT = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false } as const;
 
 interface LegRibbonProps {
+  animate: boolean;
   leg: RouteLeg;
   color: string;
   isEmphasized: boolean;
@@ -194,6 +196,7 @@ interface LegRibbonProps {
 }
 
 function LegRibbon({
+  animate,
   leg,
   color,
   isEmphasized,
@@ -205,11 +208,13 @@ function LegRibbon({
   const arrowsRef = useRef<THREE.InstancedMesh>(null);
   const drawStartRef = useRef<number | null>(null);
   const phaseRef = useRef(0);
-  const scratch = useRef({
+  const scratch = useMemo(() => ({
     object: new THREE.Object3D(),
     turn: new THREE.Quaternion(),
     view: new THREE.Vector3(),
-  });
+    at: new THREE.Vector3(),
+    ahead: new THREE.Vector3(),
+  }), []);
 
   const built = useMemo(() => {
     const points: THREE.Vector3[] = [];
@@ -227,7 +232,7 @@ function LegRibbon({
     const length = curve.getLength();
     const count = THREE.MathUtils.clamp(Math.ceil(length / SAMPLE_M), 24, 1500);
     const samples = curve.getSpacedPoints(count);
-    return { curve, length, geometry: stripGeometry(samples) };
+    return { samples, length, middle: curve.getPointAt(0.5), geometry: stripGeometry(samples) };
   }, [leg]);
 
   const materials = useMemo(
@@ -239,23 +244,13 @@ function LegRibbon({
     [color],
   );
 
-  const targetStyleRef = useRef({
-    coreHalf: CORE_HALF_PX,
-    casingHalf: CASING_HALF_PX,
-    ghostOpacity: 0.38,
-    casingOpacity: 1.0,
-    coreOpacity: 1.0,
-  });
-
-  useEffect(() => {
-    targetStyleRef.current = {
-      coreHalf: isEmphasized ? ACTIVE_CORE_HALF_PX : CORE_HALF_PX,
-      casingHalf: isEmphasized ? ACTIVE_CASING_HALF_PX : CASING_HALF_PX,
-      ghostOpacity: isDimmed ? 0.18 : 0.38,
-      casingOpacity: isDimmed ? 0.55 : 1.0,
-      coreOpacity: isDimmed ? 0.48 : 1.0,
-    };
-  }, [isEmphasized, isDimmed]);
+  const style = {
+    coreHalf: isEmphasized ? ACTIVE_CORE_HALF_PX : CORE_HALF_PX,
+    casingHalf: isEmphasized ? ACTIVE_CASING_HALF_PX : CASING_HALF_PX,
+    ghostOpacity: isDimmed ? 0.18 : 0.38,
+    casingOpacity: isDimmed ? 0.55 : 1.0,
+    coreOpacity: isDimmed ? 0.48 : 1.0,
+  };
 
   useEffect(() => {
     drawStartRef.current = null;
@@ -278,14 +273,13 @@ function LegRibbon({
     if (!built || !lines || !arrows) {
       return;
     }
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = !animate;
     const elapsed = state.clock.elapsedTime;
     const camera = state.camera;
 
     drawStartRef.current ??= elapsed;
     const drawT = still ? 1 : Math.min(1, (elapsed - drawStartRef.current) / DRAW_IN_SECONDS);
     const drawn = 1 - Math.pow(1 - drawT, 3);
-    const style = targetStyleRef.current;
     for (let i = 0; i < lines.children.length; i++) {
       const mesh = lines.children[i] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
       mesh.material.uniforms.uResolution.value.set(state.size.width, state.size.height);
@@ -295,9 +289,9 @@ function LegRibbon({
       mesh.geometry.setDrawRange(0, Math.floor((mesh.geometry.index!.count / 6) * drawn) * 6);
     }
 
-    const { object, turn, view } = scratch.current;
+    const { object, turn, view, at, ahead } = scratch;
     camera.getWorldDirection(view);
-    const middle = built.curve.getPointAt(0.5);
+    const { middle, samples } = built;
     const reach = view.y < -0.05 ? (middle.y - camera.position.y) / view.y : camera.position.distanceTo(middle);
     const looking = view.multiplyScalar(reach).add(camera.position);
     const gap = 2 ** Math.round(Math.log2(Math.max(1, metresPerPixel(state, looking) * ARROW_GAP_PX)));
@@ -310,13 +304,15 @@ function LegRibbon({
       if (along > drawn) {
         break;
       }
-      const at = built.curve.getPointAt(along);
-      const ahead = built.curve.getTangentAt(along).add(at);
+      const index = along * (samples.length - 1);
+      const segment = Math.min(samples.length - 2, Math.floor(index));
+      const a = samples[segment], b = samples[segment + 1];
+      at.lerpVectors(a, b, index - segment);
       if (view.copy(at).applyMatrix4(camera.matrixWorldInverse).z > -3) {
         continue;
       }
       const scale = metresPerPixel(state, at) * ARROW_PX;
-      ahead.project(camera);
+      ahead.subVectors(b, a).normalize().add(at).project(camera);
       view.copy(at).project(camera);
       const angle = Math.atan2((ahead.y - view.y) * state.size.height, (ahead.x - view.x) * state.size.width);
       object.position.copy(at);
@@ -393,6 +389,7 @@ function StopDot({ position, color, pixelSize, discGeometry, renderOrderBase }: 
 }
 
 interface DestinationPinProps {
+  animate: boolean;
   position: THREE.Vector3;
   color: string;
   pinGeometry: THREE.ShapeGeometry;
@@ -400,12 +397,12 @@ interface DestinationPinProps {
   ringGeometry: THREE.RingGeometry;
 }
 
-function DestinationPin({ position, color, pinGeometry, discGeometry, ringGeometry }: DestinationPinProps) {
+function DestinationPin({ animate, position, color, pinGeometry, discGeometry, ringGeometry }: DestinationPinProps) {
   const pinRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
 
   useFrame((state) => {
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = !animate;
     const unit = metresPerPixel(state, position) * PIN_UNIT_PX;
     if (pinRef.current) {
       pinRef.current.quaternion.copy(state.camera.quaternion);
@@ -443,6 +440,7 @@ function DestinationPin({ position, color, pinGeometry, discGeometry, ringGeomet
  * animated directional arrows, numbered waypoint pills, and a pulsing final destination pin.
  */
 export default function MultiStopRouteRibbon({
+  animate,
   route,
   activeLegIndex,
   onSelectStop,
@@ -496,6 +494,7 @@ export default function MultiStopRouteRibbon({
         const isDimmed = hasActiveFilter && activeLegIndex !== leg.index;
         return (
           <LegRibbon
+            animate={animate}
             key={`${leg.from.id}-${leg.to.id}-${leg.index}`}
             leg={leg}
             color={color}
@@ -530,6 +529,7 @@ export default function MultiStopRouteRibbon({
 
       {/* Final destination pulsing ring + pin */}
       <DestinationPin
+        animate={animate}
         position={finalStopPos}
         color={FINAL_COLOUR}
         pinGeometry={shared.pin}

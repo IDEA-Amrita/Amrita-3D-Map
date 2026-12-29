@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useSyncExternalStore } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useDetectedGpuLabel, useRenderProfile, type QualityPreference } from "@/lib/deviceProfile";
 
 export interface DevPerfStats {
@@ -10,8 +10,6 @@ export interface DevPerfStats {
   calls: number;
   geometries: number;
 }
-
-const TRIANGLE_BUDGET = 240_000;
 
 let latestStats: DevPerfStats | null = null;
 const listeners = new Set<() => void>();
@@ -28,25 +26,34 @@ function subscribeDevStats(listener: () => void): () => void {
 
 export function DevPerfProbe() {
   const framesRef = useRef(0);
-  const lastSampleRef = useRef(0);
+  const durationRef = useRef(0);
+  const get = useThree((state) => state.get);
 
-  useFrame((state) => {
-    const now = performance.now();
-    if (lastSampleRef.current === 0) {
-      lastSampleRef.current = now;
-      return;
-    }
+  // Count the entire previous frame, including all post-processing draws.
+  useEffect(() => {
+    const { info } = get().gl;
+    const autoReset = info.autoReset;
+    info.autoReset = false;
+    return () => { info.autoReset = autoReset; };
+  }, [get]);
 
-    framesRef.current += 1;
-    const elapsed = now - lastSampleRef.current;
-    if (elapsed >= 500) {
-      const fps = Math.round((framesRef.current * 1000) / elapsed);
-      const { triangles, calls } = state.gl.info.render;
-      const { geometries } = state.gl.info.memory;
-      publishDevStats({ fps, triangles, calls, geometries });
+  useFrame(({ gl }, delta) => {
+    const { info } = gl;
+    if (delta > 0.2) {
       framesRef.current = 0;
-      lastSampleRef.current = now;
+      durationRef.current = 0;
+    } else {
+      framesRef.current++;
+      durationRef.current += delta;
+      if (durationRef.current >= 0.5) {
+        const fps = Math.round(framesRef.current / durationRef.current);
+        const { triangles, calls } = info.render;
+        publishDevStats({ fps, triangles, calls, geometries: info.memory.geometries });
+        framesRef.current = 0;
+        durationRef.current = 0;
+      }
     }
+    info.reset();
   });
 
   return null;
@@ -69,7 +76,6 @@ export function DevPerfBadge({
   if (!stats) {
     return null;
   }
-  const overBudget = stats.triangles > TRIANGLE_BUDGET;
 
   return (
     <div
@@ -82,17 +88,7 @@ export function DevPerfBadge({
     >
       <span className="font-semibold tabular-nums">{stats.fps} FPS</span>
       <span className="opacity-40">|</span>
-      <span
-        className={`tabular-nums ${
-          overBudget
-            ? "font-semibold text-red-500"
-            : isNight
-              ? "text-emerald-300"
-              : "text-emerald-700"
-        }`}
-      >
-        {stats.triangles.toLocaleString()} / 240k tris
-      </span>
+      <span className="tabular-nums">{stats.triangles.toLocaleString()} tris/frame</span>
       <span className="opacity-40">|</span>
       <span className="tabular-nums">{stats.calls} draws</span>
       <span className="opacity-40">|</span>

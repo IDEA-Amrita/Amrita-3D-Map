@@ -80,7 +80,10 @@ This shared code is for a private pilot. Before public access, replace it with u
 | Step through a tour | `←` `→`, `Space` for autoplay | Tour buttons |
 | Close a panel | `Esc` | Close button |
 
-**Settings** holds the time of day, fog, shadows, text size and a controls reminder.
+**Settings** holds the time of day, fog, shadows, Performance mode, text size and a controls reminder.
+Performance mode temporarily selects Low graphics, turns off dynamic shadows and effects, and remembers your choice on this device. Turning it off restores your graphics and shadow preferences.
+
+The viewer reduces 3D resolution during movement and restores it when the camera settles. It pauses drawing at rest unless a route or location indicator is animating. Reduced motion and Performance mode keep those indicators static.
 
 ### Shareable links
 
@@ -171,6 +174,7 @@ Open <http://localhost:3000>.
 | --- | --- |
 | `npm run dev` | Development server with hot reload |
 | `npm run lint` | ESLint checks |
+| `node --test tests/rendering.test.mjs` | Check adaptive quality and static mesh batching with Node 22.18+ |
 | `npm run build` | Production build |
 
 ## Rebuilding the 3D model

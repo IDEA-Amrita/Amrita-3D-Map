@@ -18,6 +18,7 @@ import {
   GRAPHICS_QUALITY_KEY,
   IST_MINUTES_KEY,
   ONBOARDING_KEY,
+  PERFORMANCE_MODE_KEY,
   RECENT_KEY,
   SAVED_KEY,
   SHADOWS_ENABLED_KEY,
@@ -140,7 +141,9 @@ export default function CampusMapShell() {
   const [timePreset, setTimePreset] = useStoredValue<TimePreset>(TIME_PRESET_KEY, "golden");
   const [istMinutes, setIstMinutes] = useStoredValue<number>(IST_MINUTES_KEY, GOLDEN_HOUR_MINUTES);
   const [fogEnabled, setFogEnabled] = useStoredValue<boolean>(FOG_ENABLED_KEY, true);
-  const [shadowsEnabled, setShadowsEnabled] = useStoredValue<boolean>(SHADOWS_ENABLED_KEY, true);
+  const [performanceMode, setPerformanceMode] = useStoredValue(PERFORMANCE_MODE_KEY, false);
+  const [shadowPreference, setShadowsEnabled] = useStoredValue<boolean>(SHADOWS_ENABLED_KEY, true);
+  const shadowsEnabled = shadowPreference && !performanceMode;
 
   const [dataProgress, setDataProgress] = useState(0);
   const [loadProgress, setLoadProgress] = useState(0);
@@ -152,7 +155,8 @@ export default function CampusMapShell() {
   const [savedIds, setSavedIds] = useStoredValue<string[]>(SAVED_KEY, EMPTY_IDS);
   const [onboardingSeen, setOnboardingSeen] = useStoredValue<boolean>(ONBOARDING_KEY, false);
   const [textScale, setTextScale] = useStoredValue<TextScale>(TEXT_SCALE_KEY, "normal");
-  const [qualityPreference, setQualityPreference] = useStoredValue<QualityPreference>(GRAPHICS_QUALITY_KEY, "auto");
+  const [savedQuality, setQualityPreference] = useStoredValue<QualityPreference>(GRAPHICS_QUALITY_KEY, "auto");
+  const qualityPreference = performanceMode ? "low" : savedQuality;
   const { profile: renderProfile } = useRenderProfile(qualityPreference);
 
   // Geolocation ("you are here")
@@ -185,6 +189,7 @@ export default function CampusMapShell() {
 
   const handleNavHoldStart = useCallback((field: ContinuousNavField, value: number) => {
     navInputRef.current[field] = value;
+    navInputRef.current.requestFrame();
   }, []);
   const handleNavHoldEnd = useCallback((field: ContinuousNavField, value: number) => {
     if (navInputRef.current[field] === value) {
@@ -200,9 +205,11 @@ export default function CampusMapShell() {
   }, []);
   const handleNavStepZoom = useCallback((delta: number) => {
     navInputRef.current.stepZoomTotal += delta;
+    navInputRef.current.requestFrame();
   }, []);
   const handleNavAlignNorth = useCallback(() => {
     navInputRef.current.alignNorthNonce += 1;
+    navInputRef.current.requestFrame();
   }, []);
 
   /* ------------------------------------------------------------------ */
@@ -849,6 +856,8 @@ export default function CampusMapShell() {
       shadowsEnabled={shadowsEnabled}
       qualityPreference={qualityPreference}
       activeQualityTier={renderProfile.tier}
+      performanceMode={performanceMode}
+      onTogglePerformance={setPerformanceMode}
       textScale={textScale}
       onSelectPreset={handleSelectPreset}
       onChangeMinutes={handleChangeMinutes}
@@ -890,6 +899,7 @@ export default function CampusMapShell() {
         fogEnabled={fogEnabled}
         shadowsEnabled={shadowsEnabled}
         qualityPreference={qualityPreference}
+        performanceMode={performanceMode}
         selectedId={canvasSelectedId}
         hoveredId={hoveredId}
         debugMode={debugMode}

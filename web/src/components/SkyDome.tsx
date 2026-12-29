@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { ambientUniforms } from "@/lib/ambient";
+import { supportsHalfFloatTargets } from "@/lib/deviceProfile";
 
 interface SkyDomeProps {
   horizonColor: string;
@@ -158,6 +159,7 @@ export default function SkyDome({
   const get = useThree((state) => state.get);
   const dome = useMemo(() => makeSkyMaterial(false), []);
   const probe = useMemo(() => {
+    if (!supportsHalfFloatTargets(gl)) return null;
     const pmrem = new THREE.PMREMGenerator(gl);
     const world = new THREE.Scene();
     const material = makeSkyMaterial(true);
@@ -169,6 +171,7 @@ export default function SkyDome({
   useEffect(() => () => dome.dispose(), [dome]);
   useEffect(
     () => () => {
+      if (!probe) return;
       probe.pmrem.dispose();
       probe.material.dispose();
       probe.sphere.dispose();
@@ -177,7 +180,8 @@ export default function SkyDome({
   );
 
   useEffect(() => {
-    for (const material of [dome, probe.material]) {
+    for (const material of [dome, probe?.material]) {
+      if (!material) continue;
       const u = material.uniforms;
       u.uHorizon.value.set(horizonColor);
       u.uTop.value.set(topColor);
@@ -193,6 +197,8 @@ export default function SkyDome({
 
   // relight the campus from the sky whenever the time of day changes (skipped on low tier to avoid PMREM cost)
   useEffect(() => {
+    get().invalidate();
+    if (!probe) return;
     const scene = get().scene;
     if (simple) {
       scene.environment = null;

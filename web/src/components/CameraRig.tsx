@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ComponentRef, type RefObject } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { useIsMobile } from "@/lib/ui";
@@ -93,6 +93,8 @@ export default function CameraRig({
 }: CameraRigProps) {
   const controlsRef = useRef<OrbitControlsHandle | null>(null);
   const isPhone = useIsMobile();
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => navInputRef?.current.connect(invalidate), [invalidate, navInputRef]);
   const maxDistance = isPhone ? MAX_DISTANCE_PHONE : MAX_DISTANCE;
 
   const goalPosRef = useRef<THREE.Vector3 | null>(null);
@@ -436,6 +438,7 @@ export default function CameraRig({
           e.preventDefault();
         }
         keysRef.current.add(e.code);
+        invalidate();
         syncShiftDragMode(e.shiftKey);
       }
     };
@@ -460,7 +463,15 @@ export default function CameraRig({
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
     };
-  }, []);
+  }, [invalidate]);
+
+  // Flight goals are refs, so the first eased frame needs an explicit wake-up.
+  useEffect(() => {
+    if (isFlyingRef.current) invalidate();
+  }, [
+    invalidate, selectedBuilding, focusNonce, activeRoute, routeFocusNonce, activeTourStop,
+    tourBuilding, tourFocusNonce, customFocusTarget, resetToken, topDownNonce, terrainBounds,
+  ]);
 
   useFrame((state, delta) => {
     const controls = controlsRef.current;
@@ -468,7 +479,8 @@ export default function CameraRig({
       return;
     }
     const cam = state.camera;
-    const dt = Math.min(delta, 0.08);
+    // After an idle interval delta includes the entire pause. Avoid a jump on the first keypress.
+    const dt = delta > 0.2 ? 1 / 60 : Math.min(delta, 0.08);
     const nav = navInputRef?.current;
 
     // 1. Align North request from compass click
@@ -606,6 +618,10 @@ export default function CameraRig({
       flightRef.current = null;
     }
 
+    if (isFlyingRef.current || panFwd || panRight || rotLeft || zoomIn) {
+      state.invalidate();
+    }
+
     // Keep pan target within campus bounds and above terrain datum
     controls.target.x = THREE.MathUtils.clamp(
       controls.target.x,
@@ -647,7 +663,7 @@ export default function CameraRig({
         compassNeedleRef.current.style.transform = `rotate(${-deg.toFixed(1)}deg)`;
       }
     }
-  });
+  }, -0.5); // After OrbitControls, before shadows, labels and route markers.
 
   return (
     <OrbitControls
