@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { HelpCircle, Info, Moon, Sun, Sunrise, Sunset, Type } from "lucide-react";
 import type { QualityPreference, QualityTier } from "@/lib/deviceProfile";
 import { TIME_PRESETS, formatIstMinutes, type SolarLightingState, type TimePreset } from "@/lib/solar";
@@ -16,6 +17,8 @@ interface SettingsMenuProps {
   shadowsEnabled: boolean;
   qualityPreference: QualityPreference;
   activeQualityTier: QualityTier;
+  performanceMode: boolean;
+  onTogglePerformance: (enabled: boolean) => void;
   textScale: TextScale;
   onSelectPreset: (preset: Exclude<TimePreset, "custom">) => void;
   onChangeMinutes: (minutes: number) => void;
@@ -43,23 +46,38 @@ const TIER_LABEL: Record<QualityTier, string> = {
 function Switch({
   label,
   checked,
+  disabled = false,
+  description,
   isNight,
   onChange,
 }: {
   label: string;
   checked: boolean;
+  disabled?: boolean;
+  description?: string;
   isNight: boolean;
   onChange: (v: boolean) => void;
 }) {
+  const noteId = useId();
   return (
     <button
       type="button"
       role="switch"
+      aria-label={label}
       aria-checked={checked}
+      aria-describedby={description ? noteId : undefined}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`hover-glow-soft flex min-h-11 w-full items-center justify-between rounded-xl px-2 text-sm font-medium ${FOCUS_RING}`}
+      className={`hover-glow-soft flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-2 text-left text-sm font-medium disabled:opacity-50 ${FOCUS_RING}`}
     >
-      <span>{label}</span>
+      <span>
+        {label}
+        {description && (
+          <span id={noteId} className={`mt-0.5 block text-xs font-normal ${mutedText(isNight)}`}>
+            {description}
+          </span>
+        )}
+      </span>
       <span
         className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors duration-300 ${
           checked ? "bg-brand" : isNight ? "bg-slate-600" : "bg-slate-300"
@@ -85,6 +103,8 @@ export default function SettingsMenu({
   shadowsEnabled,
   qualityPreference,
   activeQualityTier,
+  performanceMode,
+  onTogglePerformance,
   textScale,
   onSelectPreset,
   onChangeMinutes,
@@ -121,9 +141,10 @@ export default function SettingsMenu({
               key={opt.id}
               type="button"
               role="radio"
+              disabled={performanceMode}
               aria-checked={qualityPreference === opt.id}
               onClick={() => onQualityPreference(opt.id)}
-              className={`min-h-10 rounded-lg text-[0.8125rem] font-medium ${FOCUS_RING} ${
+              className={`min-h-10 rounded-lg text-[0.8125rem] font-medium disabled:opacity-60 ${FOCUS_RING} ${
                 qualityPreference === opt.id ? "brand-fill text-white" : "hover-glow"
               }`}
             >
@@ -131,6 +152,13 @@ export default function SettingsMenu({
             </button>
           ))}
         </div>
+        <Switch
+          label="Performance mode"
+          description="Use Low graphics and pause animations and shadows. Turn off to restore your settings."
+          checked={performanceMode}
+          isNight={isNight}
+          onChange={onTogglePerformance}
+        />
       </section>
 
       <section aria-label="Time of day" className={`border-t pt-3 ${border}`}>
@@ -176,7 +204,7 @@ export default function SettingsMenu({
       <section aria-label="Atmosphere" className={`border-t pt-3 ${border}`}>
         <h3 className={heading}>Atmosphere</h3>
         <Switch label="Fog" checked={fogEnabled} isNight={isNight} onChange={onToggleFog} />
-        <Switch label="Shadows" checked={shadowsEnabled} isNight={isNight} onChange={onToggleShadows} />
+        <Switch label="Shadows" disabled={performanceMode} checked={shadowsEnabled} isNight={isNight} onChange={onToggleShadows} />
       </section>
 
       <section aria-label="Text size" className={`border-t pt-3 ${border}`}>

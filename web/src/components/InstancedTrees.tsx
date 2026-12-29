@@ -20,6 +20,7 @@ interface InstancedTreesProps {
   lush?: boolean;
   /** Low-power mode: omits outer hill scatter beyond campus bounds and swaps to Lambert foliage. */
   lowPower?: boolean;
+  moving?: boolean;
 }
 
 const CORE_CELL_M = 320;
@@ -592,6 +593,7 @@ export default function InstancedTrees({
   sway = false,
   lush = false,
   lowPower = false,
+  moving = false,
 }: InstancedTreesProps) {
   const handlesRef = useRef<Map<string, ChunkHandles>>(new Map());
   const shadowRefreshNeededRef = useRef(false);
@@ -701,7 +703,9 @@ export default function InstancedTrees({
       }
     }
 
-    if (shadowsChanged || shadowRefreshNeededRef.current) {
+    // Coalesce tree LOD shadow changes into the first settled frame.
+    if (shadowsChanged) shadowRefreshNeededRef.current = true;
+    if (!moving && shadowRefreshNeededRef.current) {
       shadowRefreshNeededRef.current = false;
       gl.shadowMap.needsUpdate = true;
     }

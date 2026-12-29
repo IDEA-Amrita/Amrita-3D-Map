@@ -22,12 +22,21 @@ export interface CameraNavInput {
   zoomDelta: number;
   stepZoomTotal: number;
   alignNorthNonce: number;
+  /** Wake the on-demand renderer when the controls outside Canvas change. */
+  requestFrame: () => void;
+  connect: (invalidate: () => void) => () => void;
 }
 
 export type ContinuousNavField = "panForward" | "panRight" | "rotateLeft" | "zoomDelta";
 
 export function createCameraNavInput(): CameraNavInput {
+  let render: (() => void) | undefined;
   return {
+    requestFrame: () => render?.(),
+    connect(invalidate) {
+      render = invalidate;
+      return () => { render = undefined; };
+    },
     panForward: 0,
     panRight: 0,
     rotateLeft: 0,

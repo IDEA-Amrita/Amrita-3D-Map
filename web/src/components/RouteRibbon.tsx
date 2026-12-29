@@ -13,6 +13,7 @@ import type { RouteResult } from "@/types/campus";
 
 interface RouteRibbonProps {
   route: RouteResult;
+  animate: boolean;
 }
 
 const ROUTE_Y_OFFSET = 0.6;
@@ -179,7 +180,7 @@ function metresPerPixel(state: RootState, point: THREE.Vector3): number {
 
 const FLAT = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false } as const;
 
-export default function RouteRibbon({ route }: RouteRibbonProps) {
+export default function RouteRibbon({ route, animate }: RouteRibbonProps) {
   const linesRef = useRef<THREE.Group>(null);
   const arrowsRef = useRef<THREE.InstancedMesh>(null);
   const startRef = useRef<THREE.Group>(null);
@@ -187,7 +188,13 @@ export default function RouteRibbon({ route }: RouteRibbonProps) {
   const ringRef = useRef<THREE.Mesh>(null);
   const drawStartRef = useRef<number | null>(null);
   const phaseRef = useRef(0);
-  const scratch = useRef({ object: new THREE.Object3D(), turn: new THREE.Quaternion(), view: new THREE.Vector3() });
+  const scratch = useMemo(() => ({
+    object: new THREE.Object3D(),
+    turn: new THREE.Quaternion(),
+    view: new THREE.Vector3(),
+    at: new THREE.Vector3(),
+    ahead: new THREE.Vector3(),
+  }), []);
 
   const built = useMemo(() => {
     const points: THREE.Vector3[] = [];
@@ -205,7 +212,10 @@ export default function RouteRibbon({ route }: RouteRibbonProps) {
     const length = curve.getLength();
     const count = THREE.MathUtils.clamp(Math.ceil(length / SAMPLE_M), 32, 2000);
     const samples = curve.getSpacedPoints(count);
-    return { curve, length, start: samples[0], end: samples[samples.length - 1], geometry: stripGeometry(samples) };
+    return {
+      samples, length, middle: curve.getPointAt(0.5),
+      start: samples[0], end: samples[count], geometry: stripGeometry(samples),
+    };
   }, [route]);
 
   const look = useMemo(
@@ -244,7 +254,7 @@ export default function RouteRibbon({ route }: RouteRibbonProps) {
     if (!built || !lines || !arrows || !startRef.current || !endRef.current || !ringRef.current) {
       return;
     }
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = !animate;
     const elapsed = state.clock.elapsedTime;
     const camera = state.camera;
 
@@ -259,9 +269,9 @@ export default function RouteRibbon({ route }: RouteRibbonProps) {
     }
 
     // Arrows: the gap follows the zoom in doubling steps, so they do not crawl while zooming.
-    const { object, turn, view } = scratch.current;
+    const { object, turn, view, at, ahead } = scratch;
     camera.getWorldDirection(view);
-    const middle = built.curve.getPointAt(0.5);
+    const { middle, samples } = built;
     const reach = view.y < -0.05 ? (middle.y - camera.position.y) / view.y : camera.position.distanceTo(middle);
     const looking = view.multiplyScalar(reach).add(camera.position);
     const gap = 2 ** Math.round(Math.log2(Math.max(1, metresPerPixel(state, looking) * ARROW_GAP_PX)));
@@ -273,14 +283,17 @@ export default function RouteRibbon({ route }: RouteRibbonProps) {
       if (along > drawn) {
         break;
       }
-      const at = built.curve.getPointAt(along);
-      const ahead = built.curve.getTangentAt(along).add(at);
+      // Reuse the evenly spaced ribbon vertices instead of resampling the spline per arrow.
+      const index = along * (samples.length - 1);
+      const segment = Math.min(samples.length - 2, Math.floor(index));
+      const a = samples[segment], b = samples[segment + 1];
+      at.lerpVectors(a, b, index - segment);
       if (view.copy(at).applyMatrix4(camera.matrixWorldInverse).z > -3) {
         continue;
       }
       const scale = metresPerPixel(state, at) * ARROW_PX;
       // face the camera, turned to the way the route runs on screen
-      ahead.project(camera);
+      ahead.subVectors(b, a).normalize().add(at).project(camera);
       view.copy(at).project(camera);
       const angle = Math.atan2((ahead.y - view.y) * state.size.height, (ahead.x - view.x) * state.size.width);
       object.position.copy(at);

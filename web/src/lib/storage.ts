@@ -85,6 +85,7 @@ export const TIME_PRESET_KEY = "timePreset";
 export const IST_MINUTES_KEY = "istMinutes";
 export const FOG_ENABLED_KEY = "fogEnabled";
 export const SHADOWS_ENABLED_KEY = "shadowsEnabled";
+export const PERFORMANCE_MODE_KEY = "performanceMode";
 
 export const MAX_RECENT = 6;
 

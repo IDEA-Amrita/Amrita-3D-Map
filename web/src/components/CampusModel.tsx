@@ -1,10 +1,11 @@
 "use client";
 
-import { memo, useEffect, useMemo, useRef } from "react";
-import type { ThreeEvent } from "@react-three/fiber";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import ScreenLabel from "./ScreenLabel";
 import * as THREE from "three";
+import { batchStaticMeshes } from "@/lib/batchStaticMeshes";
 import { detailSurfaces } from "@/lib/surfaces";
 import { pavingShader, terrainShader } from "@/lib/ground";
 import { waterShader } from "@/lib/water";
@@ -200,7 +201,9 @@ function CampusModel({
   onTraceHover,
   onReady,
 }: CampusModelProps) {
+  const invalidate = useThree((state) => state.invalidate);
   const { scene } = useGLTF(MODEL_PATH, DRACO_PATH);
+  const multiDraw = useThree((state) => state.gl.extensions.has("WEBGL_multi_draw"));
   const recordsByIdRef = useRef<Map<string, MaterialRecord[]>>(new Map());
   const debugModeRef = useRef(debugMode);
   const prevStyleRef = useRef<{
@@ -283,8 +286,10 @@ function CampusModel({
     [inspectables],
   );
 
-  // Clone building materials once, configure shadows, and build spatial raycast grids
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Without multi-draw the renderer already draws each mesh separately. Keep the
+    // original hierarchy for the inspector, where names and face indices matter.
+    const restoreBatches = multiDraw && !debugMode ? batchStaticMeshes(scene) : undefined;
     const recordsMap = new Map<string, MaterialRecord[]>();
     const restoreRaycasts: Array<{
       mesh: THREE.Mesh;
@@ -297,6 +302,8 @@ function CampusModel({
         return;
       }
 
+      // Three's raycaster still visits hidden source meshes. Preserve their grid
+      // tests and decoration filters, but don't build another grid for the batch.
       if (obj.name.startsWith("STATIC_WindowGlass")) {
         obj.castShadow = false;
         obj.receiveShadow = false;
@@ -316,7 +323,7 @@ function CampusModel({
 
       const isDecorative = /^(ROADS_|GROUND_|SITE_|WATER_|TREES_|STATIC_HeroAccents)/.test(obj.name);
       const origRaycast = obj.raycast;
-      const accelRaycast = buildGridRaycast(obj);
+      const accelRaycast = obj instanceof THREE.BatchedMesh ? NOOP_RAYCAST : buildGridRaycast(obj);
       restoreRaycasts.push({ mesh: obj, prevRaycast: origRaycast });
       obj.raycast = isDecorative
         ? function debugOnlyRaycast(
@@ -329,6 +336,8 @@ function CampusModel({
             }
           }
         : accelRaycast;
+
+      if (!obj.visible) return;
 
       if (obj.name.startsWith("STATIC_Buildings")) {
         obj.castShadow = true;
@@ -429,10 +438,11 @@ function CampusModel({
       for (const rc of restoreRaycasts) {
         rc.mesh.raycast = rc.prevRaycast;
       }
+      restoreBatches?.();
       recordsMap.clear();
       document.body.style.cursor = "auto";
     };
-  }, [scene, buildingByMesh, hoverGroupCanonical, onReady]);
+  }, [scene, buildingByMesh, hoverGroupCanonical, onReady, debugMode, multiDraw]);
 
   useEffect(() => {
     debugModeRef.current = debugMode;
@@ -440,6 +450,8 @@ function CampusModel({
 
   // Apply hover, selection, category filter, bridge/ghost debug highlights, and nocturnal window/facade glow
   useEffect(() => {
+    // Imperative material edits don't trigger a frame on their own.
+    invalidate();
     const ghosted = debugMode && ghostBuildings;
     const prev = prevStyleRef.current;
     const fullSync =
@@ -603,6 +615,7 @@ function CampusModel({
       initialized: true,
     };
   }, [
+    invalidate,
     selectedId,
     hoveredId,
     activeCategory,

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { supportsHalfFloatTargets } from "@/lib/deviceProfile";
 
 /**
  * The finishing passes for strong devices: ambient occlusion (soft shade in corners and under eaves), a glow round
@@ -91,6 +92,29 @@ const DOWN = /* glsl */ `
   }
 `;
 
+// Keep the same tone mapping and colour during motion, without the occlusion and bloom passes.
+const GRADE = /* glsl */ `
+    gl_FragColor = vec4(color, 1.0);
+    #include <tonemapping_fragment>
+    vec3 c = gl_FragColor.rgb;
+    float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = mix(vec3(grey), c, 1.10);
+    c = mix(c, c * c * (3.0 - 2.0 * c), 0.16); // a touch of contrast
+    vec2 off = (vUv - 0.5) * vec2(1.15, 1.0);
+    c *= 1.0 - 0.20 * smoothstep(0.16, 0.62, dot(off, off));
+    gl_FragColor.rgb = clamp(c, 0.0, 1.0);
+    #include <colorspace_fragment>
+`;
+
+const MOTION = /* glsl */ `
+  uniform sampler2D tColor;
+  varying vec2 vUv;
+  void main() {
+    vec3 color = texture2D(tColor, vUv).rgb;
+    ${GRADE}
+  }
+`;
+
 const COMPOSITE = /* glsl */ `
   ${DEPTH}
   uniform sampler2D tColor;
@@ -123,16 +147,7 @@ const COMPOSITE = /* glsl */ `
     color += (texture2D(tBloom0, vUv).rgb * 0.65 + texture2D(tBloom1, vUv).rgb * 0.9
       + texture2D(tBloom2, vUv).rgb * 1.15) * uBloom;
 
-    gl_FragColor = vec4(color, 1.0);
-    #include <tonemapping_fragment>
-    vec3 c = gl_FragColor.rgb;
-    float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c = mix(vec3(grey), c, 1.10);
-    c = mix(c, c * c * (3.0 - 2.0 * c), 0.16); // a touch of contrast
-    vec2 off = (vUv - 0.5) * vec2(1.15, 1.0);
-    c *= 1.0 - 0.20 * smoothstep(0.16, 0.62, dot(off, off));
-    gl_FragColor.rgb = clamp(c, 0.0, 1.0);
-    #include <colorspace_fragment>
+    ${GRADE}
   }
 `;
 
@@ -142,6 +157,9 @@ function pass(fragmentShader: string, uniforms: Record<string, THREE.IUniform>):
 
 function makePipeline() {
   const colorOptions = { type: THREE.HalfFloatType, depthBuffer: false } as const;
+  // A separate motion target avoids resizing the full pipeline on every drag.
+  const motionTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  const motion = pass(MOTION, { tColor: { value: motionTarget.texture } });
   // Avoid MSAA renderbuffer + DepthTexture: ANGLE D3D11 depth resolve via blitFramebuffer stalls laptop GPUs.
   const sceneTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   sceneTarget.depthTexture = new THREE.DepthTexture(1, 1);
@@ -178,8 +196,17 @@ function makePipeline() {
   let height = 0;
 
   return {
-    render(gl: THREE.WebGLRenderer, scene: THREE.Scene, view: THREE.PerspectiveCamera, nightFactor: number) {
+    render(gl: THREE.WebGLRenderer, scene: THREE.Scene, view: THREE.PerspectiveCamera, nightFactor: number, lightweight: boolean) {
       gl.getDrawingBufferSize(size);
+      if (lightweight) {
+        motionTarget.setSize(size.x, size.y);
+        gl.setRenderTarget(motionTarget);
+        gl.render(scene, view);
+        quad.material = motion;
+        gl.setRenderTarget(null);
+        gl.render(stage, camera);
+        return;
+      }
       if (size.x !== width || size.y !== height) {
         width = size.x;
         height = size.y;
@@ -218,19 +245,29 @@ function makePipeline() {
     },
     dispose() {
       sceneTarget.depthTexture?.dispose();
-      [sceneTarget, occlusionTarget, ...bloomTargets].forEach((t) => t.dispose());
-      [occlusion, bright, down, composite].forEach((m) => m.dispose());
+      [sceneTarget, motionTarget, occlusionTarget, ...bloomTargets].forEach((t) => t.dispose());
+      [occlusion, bright, down, composite, motion].forEach((m) => m.dispose());
       geometry.dispose();
     },
   };
 }
 
-export default function PostEffects({ nightFactor }: { nightFactor: number }) {
+interface PostEffectsProps {
+  nightFactor: number;
+  lightweight: boolean;
+}
+
+export default function PostEffects(props: PostEffectsProps) {
+  const supported = useThree(({ gl }) => supportsHalfFloatTargets(gl));
+  return supported ? <EffectsRenderer {...props} /> : null;
+}
+
+function EffectsRenderer({ nightFactor, lightweight }: PostEffectsProps) {
   const pipeline = useMemo(() => makePipeline(), []);
   useEffect(() => () => pipeline.dispose(), [pipeline]);
   // a priority above zero tells the canvas that drawing the frame is now our job
   useFrame((state) => {
-    pipeline.render(state.gl, state.scene, state.camera as THREE.PerspectiveCamera, nightFactor);
+    pipeline.render(state.gl, state.scene, state.camera as THREE.PerspectiveCamera, nightFactor, lightweight);
   }, 1);
   return null;
 }

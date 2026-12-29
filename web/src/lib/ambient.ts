@@ -53,8 +53,10 @@ export function cloudShadowShader(shader: Shader): void {
     .replace(
       "#include <color_fragment>",
       `#include <color_fragment>
-      vec2 cloudUv = (vCloudPos + vec2(uAmbientTime * 7.0, uAmbientTime * 3.0)) / 190.0;
-      float cloud = cloudNoise(cloudUv) * 0.7 + cloudNoise(cloudUv * 2.3) * 0.3;
-      diffuseColor.rgb *= 1.0 - uCloudStrength * smoothstep(0.48, 0.72, cloud);`,
+      if (uCloudStrength > 0.0) {
+        vec2 cloudUv = (vCloudPos + vec2(uAmbientTime * 7.0, uAmbientTime * 3.0)) / 190.0;
+        float cloud = cloudNoise(cloudUv) * 0.7 + cloudNoise(cloudUv * 2.3) * 0.3;
+        diffuseColor.rgb *= 1.0 - uCloudStrength * smoothstep(0.48, 0.72, cloud);
+      }`,
     );
 }
