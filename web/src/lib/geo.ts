@@ -68,3 +68,10 @@ export function formatMeters(meters: number): string {
   }
   return `${Math.max(1, Math.round(meters))} m`;
 }
+
+/** Keep the same rounding as the map badges, but speak the unit in full. */
+export function walkingDistance(meters: number): string {
+  const [amount, unit] = formatMeters(meters).split(" ");
+  const value = Number(amount);
+  return `${value} ${unit === "km" ? "kilometer" : "meter"}${value === 1 ? "" : "s"}`;
+}

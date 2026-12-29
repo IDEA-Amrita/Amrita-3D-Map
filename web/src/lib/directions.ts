@@ -6,7 +6,7 @@
  */
 
 import type { BuildingMeta, RouteResult, WalkGraphNode } from "@/types/campus";
-import { formatMeters } from "./geo";
+import { formatMeters, walkingDistance } from "./geo";
 
 export type StepKind = "start" | "straight" | "slight-left" | "slight-right" | "left" | "right" | "sharp-left" | "sharp-right" | "arrive";
 
@@ -14,7 +14,7 @@ export interface DirectionStep {
   kind: StepKind;
   text: string;
   distanceM: number; // distance walked after this instruction (0 for arrive)
-  passing?: string; // optional "passing X on your left" clause for long runs
+  passing?: string; // optional "You’ll pass X on your left" clause for long runs
 }
 
 type P = [number, number]; // (x, z)
@@ -146,7 +146,7 @@ export function buildDirectionSteps(
   const firstDir = legDir(0);
   steps.push({
     kind: "start",
-    text: `Leave ${fromLabel} heading ${compassWord(firstDir[0], firstDir[1])}`,
+    text: `${fromLabel === "Your location" ? "Head" : `From ${fromLabel}, head`} ${compassWord(firstDir[0], firstDir[1])}`,
     distanceM: 0,
   });
 
@@ -165,7 +165,8 @@ export function buildDirectionSteps(
     }
     const d: P = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
     const cross = d[0] * (lm.center[2] - mid[1]) - d[1] * (lm.center[0] - mid[0]);
-    return `passing ${shortName(lm)} on your ${cross > 0 ? "right" : "left"}`;
+    const landmark = shortName(lm);
+    return `You’ll pass ${landmark === "Tennis Courts" ? "the tennis courts" : landmark} on your ${cross > 0 ? "right" : "left"}.`;
   };
 
   let runStart = 0;
@@ -195,7 +196,7 @@ export function buildDirectionSteps(
   steps[steps.length - 1].distanceM += runDist;
   steps[steps.length - 1].passing = passBy(runStart, pts.length - 1) || undefined;
 
-  steps.push({ kind: "arrive", text: `Arrive at ${toLabel}`, distanceM: 0 });
+  steps.push({ kind: "arrive", text: `You’ve reached ${toLabel}.`, distanceM: 0 });
 
   // Fold short jogs (< 18 m) into the following instruction so long routes stay readable.
   const merged: DirectionStep[] = [];
@@ -215,8 +216,8 @@ export function buildDirectionSteps(
     if (s.kind === "arrive" || s.distanceM <= 0) {
       return s;
     }
-    const walk = s.kind === "start" ? ` for ${formatMeters(s.distanceM)}` : ` and walk ${formatMeters(s.distanceM)}`;
-    return { ...s, text: `${s.text}${walk}${s.passing ? `, ${s.passing}` : ""}` };
+    const walk = s.kind === "start" ? "for" : "and walk";
+    return { ...s, text: `${s.text} ${walk} ${walkingDistance(s.distanceM)}.${s.passing ? ` ${s.passing}` : ""}` };
   });
 }
 

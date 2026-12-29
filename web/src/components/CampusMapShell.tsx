@@ -37,6 +37,7 @@ import OnboardingHints from "./OnboardingHints";
 import PointerEffects from "./PointerEffects";
 import Presence from "./Presence";
 import SearchBar from "./SearchBar";
+import VoiceSearch from "./VoiceSearch";
 import SettingsMenu, { type TextScale } from "./SettingsMenu";
 import Toast, { type ToastMessage } from "./Toast";
 import TourOverlay from "./TourOverlay";
@@ -106,6 +107,7 @@ export default function CampusMapShell() {
     nonce: number;
   } | null>(null);
 
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
   const [directionsOpen, setDirectionsOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -611,6 +613,7 @@ export default function CampusMapShell() {
         setFromId(MY_LOCATION_TOKEN);
       }
       setSelectedId(null);
+      setVoiceEnabled(false);
       setDirectionsOpen(true);
     },
     [fromId, myLocationBuilding],
@@ -850,6 +853,10 @@ export default function CampusMapShell() {
               toBuilding={toBuilding}
               route={activeRoute}
               steps={directionSteps}
+              voiceEnabled={voiceEnabled}
+              toggleVoice={() => setVoiceEnabled(v => !v)}
+              location={fromId === MY_LOCATION_TOKEN ? userLocation : null}
+              locating={fromId === MY_LOCATION_TOKEN && locateStatus === "locating"}
               isNight={isNight}
               geolocationSupported={locateStatus !== "denied" && locateStatus !== "outside" && locateStatus !== "unavailable"}
               onSelectFrom={(b) => setFromId(b?.id ?? null)}
@@ -894,6 +901,22 @@ export default function CampusMapShell() {
               onQueryChange={setSearchQuery}
               onCategoryChange={handleCategoryChange}
               onSelectBuilding={handleSelectBuilding}
+              voiceSearch={
+                <VoiceSearch
+                  buildings={buildings}
+                  gate={byId.get(MAIN_GATE_ID)}
+                  position={myLocationBuilding}
+                  locateStatus={locateStatus}
+                  onLocate={() => startLocate({ focus: false, asStart: false })}
+                  walk={(from, to) => walkGraph && adjacency ? findWalkingRoute(walkGraph, adjacency, from, to) : null}
+                  onRoute={(id, gps) => {
+                    openDirections(id);
+                    setVoiceEnabled(true);
+                    setFromId(gps ? MY_LOCATION_TOKEN : MAIN_GATE_ID);
+                    if (gps && !myLocationBuilding) startLocate({ focus: false, asStart: false });
+                  }}
+                />
+              }
               onOpenDirections={() => openDirections(selectedBuilding?.id ?? null)}
               onClearRecent={() => setRecentIds([])}
             />

@@ -13,6 +13,7 @@ import {
 } from "@/types/campus";
 
 interface SearchBarProps {
+  voiceSearch: React.ReactNode;
   buildings: BuildingMeta[];
   query: string;
   activeCategory: FilterCategory;
@@ -54,6 +55,7 @@ export default function SearchBar({
   onQueryChange,
   onCategoryChange,
   onSelectBuilding,
+  voiceSearch,
   onOpenDirections,
   onClearRecent,
 }: SearchBarProps) {
@@ -235,6 +237,7 @@ export default function SearchBar({
           )}
         </div>
 
+        {voiceSearch}
         <button
           type="button"
           aria-label="Open walking directions"

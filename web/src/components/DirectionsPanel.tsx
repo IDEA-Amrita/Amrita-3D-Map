@@ -25,7 +25,14 @@ import { FOCUS_RING, PANEL_CAP, PANEL_SHADOW, PRIMARY_BTN, mutedText, outlineBtn
 import { MY_LOCATION_TOKEN } from "@/lib/urlState";
 import { CATEGORY_META, type BuildingMeta, type RouteResult } from "@/types/campus";
 
+import VoiceGuide from "./VoiceGuide";
+import type { UserLocation3D } from "./UserLocationMarker";
+
 interface DirectionsPanelProps {
+  voiceEnabled: boolean;
+  toggleVoice: () => void;
+  location: UserLocation3D | null;
+  locating: boolean;
   buildings: BuildingMeta[];
   fromBuilding: BuildingMeta | null;
   toBuilding: BuildingMeta | null;
@@ -74,6 +81,7 @@ export default function DirectionsPanel({
   onFrameRoute,
   onShareRoute,
   onClearRoute,
+  voiceEnabled, toggleVoice, location, locating,
   onClose,
 }: DirectionsPanelProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -237,6 +245,11 @@ export default function DirectionsPanel({
           {renderField("to")}
         </div>
 
+        {locating && <p role="status" className="mt-2 text-sm">Finding your campus location…</p>}
+        {route && steps.length > 0 && !leaving && (
+          <VoiceGuide key={JSON.stringify([route.fromId, route.toId])} enabled={voiceEnabled}
+            toggle={toggleVoice} steps={steps} route={route} location={location} />
+        )}
         {route ? (
           <div className={`mt-3 flex min-h-0 flex-col border-t pt-3 ${border}`}>
             <div className="grid grid-cols-3 gap-2" aria-live="polite">
