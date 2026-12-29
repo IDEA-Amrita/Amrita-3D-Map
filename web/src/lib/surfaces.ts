@@ -9,6 +9,14 @@ import * as THREE from "three";
 
 export type SurfaceKind = "built" | "road" | "glass";
 
+const surfaceUniforms = {
+  uSurfaceDetail: { value: 1 },
+};
+
+export function setSurfaceDetailEnabled(enabled: boolean): void {
+  surfaceUniforms.uSurfaceDetail.value = enabled ? 1 : 0;
+}
+
 type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
 
 const HELPERS = /* glsl */ `
@@ -52,21 +60,25 @@ const BUILT = /* glsl */ `
     float shade = 1.0;
     if (panel) {
       // solar panels: cells, frames and a glassy face
-      float frame = max(surfLine(sp.x / 1.05, 0.04), surfLine(sp.z / 1.7, 0.03));
-      float cells = max(surfLine(sp.x / 0.175, 0.07), surfLine(sp.z / 0.17, 0.07));
+      float frame = mid > 0.01 ? max(surfLine(sp.x / 1.05, 0.04), surfLine(sp.z / 1.7, 0.03)) : 0.0;
+      float cells = fine > 0.01 ? max(surfLine(sp.x / 0.175, 0.07), surfLine(sp.z / 0.17, 0.07)) : 0.0;
       diffuseColor.rgb = mix(c * (1.0 - 0.25 * cells * fine), vec3(0.32, 0.35, 0.40), frame * mid);
       surfRough = mix(0.16, 0.5, frame * mid);
     } else if (red && up > 0.30 && up < 0.97) {
       // clay tiles in staggered courses down the slope
-      float row = sp.y / flatLen / 0.42;
-      float col = along / 0.30 + 0.5 * mod(floor(row), 2.0);
-      float tile = surfHash(vec2(floor(row), floor(col)));
-      float lap = smoothstep(0.55, 1.0, fract(row));
-      float barrel = abs(fract(col) - 0.5) * 2.0;
-      shade *= mix(0.88, (1.03 - 0.46 * lap - 0.24 * barrel * barrel) * (0.82 + 0.36 * tile), mid);
-      shade *= 0.86 + 0.22 * surfNoise(vec2(along, row * 0.4) * 0.45);
+      if (mid > 0.01) {
+        float row = sp.y / flatLen / 0.42;
+        float col = along / 0.30 + 0.5 * mod(floor(row), 2.0);
+        float tile = surfHash(vec2(floor(row), floor(col)));
+        float lap = smoothstep(0.55, 1.0, fract(row));
+        float barrel = abs(fract(col) - 0.5) * 2.0;
+        shade *= mix(0.88, (1.03 - 0.46 * lap - 0.24 * barrel * barrel) * (0.82 + 0.36 * tile), mid);
+        shade *= 0.86 + 0.22 * surfNoise(vec2(along, row * 0.4) * 0.45);
+      } else {
+        shade *= 0.88;
+      }
     } else if (up < 0.35) {
-      if (red) {
+      if (red && fine > 0.01) {
         // brickwork
         float course = sp.y / 0.22;
         float brick = along / 0.48 + 0.5 * mod(floor(course), 2.0);
@@ -75,19 +87,28 @@ const BUILT = /* glsl */ `
         diffuseColor.rgb = mix(c, c * 0.5 + 0.22, joint * fine * 0.65);
       }
       // plaster grain, patchy weathering and rain streaks
-      shade *= 1.0 + (surfNoise(vec2(along, sp.y) * 7.0) - 0.5) * 0.16 * fine;
+      if (fine > 0.01) {
+        shade *= 1.0 + (surfNoise(vec2(along, sp.y) * 7.0) - 0.5) * 0.16 * fine;
+      }
       shade *= 0.93 + 0.13 * surfNoise(vec2(along, sp.y) * 0.23);
       float streak = smoothstep(0.52, 0.85, surfNoise(vec2(along * 1.9, sp.y * 0.13))) * smoothstep(0.25, 0.6, lum);
       shade *= 1.0 - 0.13 * streak * (0.4 + 0.6 * mid);
     } else if (c.g > c.r * 1.25 && c.g > c.b * 1.25) {
       // lawns: tufts and blades
-      shade *= 1.0 + (surfNoise(sp.xz / 1.3) - 0.5) * 0.30 * mid + (surfNoise(sp.xz * 5.0) - 0.5) * 0.45 * fine;
+      if (mid > 0.01) {
+        shade *= 1.0 + (surfNoise(sp.xz / 1.3) - 0.5) * 0.30 * mid + (fine > 0.01 ? (surfNoise(sp.xz * 5.0) - 0.5) * 0.45 * fine : 0.0);
+      }
     } else {
       // roofs, decks and yards: stains, grit and expansion joints (only on grey and cream, not on courts or earth)
       float paved = step(0.2, lum) * step(max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)), 0.2 * c.r + 0.02);
-      shade *= 0.88 + 0.22 * surfNoise(sp.xz / 4.3) + (surfNoise(sp.xz / 0.9) - 0.5) * 0.10 * mid;
-      shade *= 1.0 + (surfNoise(sp.xz * 8.0) - 0.5) * 0.18 * fine;
-      shade *= 1.0 - 0.16 * max(surfLine(sp.x / 3.2, 0.014), surfLine(sp.z / 3.2, 0.014)) * mid * paved;
+      shade *= 0.88 + 0.22 * surfNoise(sp.xz / 4.3);
+      if (mid > 0.01) {
+        shade += (surfNoise(sp.xz / 0.9) - 0.5) * 0.10 * mid;
+        shade *= 1.0 - 0.16 * max(surfLine(sp.x / 3.2, 0.014), surfLine(sp.z / 3.2, 0.014)) * mid * paved;
+      }
+      if (fine > 0.01) {
+        shade *= 1.0 + (surfNoise(sp.xz * 8.0) - 0.5) * 0.18 * fine;
+      }
     }
     diffuseColor.rgb *= shade;
   }
@@ -97,8 +118,12 @@ const ROAD = /* glsl */ `
   {
     float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
     float shade = 0.90 + 0.20 * surfNoise(sp.xz / 5.0);
-    shade *= 1.0 + (surfNoise(sp.xz * 9.0) - 0.5) * 0.42 * fine * step(lum, 0.2);
-    shade *= 1.0 + (surfNoise(sp.xz / 0.7) - 0.5) * 0.16 * mid;
+    if (fine > 0.01) {
+      shade *= 1.0 + (surfNoise(sp.xz * 9.0) - 0.5) * 0.42 * fine * step(lum, 0.2);
+    }
+    if (mid > 0.01) {
+      shade *= 1.0 + (surfNoise(sp.xz / 0.7) - 0.5) * 0.16 * mid;
+    }
     diffuseColor.rgb *= shade;
   }
 `;
@@ -113,6 +138,7 @@ const GLASS = /* glsl */ `
 const BODY: Record<SurfaceKind, string> = { built: BUILT, road: ROAD, glass: GLASS };
 
 function inject(shader: Shader, kind: SurfaceKind): void {
+  shader.uniforms.uSurfaceDetail = surfaceUniforms.uSurfaceDetail;
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", "#include <common>\nvarying vec3 vSurfPos;\nvarying vec3 vSurfNormal;")
     .replace(
@@ -122,8 +148,11 @@ function inject(shader: Shader, kind: SurfaceKind): void {
       vSurfNormal = mat3(modelMatrix) * objectNormal;`,
     );
   shader.fragmentShader = shader.fragmentShader
-    .replace("#include <common>", `#include <common>\n${HELPERS}`)
-    .replace("#include <color_fragment>", `#include <color_fragment>\n${FRAME}\n${BODY[kind]}`)
+    .replace("#include <common>", `#include <common>\nuniform float uSurfaceDetail;\n${HELPERS}`)
+    .replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>\nfloat surfRough = -1.0;\nfloat room = 0.5;\nif (uSurfaceDetail > 0.5) {\n${FRAME.replace("float surfRough = -1.0;", "")}\n${BODY[kind].replace("float room =", "room =")}\n}`,
+    )
     .replace(
       "#include <roughnessmap_fragment>",
       "#include <roughnessmap_fragment>\nif (surfRough >= 0.0) roughnessFactor = surfRough;",

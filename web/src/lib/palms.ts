@@ -133,46 +133,58 @@ function ringOfFronds(count: number, offset: number, shape: Omit<Frond, "angle">
   }));
 }
 
-/** Leaning coconut palm, about 8 m, with coconuts under the crown. */
-export function buildCoconutPalm(full: boolean): PalmGeometry {
+export type PalmDetail = "full" | "medium" | "far";
+
+/** Leaning coconut palm, about 8 m, with coconuts under the crown on close/medium detail. */
+export function buildCoconutPalm(detail: PalmDetail | boolean): PalmGeometry {
+  const mode: PalmDetail = typeof detail === "boolean" ? (detail ? "full" : "medium") : detail;
+  const full = mode === "full";
+  const far = mode === "far";
   const top: Vec = [0.75, 7.9, 0];
   const stem = buildStem(
     [[0, 0, 0], [0.06, 2.6, 0], [0.3, 5.4, 0], top],
-    full ? 7 : 5,
-    full ? 11 : 8,
+    full ? 7 : far ? 3 : 5,
+    full ? 11 : far ? 2 : 8,
     (t) => (t < 0.08 ? 0.36 - t * 1.1 : 0.27 - 0.11 * t),
     (ring) => (ring % 2 ? "#8A6E4E" : "#A2855F"),
   );
-  const nuts = coconuts(top);
+  const nuts = far ? [] : coconuts(top);
   const trunk = mergeGeometries([stem, ...nuts], false);
   [stem, ...nuts].forEach((g) => g.dispose());
-  const fronds = [
-    ...ringOfFronds(full ? 4 : 3, 0.3, { length: 2.7, rise: 3.0, droop: 1.5, width: 0.55, tint: YOUNG }),
-    ...ringOfFronds(full ? 6 : 4, 0.9, { length: 3.9, rise: 2.3, droop: 3.0, width: 0.75, tint: GREEN }),
-    ...ringOfFronds(full ? 4 : 3, 0.1, { length: 3.3, rise: 0.6, droop: 2.9, width: 0.62, tint: OLD }),
-  ];
-  return { trunk, crown: buildCrown(top, fronds, full ? 9 : 6) };
+  const fronds = far
+    ? ringOfFronds(4, 0.4, { length: 3.7, rise: 2.3, droop: 2.9, width: 0.92, tint: GREEN })
+    : [
+        ...ringOfFronds(full ? 4 : 3, 0.3, { length: 2.7, rise: 3.0, droop: 1.5, width: 0.55, tint: YOUNG }),
+        ...ringOfFronds(full ? 6 : 4, 0.9, { length: 3.9, rise: 2.3, droop: 3.0, width: 0.75, tint: GREEN }),
+        ...ringOfFronds(full ? 4 : 3, 0.1, { length: 3.3, rise: 0.6, droop: 2.9, width: 0.62, tint: OLD }),
+      ];
+  return { trunk, crown: buildCrown(top, fronds, full ? 9 : far ? 2 : 6) };
 }
 
 /** Straight royal palm with a smooth pale trunk and a green crownshaft, as lines the AB-1 avenue. */
-export function buildRoyalPalm(full: boolean): PalmGeometry {
+export function buildRoyalPalm(detail: PalmDetail | boolean): PalmGeometry {
+  const mode: PalmDetail = typeof detail === "boolean" ? (detail ? "full" : "medium") : detail;
+  const full = mode === "full";
+  const far = mode === "far";
   const neck: Vec = [0, 7.8, 0];
   const top: Vec = [0, 9.3, 0];
-  const sides = full ? 8 : 6;
+  const sides = full ? 8 : far ? 3 : 6;
   const stem = buildStem(
     [[0, 0, 0], [0, 3.9, 0], neck],
     sides,
-    full ? 9 : 6,
+    full ? 9 : far ? 2 : 6,
     (t) => 0.3 + 0.1 * Math.sin(Math.PI * Math.min(1, t * 1.5)) - 0.08 * t,
     (ring) => (ring % 2 ? "#B7B2A8" : "#C4BFB4"),
   );
-  const shaft = buildStem([neck, [0, 8.6, 0], top], sides, 3, (t) => 0.25 - 0.13 * t, () => "#6E9E3C");
+  const shaft = buildStem([neck, [0, 8.6, 0], top], sides, far ? 1 : 3, (t) => 0.25 - 0.13 * t, () => "#6E9E3C");
   const trunk = mergeGeometries([stem, shaft], false);
   stem.dispose();
   shaft.dispose();
-  const fronds = [
-    ...ringOfFronds(full ? 4 : 3, 0.5, { length: 2.9, rise: 2.8, droop: 1.4, width: 0.6, tint: YOUNG }),
-    ...ringOfFronds(full ? 8 : 6, 0.0, { length: 3.8, rise: 2.0, droop: 3.3, width: 0.8, tint: GREEN }),
-  ];
-  return { trunk, crown: buildCrown(top, fronds, full ? 9 : 6) };
+  const fronds = far
+    ? ringOfFronds(4, 0.2, { length: 3.7, rise: 2.2, droop: 3.0, width: 0.95, tint: GREEN })
+    : [
+        ...ringOfFronds(full ? 4 : 3, 0.5, { length: 2.9, rise: 2.8, droop: 1.4, width: 0.6, tint: YOUNG }),
+        ...ringOfFronds(full ? 8 : 6, 0.0, { length: 3.8, rise: 2.0, droop: 3.3, width: 0.8, tint: GREEN }),
+      ];
+  return { trunk, crown: buildCrown(top, fronds, full ? 9 : far ? 2 : 6) };
 }

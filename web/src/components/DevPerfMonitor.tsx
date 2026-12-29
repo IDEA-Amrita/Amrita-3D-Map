@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { useFrame } from "@react-three/fiber";
+import { useDetectedGpuLabel, useRenderProfile, type QualityPreference } from "@/lib/deviceProfile";
 
 export interface DevPerfStats {
   fps: number;
@@ -12,11 +13,20 @@ export interface DevPerfStats {
 
 const TRIANGLE_BUDGET = 240_000;
 
-export function DevPerfProbe({
-  onStats,
-}: {
-  onStats: (stats: DevPerfStats) => void;
-}) {
+let latestStats: DevPerfStats | null = null;
+const listeners = new Set<() => void>();
+
+function publishDevStats(stats: DevPerfStats): void {
+  latestStats = stats;
+  listeners.forEach((l) => l());
+}
+
+function subscribeDevStats(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function DevPerfProbe() {
   const framesRef = useRef(0);
   const lastSampleRef = useRef(0);
 
@@ -33,7 +43,7 @@ export function DevPerfProbe({
       const fps = Math.round((framesRef.current * 1000) / elapsed);
       const { triangles, calls } = state.gl.info.render;
       const { geometries } = state.gl.info.memory;
-      onStats({ fps, triangles, calls, geometries });
+      publishDevStats({ fps, triangles, calls, geometries });
       framesRef.current = 0;
       lastSampleRef.current = now;
     }
@@ -43,18 +53,28 @@ export function DevPerfProbe({
 }
 
 export function DevPerfBadge({
-  stats,
   isNight,
+  qualityPreference = "auto",
 }: {
-  stats: DevPerfStats;
   isNight: boolean;
+  qualityPreference?: QualityPreference;
 }) {
+  const stats = useSyncExternalStore(
+    subscribeDevStats,
+    () => latestStats,
+    () => null,
+  );
+  const gpuLabel = useDetectedGpuLabel();
+  const { profile } = useRenderProfile(qualityPreference);
+  if (!stats) {
+    return null;
+  }
   const overBudget = stats.triangles > TRIANGLE_BUDGET;
 
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none fixed bottom-14 right-3 z-10 hidden items-center gap-2 rounded-lg border px-2.5 py-1 font-mono text-[11px] backdrop-blur-md sm:flex ${
+      className={`pointer-events-none fixed bottom-3 left-14 z-10 hidden items-center gap-2 rounded-lg border px-2.5 py-1 font-mono text-[11px] backdrop-blur-md sm:flex ${
         isNight
           ? "border-slate-400/20 bg-slate-900/80 text-slate-200"
           : "border-slate-900/12 bg-[#FAFBF9]/85 text-slate-700"
@@ -75,6 +95,10 @@ export function DevPerfBadge({
       </span>
       <span className="opacity-40">|</span>
       <span className="tabular-nums">{stats.calls} draws</span>
+      <span className="opacity-40">|</span>
+      <span className="uppercase">{profile.tier}</span>
+      <span className="opacity-40">|</span>
+      <span>{gpuLabel}</span>
     </div>
   );
 }

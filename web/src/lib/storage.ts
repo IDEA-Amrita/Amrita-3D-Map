@@ -66,6 +66,7 @@ export const RECENT_KEY = "recentPlaces";
 export const SAVED_KEY = "savedPlaces";
 export const ONBOARDING_KEY = "onboardingSeen.v1";
 export const TEXT_SCALE_KEY = "textScale";
+export const GRAPHICS_QUALITY_KEY = "graphicsQuality";
 
 export const MAX_RECENT = 6;
 

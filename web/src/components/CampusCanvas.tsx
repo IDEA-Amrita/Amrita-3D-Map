@@ -1,14 +1,14 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { memo, Suspense, useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { PerformanceMonitor, useProgress } from "@react-three/drei";
 import * as THREE from "three";
 import AmbientLife from "./AmbientLife";
 import CampusModel from "./CampusModel";
 import "../lib/depthTieBreak";
 import CameraRig, { DEFAULT_CAMERA_POSITION } from "./CameraRig";
-import { DevPerfProbe, type DevPerfStats } from "./DevPerfMonitor";
+import { DevPerfProbe } from "./DevPerfMonitor";
 import InstancedStreetlamps from "./InstancedStreetlamps";
 import InstancedTrees from "./InstancedTrees";
 import LandmarkLabels from "./LandmarkLabels";
@@ -22,8 +22,9 @@ import SatelliteOverlay from "./SatelliteOverlay";
 import SkyDome from "./SkyDome";
 import UserLocationMarker, { type UserLocation3D } from "./UserLocationMarker";
 import type { TourStop } from "@/data/tourStops";
-import { useRenderProfile } from "@/lib/deviceProfile";
-import { paintContactShadows } from "@/lib/ground";
+import { useRenderProfile, reportWebGlRenderer, type QualityPreference } from "@/lib/deviceProfile";
+import { paintContactShadows, setGroundDetailEnabled } from "@/lib/ground";
+import { setSurfaceDetailEnabled } from "@/lib/surfaces";
 import type { SolarLightingState } from "@/lib/solar";
 import type {
   BuildingMeta,
@@ -61,6 +62,7 @@ interface CampusCanvasProps {
   lighting: SolarLightingState;
   fogEnabled: boolean;
   shadowsEnabled?: boolean;
+  qualityPreference?: QualityPreference;
   selectedId: string | null;
   hoveredId: string | null;
   debugMode: boolean;
@@ -93,7 +95,6 @@ interface CampusCanvasProps {
   onSatelliteStatusChange: (status: "idle" | "loading" | "ready" | "error") => void;
   onProgress: (pct: number) => void;
   onReady: () => void;
-  onDevStats?: (stats: DevPerfStats) => void;
   userLocation?: UserLocation3D | null;
 }
 
@@ -109,6 +110,32 @@ function ProgressTracker({ onProgress }: { onProgress: (pct: number) => void }) 
   return null;
 }
 
+function ShadowTypeSync({
+  basic,
+  modelReady,
+}: {
+  basic: boolean;
+  modelReady: boolean;
+}) {
+  const get = useThree((s) => s.get);
+
+  useEffect(() => {
+    const { gl, scene } = get();
+    const targetType = basic ? THREE.BasicShadowMap : THREE.PCFShadowMap;
+    if (gl.shadowMap.type !== targetType) {
+      gl.shadowMap.type = targetType;
+      scene.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh)) return;
+        for (const mat of [obj.material].flat()) {
+          if (mat) mat.needsUpdate = true;
+        }
+      });
+      gl.shadowMap.needsUpdate = true;
+    }
+  }, [get, basic, modelReady]);
+
+  return null;
+}
 function ExposureSync({ exposure }: { exposure: number }) {
   useFrame((state) => {
     if (Math.abs(state.gl.toneMappingExposure - exposure) > 0.002) {
@@ -140,14 +167,15 @@ function SunShadowLight({
   shadowsEnabled,
   shadowMapSize,
   staticShadows,
+  modelReady,
 }: {
   lighting: SolarLightingState;
   shadowsEnabled: boolean;
   shadowMapSize: number;
   staticShadows: boolean;
+  modelReady: boolean;
 }) {
   const shadowKeyRef = useRef("");
-  const frameRef = useRef(0);
   const lightRef = useRef<THREE.DirectionalLight | null>(null);
   const targetRef = useRef<THREE.Object3D | null>(null);
   const halfExtentRef = useRef<number>(440);
@@ -161,7 +189,7 @@ function SunShadowLight({
       lastProjHalfRef.current = -1;
     }
     shadowKeyRef.current = "";
-  }, [shadowsEnabled, shadowMapSize, staticShadows]);
+  }, [shadowsEnabled, shadowMapSize, staticShadows, modelReady]);
 
   useFrame((state) => {
     const light = lightRef.current;
@@ -283,11 +311,10 @@ function SunShadowLight({
     light.shadow.bias = -0.0001;
     light.shadow.radius = 2.0;
 
-    // Redraw the shadow map only when it would differ (plus a slow refresh for late-loading meshes)
+    // Redraw the shadow map only when the focus, extent, or sun direction changes
     state.gl.shadowMap.autoUpdate = false;
-    frameRef.current += 1;
     const key = `${rx}|${ry}|${halfExtent}|${_sunDir.x.toFixed(3)}|${_sunDir.y.toFixed(3)}|${shadowMapSize}`;
-    if (key !== shadowKeyRef.current || frameRef.current % 90 === 0) {
+    if (key !== shadowKeyRef.current) {
       shadowKeyRef.current = key;
       state.gl.shadowMap.needsUpdate = true;
     }
@@ -318,7 +345,7 @@ function SunShadowLight({
   );
 }
 
-export default function CampusCanvas({
+function CampusCanvas({
   buildings,
   inspectables,
   overturePois,
@@ -332,6 +359,7 @@ export default function CampusCanvas({
   lighting,
   fogEnabled,
   shadowsEnabled = false,
+  qualityPreference = "auto",
   selectedId,
   hoveredId,
   debugMode,
@@ -364,17 +392,22 @@ export default function CampusCanvas({
   onSatelliteStatusChange,
   onProgress,
   onReady,
-  onDevStats,
   userLocation = null,
 }: CampusCanvasProps) {
-  const { profile, stepDown } = useRenderProfile();
+  const { profile, stepDown } = useRenderProfile(qualityPreference);
+  const lowPower = profile.tier === "low";
+
+  useEffect(() => {
+    setGroundDetailEnabled(!lowPower);
+    setSurfaceDetailEnabled(!lowPower);
+  }, [lowPower]);
 
   // Only judge the frame rate once loading has settled
   const [watchFps, setWatchFps] = useState(false);
   const [modelReady, setModelReady] = useState(false);
   useEffect(() => {
     if (!modelReady) return;
-    const timer = window.setTimeout(() => setWatchFps(true), 5000);
+    const timer = window.setTimeout(() => setWatchFps(true), 500);
     return () => window.clearTimeout(timer);
   }, [modelReady]);
   const handleReady = useCallback(() => {
@@ -397,7 +430,7 @@ export default function CampusCanvas({
   return (
     <div className="relative h-full w-full touch-none select-none">
       <Canvas
-        shadows={shadowsEnabled ? "percentage" : false}
+        shadows={shadowsEnabled ? (lowPower ? "basic" : "percentage") : false}
         dpr={profile.dpr}
         camera={{
           position: DEFAULT_CAMERA_POSITION,
@@ -412,6 +445,9 @@ export default function CampusCanvas({
           toneMapping: THREE.NeutralToneMapping,
           toneMappingExposure: lighting.toneMappingExposure,
         }}
+        onCreated={({ gl }) => {
+          reportWebGlRenderer(gl.getContext());
+        }}
       >
         <color attach="background" args={[lighting.skyHorizonColor]} />
         <SkyDome
@@ -423,6 +459,7 @@ export default function CampusCanvas({
           goldenFactor={lighting.goldenFactor}
           exposure={lighting.toneMappingExposure}
           environmentIntensity={lighting.environmentIntensity}
+          simple={lowPower}
         />
         {fogEnabled && (
           <fog
@@ -435,7 +472,7 @@ export default function CampusCanvas({
           args={[
             lighting.hemiSky,
             lighting.hemiGround,
-            lighting.hemiIntensity,
+            lighting.hemiIntensity * (lowPower ? 1.18 : 1.0),
           ]}
         />
         <SunShadowLight
@@ -443,22 +480,29 @@ export default function CampusCanvas({
           shadowsEnabled={shadowsEnabled}
           shadowMapSize={profile.shadowMapSize}
           staticShadows={profile.staticShadows}
+          modelReady={modelReady}
         />
+        <ShadowTypeSync basic={lowPower} modelReady={modelReady} />
         <directionalLight
           position={[-340, 220, -280]}
           intensity={lighting.fillIntensity}
           color={lighting.fillColor}
         />
 
-        {watchFps && <PerformanceMonitor bounds={() => [24, 55]} onDecline={stepDown} />}
+        {watchFps && qualityPreference === "auto" && (
+          <PerformanceMonitor
+            ms={200}
+            iterations={4}
+            bounds={() => [24, 55]}
+            onDecline={stepDown}
+          />
+        )}
         <AmbientLife enabled={profile.ambientMotion} nightFactor={lighting.nightFactor} />
 
         <ExposureSync exposure={lighting.toneMappingExposure} />
         <ProgressTracker onProgress={onProgress} />
 
-        {process.env.NODE_ENV === "development" && onDevStats && (
-          <DevPerfProbe onStats={onDevStats} />
-        )}
+        {process.env.NODE_ENV === "development" && <DevPerfProbe />}
 
         <Suspense fallback={null}>
           <CampusModel
@@ -513,6 +557,7 @@ export default function CampusCanvas({
           lush={profile.lushTrees}
           castShadows={profile.treeShadows}
           sway={profile.ambientMotion}
+          lowPower={lowPower}
         />
         <InstancedStreetlamps
           lampsData={lampsData}
@@ -552,3 +597,5 @@ export default function CampusCanvas({
     </div>
   );
 }
+
+export default memo(CampusCanvas);

@@ -11,6 +11,7 @@ import { DEFAULT_ORIGIN, formatMeters, formatWalkMinutes, isInsideBbox, latLonTo
 import { buildAdjacency, findNearestNodeId, findWalkingRoute } from "@/lib/pathfinding";
 import { TIME_PRESETS, computeSolarLighting, getCurrentIstMinutes, type TimePreset } from "@/lib/solar";
 import {
+  GRAPHICS_QUALITY_KEY,
   ONBOARDING_KEY,
   RECENT_KEY,
   SAVED_KEY,
@@ -19,12 +20,13 @@ import {
   toggleSaved,
   useStoredValue,
 } from "@/lib/storage";
+import { useRenderProfile, type QualityPreference } from "@/lib/deviceProfile";
 import { useIsMobile, useReducedMotion } from "@/lib/ui";
 import { MY_LOCATION_TOKEN, buildSearch, buildSlugIndex, parseUrlState, shareLink } from "@/lib/urlState";
 import BuildingInfoCard, { type WalkInfo } from "./BuildingInfoCard";
 import { AboutModal, CampusListPanel } from "./CampusHudPanels";
 import DebugInspectorOverlay from "./DebugInspectorOverlay";
-import { DevPerfBadge, type DevPerfStats } from "./DevPerfMonitor";
+import { DevPerfBadge } from "./DevPerfMonitor";
 import DirectionsPanel from "./DirectionsPanel";
 import HudBar, { type HudMenu, type LocateStatus } from "./HudBar";
 import LoadingOverlay from "./LoadingOverlay";
@@ -131,13 +133,14 @@ export default function CampusMapShell() {
   const [loadProgress, setLoadProgress] = useState(0);
   const [modelReady, setModelReady] = useState(false);
   const [loadingRevealed, setLoadingRevealed] = useState(false);
-  const [devStats, setDevStats] = useState<DevPerfStats | null>(null);
 
   // Persisted per-device preferences
   const [recentIds, setRecentIds] = useStoredValue<string[]>(RECENT_KEY, EMPTY_IDS);
   const [savedIds, setSavedIds] = useStoredValue<string[]>(SAVED_KEY, EMPTY_IDS);
   const [onboardingSeen, setOnboardingSeen] = useStoredValue<boolean>(ONBOARDING_KEY, false);
   const [textScale, setTextScale] = useStoredValue<TextScale>(TEXT_SCALE_KEY, "normal");
+  const [qualityPreference, setQualityPreference] = useStoredValue<QualityPreference>(GRAPHICS_QUALITY_KEY, "auto");
+  const { profile: renderProfile } = useRenderProfile(qualityPreference);
 
   // Geolocation ("you are here")
   const [geoFix, setGeoFix] = useState<GeoFix | null>(null);
@@ -742,11 +745,14 @@ export default function CampusMapShell() {
       lighting={lighting}
       fogEnabled={fogEnabled}
       shadowsEnabled={shadowsEnabled}
+      qualityPreference={qualityPreference}
+      activeQualityTier={renderProfile.tier}
       textScale={textScale}
       onSelectPreset={handleSelectPreset}
       onChangeMinutes={handleChangeMinutes}
       onToggleFog={setFogEnabled}
       onToggleShadows={setShadowsEnabled}
+      onQualityPreference={setQualityPreference}
       onTextScale={setTextScale}
       onShowHelp={() => {
         setOpenMenu(null);
@@ -781,6 +787,7 @@ export default function CampusMapShell() {
         lighting={lighting}
         fogEnabled={fogEnabled}
         shadowsEnabled={shadowsEnabled}
+        qualityPreference={qualityPreference}
         selectedId={canvasSelectedId}
         hoveredId={hoveredId}
         debugMode={debugMode}
@@ -814,7 +821,6 @@ export default function CampusMapShell() {
         onSatelliteStatusChange={setDebugSatelliteStatus}
         onProgress={setLoadProgress}
         onReady={handleReady}
-        onDevStats={process.env.NODE_ENV === "development" ? setDevStats : undefined}
       />
 
       <div
@@ -1054,7 +1060,9 @@ export default function CampusMapShell() {
           {announcement}
         </div>
 
-        {process.env.NODE_ENV === "development" && devStats && <DevPerfBadge stats={devStats} isNight={isNight} />}
+        {process.env.NODE_ENV === "development" && (
+          <DevPerfBadge isNight={isNight} qualityPreference={qualityPreference} />
+        )}
       </div>
 
       {metaError && (

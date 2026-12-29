@@ -74,7 +74,7 @@ export default function ScreenLabel({
         {children}
       </div>,
     );
-  });
+  }, [children, center, style]);
 
   useFrame(({ camera, size }) => {
     const group = groupRef.current;
