@@ -1,12 +1,13 @@
 "use client";
 
 import {
-  ArrowRight, ArrowUp, AudioLines, BookOpen, Building2, Check, Compass, Footprints,
+  ArrowRight, ArrowUp, AudioLines, BookOpen, Check, Compass, Footprints,
   Keyboard, Landmark, LoaderCircle, LocateFixed, MapPin, Mic, MicOff, Navigation,
   PhoneOff, RotateCcw, Square, Trophy, Utensils, Volume2, VolumeX, X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getBuildingDetails } from "@/data/buildingDetails";
+import { looksLikeMultiStopQuery, requestAbstractTripPlan } from "@/lib/aiTripClient";
 import {
   askCampusAssistant,
   createInitialMemory,
@@ -15,11 +16,23 @@ import {
   type AssistantReply,
 } from "@/lib/campusAssistant";
 import { playGuide } from "@/lib/guideSpeech";
+import { parseLocalTripPlan } from "@/lib/localTripParser";
+import type { AdjacencyList } from "@/lib/pathfinding";
 import { startConversation } from "@/lib/realtime";
 import type { TimePreset } from "@/lib/solar";
+import { useStudentProfile } from "@/lib/studentProfile";
+import { resolveAbstractTripPlan } from "@/lib/tripPlanner";
 import { interpretDestination } from "@/lib/voice";
-import { CATEGORY_META, type BuildingMeta, type FilterCategory, type RouteResult } from "@/types/campus";
+import type {
+  AbstractTripPlan,
+  MultiStopRouteResult,
+  ResolvedTripPlan,
+  StudentProfile,
+} from "@/types/aiTrip";
+import { CATEGORY_META, type BuildingMeta, type FilterCategory, type RouteResult, type WalkGraph } from "@/types/campus";
+import HostelPickerCard from "./HostelPickerCard";
 import type { LocateStatus } from "./HudBar";
+import TripPlanCard from "./TripPlanCard";
 import styles from "./VoiceSearch.module.css";
 
 interface Recognition {
@@ -42,7 +55,10 @@ type Props = {
   locateStatus: LocateStatus;
   onLocate: () => void;
   walk: (from: BuildingMeta, to: BuildingMeta) => RouteResult | null;
+  walkGraph?: WalkGraph | null;
+  adjacency?: AdjacencyList | null;
   onRoute: (toId: string, gps: boolean, fromId?: string | null) => void;
+  onStartMultiStopRoute?: (route: MultiStopRouteResult) => void;
   onSelectBuilding: (building: BuildingMeta) => void;
   onSelectCategory: (category: FilterCategory) => void;
   onStartTour: (tourId: string) => void;
@@ -56,6 +72,13 @@ interface ActiveTurn {
   aiEnhanced?: boolean;
 }
 
+interface PendingHostelPlan {
+  plan: AbstractTripPlan;
+  source: ResolvedTripPlan["source"];
+  question: string;
+  fromVoice: boolean;
+}
+
 export default function VoiceSearch({
   isNight,
   onOpen,
@@ -65,12 +88,16 @@ export default function VoiceSearch({
   locateStatus,
   onLocate,
   walk,
+  walkGraph = null,
+  adjacency = null,
   onRoute,
+  onStartMultiStopRoute,
   onSelectBuilding,
   onSelectCategory,
   onStartTour,
   onSetTimePreset,
 }: Props) {
+  const { profile: studentProfile, updateProfile } = useStudentProfile();
   const dialog = useRef<HTMLDialogElement>(null);
   const recognition = useRef<Recognition | null>(null);
   const stopReply = useRef<(() => void) | null>(null);
@@ -87,6 +114,9 @@ export default function VoiceSearch({
   const [gps, setGps] = useState(false);
   const [speakReplies, setSpeakReplies] = useState(true);
   const [turn, setTurn] = useState<ActiveTurn | null>(null);
+  const [tripPlanning, setTripPlanning] = useState(false);
+  const [resolvedTrip, setResolvedTrip] = useState<ResolvedTripPlan | null>(null);
+  const [pendingHostelPlan, setPendingHostelPlan] = useState<PendingHostelPlan | null>(null);
   const [chat, setChat] = useState(false);
   const [code, setCode] = useState("");
 
@@ -166,20 +196,60 @@ export default function VoiceSearch({
 
   function reset() {
     stopAll();
+    turnIdRef.current += 1;
     memoryRef.current = createInitialMemory();
     setTurn(null);
+    setTripPlanning(false);
+    setResolvedTrip(null);
+    setPendingHostelPlan(null);
     setInput("");
     setMessage("");
     setCode("");
   }
 
-  function ask(raw: string, fromVoice = false) {
-    const text = raw.trim();
-    if (!text) return;
-    stopAudio();
-    setInput("");
-    setMessage("");
+  function presentResolvedTrip(
+    plan: AbstractTripPlan,
+    source: ResolvedTripPlan["source"],
+    question: string,
+    fromVoice: boolean,
+    profileOverride?: StudentProfile,
+  ): boolean {
+    if (!walkGraph || !adjacency) return false;
+    const live = gps && Boolean(position);
+    const startOrigin = live ? position : (gate ?? null);
+    const resolved = resolveAbstractTripPlan(plan, {
+      buildings,
+      origin: startOrigin,
+      profile: profileOverride ?? studentProfile,
+      graph: walkGraph,
+      adj: adjacency,
+      source,
+    });
 
+    if (resolved.missingSlot === "my_hostel") {
+      setPendingHostelPlan({ plan, source, question, fromVoice });
+      setResolvedTrip(null);
+      setTurn(null);
+      if (fromVoice || speakReplies) {
+        speak("Which hostel do you stay in? Pick it below and I’ll plan your route.");
+      }
+      return true;
+    }
+
+    if (resolved.route && resolved.route.stops.length >= 2) {
+      setResolvedTrip(resolved);
+      setPendingHostelPlan(null);
+      setTurn(null);
+      if (fromVoice || speakReplies) {
+        speak(resolved.plan.reply || `Planned a ${resolved.route.stops.length}-stop campus route.`);
+      }
+      return true;
+    }
+
+    return false;
+  }
+
+  function runSingleStop(text: string, fromVoice: boolean, myTurnId: number): AssistantReply {
     const live = gps && Boolean(position);
     const result = askCampusAssistant(
       text,
@@ -193,7 +263,8 @@ export default function VoiceSearch({
     );
     memoryRef.current = result.memory;
 
-    const myTurnId = ++turnIdRef.current;
+    setResolvedTrip(null);
+    setPendingHostelPlan(null);
     setTurn({ question: text, reply: result, text: result.reply });
 
     if (fromVoice || speakReplies) {
@@ -211,10 +282,10 @@ export default function VoiceSearch({
         if (target) onSelectBuilding(target);
       } else if (fx.type === "start_route") {
         navigate(fx.toId, fx.useGps, fx.fromId);
-        return;
+        return result;
       } else if (fx.type === "start_tour") {
         launchTour(fx.tourId);
-        return;
+        return result;
       }
     }
 
@@ -237,6 +308,69 @@ export default function VoiceSearch({
         .then((data: { reply?: string } | null) => {
           if (!data?.reply || turnIdRef.current !== myTurnId) return;
           setTurn((prev) => (prev ? { ...prev, text: data.reply!, aiEnhanced: true } : prev));
+        })
+        .catch(() => {});
+    }
+    return result;
+  }
+
+  function ask(raw: string, fromVoice = false) {
+    const text = raw.trim();
+    if (!text) return;
+    stopAudio();
+    setInput("");
+    setMessage("");
+    setPendingHostelPlan(null);
+
+    const myTurnId = ++turnIdRef.current;
+    const canPlanMultiStop = Boolean(walkGraph && adjacency && onStartMultiStopRoute);
+    const live = gps && Boolean(position);
+    const startOrigin = live ? position : (gate ?? null);
+    const planReq = {
+      query: text,
+      originName: startOrigin?.name,
+      profileHints: {
+        hasHostel: Boolean(studentProfile.myHostelId),
+        hasBlock: Boolean(studentProfile.myBlockId),
+        hasFavoriteCanteen: Boolean(studentProfile.favoriteCanteenId),
+      },
+    };
+    const tripApiEnabled = process.env.NEXT_PUBLIC_AI_TRIP_ENABLED === "true";
+
+    if (canPlanMultiStop && (looksLikeMultiStopQuery(text) || Boolean(parseLocalTripPlan(text)))) {
+      setTurn(null);
+      setResolvedTrip(null);
+      setTripPlanning(true);
+      void requestAbstractTripPlan(planReq, {
+        apiEnabled: tripApiEnabled,
+        localParse: parseLocalTripPlan,
+      })
+        .then((res) => {
+          if (turnIdRef.current !== myTurnId) return;
+          setTripPlanning(false);
+          if (res.plan && presentResolvedTrip(res.plan, res.source, text, fromVoice)) {
+            return;
+          }
+          runSingleStop(text, fromVoice, myTurnId);
+        })
+        .catch(() => {
+          if (turnIdRef.current !== myTurnId) return;
+          setTripPlanning(false);
+          runSingleStop(text, fromVoice, myTurnId);
+        });
+      return;
+    }
+
+    setTripPlanning(false);
+    const result = runSingleStop(text, fromVoice, myTurnId);
+    if (canPlanMultiStop && tripApiEnabled && result.intent === "no_match" && text.split(/\s+/).length >= 4) {
+      void requestAbstractTripPlan(planReq, {
+        apiEnabled: true,
+        localParse: parseLocalTripPlan,
+      })
+        .then((res) => {
+          if (turnIdRef.current !== myTurnId || !res.plan) return;
+          presentResolvedTrip(res.plan, res.source, text, fromVoice);
         })
         .catch(() => {});
     }
@@ -338,16 +472,34 @@ export default function VoiceSearch({
   const activeMic = chat ? ready && !muted : listening;
   const title = chat
     ? (!ready ? "Connecting…" : muted ? "Microphone muted" : "Gemini Live")
-    : listening ? "Listening…" : offer ? "Ready to go?" : turn ? "Campus guide" : "Where to?";
+    : listening
+      ? "Listening…"
+      : tripPlanning
+        ? "Planning route…"
+        : pendingHostelPlan
+          ? "Quick setup"
+          : resolvedTrip
+            ? "Trip plan ready"
+            : offer
+              ? "Ready to go?"
+              : turn
+                ? "Campus guide"
+                : "Where to?";
   const hint = chat
     ? (ready ? "Ask about a place or say “I’m hungry”" : "Setting up your voice chat")
     : listening
-      ? (offer ? "Say “Yes, let’s go” to start" : "Try “Take me to the library”")
-      : offer
-        ? "Tap the mic to answer, or choose below"
-        : turn
-          ? "Tap the mic to ask a follow-up"
-          : "Tap the mic or type a place below";
+      ? (offer ? "Say “Yes, let’s go” to start" : "Try “Eat before my exam in AB-1”")
+      : tripPlanning
+        ? "Finding the best stops across campus"
+        : pendingHostelPlan
+          ? "Pick your hostel once to finish your route"
+          : resolvedTrip
+            ? "Review stops below or ask another question"
+            : offer
+              ? "Tap the mic to answer, or choose below"
+              : turn
+                ? "Tap the mic to ask a follow-up"
+                : "Tap the mic or type a place below";
   const gpsLabel =
     locateStatus === "locating" ? "Finding you…"
       : position ? "Live guidance"
@@ -407,7 +559,7 @@ export default function VoiceSearch({
               >
                 {speakReplies ? <Volume2 size={16} /> : <VolumeX size={16} />}
               </button>
-              {turn && !chat && (
+              {(turn || resolvedTrip || pendingHostelPlan) && !chat && (
                 <button
                   type="button"
                   aria-label="Start over"
@@ -474,7 +626,7 @@ export default function VoiceSearch({
             <>
               {message && <p className={styles.notice} role="status">{message}</p>}
 
-              {!turn && (
+              {!turn && !resolvedTrip && !pendingHostelPlan && !tripPlanning && (
                 <>
                   <fieldset>
                     <legend>Start from</legend>
@@ -496,16 +648,60 @@ export default function VoiceSearch({
                     <h3 className={styles.caption}>Try asking</h3>
                     <div className={styles.suggestions}>
                       <button type="button" onClick={() => ask("I’m hungry")}><Utensils />I’m hungry</button>
+                      <button type="button" onClick={() => ask("I want to eat before my exam in AB-1")}><Utensils />Eat before AB-1</button>
+                      <button type="button" onClick={() => ask("Play tennis then go to my hostel")}><Navigation />Tennis then my hostel</button>
                       <button type="button" onClick={() => ask("Library")}><BookOpen />Library</button>
-                      <button type="button" onClick={() => ask("AB 3")}><Building2 />AB 3</button>
                       <button type="button" onClick={() => ask("Highlight sports")}><Trophy />Sports</button>
-                      <button type="button" onClick={() => ask("AB-1 to AB-3")}><Navigation />AB-1 → AB-3</button>
                     </div>
                   </div>
                 </>
               )}
 
-              {turn && (
+              {tripPlanning && (
+                <div className="flex items-center justify-center gap-2 rounded-2xl border border-brand/20 bg-brand/5 px-4 py-3 text-sm font-medium text-brand" role="status">
+                  <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Planning your multi-stop route…
+                </div>
+              )}
+
+              {pendingHostelPlan && (
+                <HostelPickerCard
+                  buildings={buildings}
+                  isNight={isNight}
+                  onPick={(hostel) => {
+                    const nextProfile = updateProfile({ myHostelId: hostel.id });
+                    const p = pendingHostelPlan;
+                    setPendingHostelPlan(null);
+                    if (!presentResolvedTrip(p.plan, p.source, p.question, p.fromVoice, nextProfile)) {
+                      runSingleStop(p.question, p.fromVoice, ++turnIdRef.current);
+                    }
+                  }}
+                  onCancel={() => setPendingHostelPlan(null)}
+                />
+              )}
+
+              {resolvedTrip && (
+                <TripPlanCard
+                  resolved={resolvedTrip}
+                  isNight={isNight}
+                  onStartRoute={(route) => {
+                    stopAll();
+                    dialog.current?.close();
+                    onStartMultiStopRoute?.(route);
+                  }}
+                  onEditStops={(route) => {
+                    stopAll();
+                    dialog.current?.close();
+                    onStartMultiStopRoute?.(route);
+                  }}
+                  onSelectStop={(stop) => {
+                    const b = byId.get(stop.id);
+                    if (b) focusBuilding(b);
+                  }}
+                />
+              )}
+
+              {turn && !resolvedTrip && !pendingHostelPlan && (
                 <TurnView
                   turn={turn}
                   byId={byId}

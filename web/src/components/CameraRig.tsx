@@ -22,7 +22,7 @@ interface CustomFocusTarget {
 
 interface CameraRigProps {
   selectedBuilding: BuildingMeta | null;
-  activeRoute: RouteResult | null;
+  activeRoute: Pick<RouteResult, "bounds"> | null;
   activeTourStop: TourStop | null;
   tourBuilding: BuildingMeta | null;
   customFocusTarget?: CustomFocusTarget | null;

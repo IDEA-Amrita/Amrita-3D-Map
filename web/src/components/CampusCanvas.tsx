@@ -19,6 +19,7 @@ import PostEffects from "./PostEffects";
 import TennisFloodlights from "./TennisFloodlights";
 import PolygonTracerLayer from "./PolygonTracerLayer";
 import RouteRibbon from "./RouteRibbon";
+import MultiStopRouteRibbon from "./MultiStopRouteRibbon";
 import SatelliteOverlay from "./SatelliteOverlay";
 import SkyDome from "./SkyDome";
 import UserLocationMarker, { type UserLocation3D } from "./UserLocationMarker";
@@ -27,6 +28,7 @@ import { useRenderProfile, reportWebGlRenderer, type QualityPreference } from "@
 import { paintContactShadows, setGroundDetailEnabled } from "@/lib/ground";
 import { setSurfaceDetailEnabled } from "@/lib/surfaces";
 import type { SolarLightingState } from "@/lib/solar";
+import type { MultiStopRouteResult, ResolvedTripStop } from "@/types/aiTrip";
 import type {
   BuildingMeta,
   FilterCategory,
@@ -80,6 +82,9 @@ interface CampusCanvasProps {
   debugHovered: InspectableFeature | null;
   activeCategory: FilterCategory;
   activeRoute: RouteResult | null;
+  activeMultiStopRoute?: MultiStopRouteResult | null;
+  activeLegIndex?: number;
+  onSelectMultiStopStop?: (stop: ResolvedTripStop) => void;
   activeTourStop: TourStop | null;
   customFocusTarget: CustomFocusTarget | null;
   focusNonce: number;
@@ -377,6 +382,9 @@ function CampusCanvas({
   debugHovered,
   activeCategory,
   activeRoute,
+  activeMultiStopRoute = null,
+  activeLegIndex = 0,
+  onSelectMultiStopStop,
   activeTourStop,
   customFocusTarget,
   focusNonce,
@@ -602,12 +610,20 @@ function CampusCanvas({
           isTourActive={isTourActive}
           onSelect={onSelectLandmark}
         />
-        {activeRoute && <RouteRibbon route={activeRoute} />}
+        {activeMultiStopRoute ? (
+          <MultiStopRouteRibbon
+            route={activeMultiStopRoute}
+            activeLegIndex={activeLegIndex}
+            onSelectStop={onSelectMultiStopStop}
+          />
+        ) : (
+          activeRoute && <RouteRibbon route={activeRoute} />
+        )}
         {userLocation && <UserLocationMarker location={userLocation} />}
 
         <CameraRig
           selectedBuilding={selectedBuilding}
-          activeRoute={activeRoute}
+          activeRoute={activeMultiStopRoute ?? activeRoute}
           activeTourStop={activeTourStop}
           tourBuilding={tourBuilding}
           customFocusTarget={customFocusTarget}

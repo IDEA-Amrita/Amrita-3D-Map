@@ -9,6 +9,8 @@ import { PAGE_TONE } from "@/lib/pageTone";
 import { computePlacesFraming, getCategoryPlaces } from "@/lib/categories";
 import { buildDirectionSteps } from "@/lib/directions";
 import { DEFAULT_ORIGIN, formatMeters, formatWalkMinutes, isInsideBbox, latLonToLocal } from "@/lib/geo";
+import { findMultiStopRoute } from "@/lib/multiStopRoute";
+import { decodeMultiStopSearch, encodeMultiStopSearch } from "@/lib/multiStopUrlState";
 import { buildAdjacency, findNearestNodeId, findWalkingRoute } from "@/lib/pathfinding";
 import { TIME_PRESETS, computeSolarLighting, getCurrentIstMinutes, type TimePreset } from "@/lib/solar";
 import {
@@ -29,6 +31,7 @@ import { AboutModal, CampusListPanel } from "./CampusHudPanels";
 import DebugInspectorOverlay from "./DebugInspectorOverlay";
 import { DevPerfBadge } from "./DevPerfMonitor";
 import DirectionsPanel from "./DirectionsPanel";
+import MultiStopDirectionsCard from "./MultiStopDirectionsCard";
 import HudBar, { type HudMenu, type LocateStatus } from "./HudBar";
 import LoadingOverlay from "./LoadingOverlay";
 import MapNavigationControls, {
@@ -45,6 +48,7 @@ import SettingsMenu, { type TextScale } from "./SettingsMenu";
 import Toast, { type ToastMessage } from "./Toast";
 import TourOverlay from "./TourOverlay";
 import type { UserLocation3D } from "./UserLocationMarker";
+import type { MultiStopRouteResult, ResolvedTripStop } from "@/types/aiTrip";
 import type {
   BuildingMeta,
   CampusMeta,
@@ -120,6 +124,9 @@ export default function CampusMapShell() {
 
   const [fromId, setFromId] = useState<string | null>(null);
   const [toId, setToId] = useState<string | null>(null);
+  const [multiStopIds, setMultiStopIds] = useState<string[] | null>(null);
+  const [multiStopOverride, setMultiStopOverride] = useState<MultiStopRouteResult | null>(null);
+  const [activeLegIndex, setActiveLegIndex] = useState(0);
 
   const [activeTourId, setActiveTourId] = useState<string | null>(null);
   const [tourIndex, setTourIndex] = useState<number | null>(null);
@@ -306,14 +313,21 @@ export default function CampusMapShell() {
         setLampsData(lampsJson);
         setDataProgress(100);
 
-        // Apply ?b= / ?from=&to= / ?tour= deep links once the building list is known.
+        // Apply ?b= / ?from=&via=&to= / ?tour= deep links once the building list is known.
         const all = [...campusData.buildings, ...OUTDOOR_PLACES];
-        const parsed = parseUrlState(window.location.search, all, buildSlugIndex(all));
+        const slugIdx = buildSlugIndex(all);
+        const parsed = parseUrlState(window.location.search, all, slugIdx);
+        const multiStops = decodeMultiStopSearch(window.location.search, all, slugIdx);
         const tour = getTour(parsed.tourId);
         if (tour) {
           setActiveTourId(tour.id);
           setTourIndex(Math.min(parsed.tourStop ?? 0, tour.stops.length - 1));
           setTourFocusNonce((n) => n + 1);
+        } else if (multiStops && multiStops.length >= 3) {
+          setDirectionsOpen(true);
+          setMultiStopIds(multiStops.map((s) => s.id));
+          setActiveLegIndex(0);
+          setRouteFocusNonce((n) => n + 1);
         } else if (parsed.fromId || parsed.toId) {
           setDirectionsOpen(true);
           setToId(parsed.toId);
@@ -425,12 +439,29 @@ export default function CampusMapShell() {
   const activeTour = getTour(activeTourId);
   const activeTourStop = activeTour && tourIndex !== null ? (activeTour.stops[tourIndex] ?? null) : null;
 
+  const activeMultiStopRoute = useMemo<MultiStopRouteResult | null>(() => {
+    if (!directionsOpen || activeTourStop || !walkGraph || !adjacency) {
+      return null;
+    }
+    if (multiStopOverride) {
+      return multiStopOverride;
+    }
+    if (multiStopIds && multiStopIds.length >= 3) {
+      const stopInputs = multiStopIds.flatMap((id) => {
+        const b = resolveBuilding(id);
+        return b ? [{ building: b }] : [];
+      });
+      return stopInputs.length >= 3 ? findMultiStopRoute(walkGraph, adjacency, buildings, stopInputs) : null;
+    }
+    return null;
+  }, [directionsOpen, activeTourStop, walkGraph, adjacency, multiStopOverride, multiStopIds, resolveBuilding, buildings]);
+
   const activeRoute = useMemo(() => {
-    if (!directionsOpen || activeTourStop || !walkGraph || !adjacency || !fromBuilding || !toBuilding || fromBuilding.id === toBuilding.id) {
+    if (activeMultiStopRoute || !directionsOpen || activeTourStop || !walkGraph || !adjacency || !fromBuilding || !toBuilding || fromBuilding.id === toBuilding.id) {
       return null;
     }
     return findWalkingRoute(walkGraph, adjacency, fromBuilding, toBuilding);
-  }, [directionsOpen, activeTourStop, walkGraph, adjacency, fromBuilding, toBuilding]);
+  }, [activeMultiStopRoute, directionsOpen, activeTourStop, walkGraph, adjacency, fromBuilding, toBuilding]);
 
   const directionSteps = useMemo(
     () => (activeRoute && fromBuilding && toBuilding ? buildDirectionSteps(activeRoute, fromBuilding.name, toBuilding.name, buildings) : []),
@@ -463,19 +494,24 @@ export default function CampusMapShell() {
   /* URL sync (replaceState keeps Back meaningful)                        */
   /* ------------------------------------------------------------------ */
 
-  const currentSearch = useMemo(
-    () =>
-      buildSearch(
-        activeTour
-          ? { tourId: activeTour.id, tourStop: tourIndex }
-          : directionsOpen
-            ? { fromId, toId }
-            : { buildingId: selectedBuilding && selectedBuilding.id !== MY_LOCATION_TOKEN ? selectedBuilding.id : null },
+  const currentSearch = useMemo(() => {
+    if (!activeTour && directionsOpen && activeMultiStopRoute && activeMultiStopRoute.stops.length >= 3) {
+      return encodeMultiStopSearch(
+        activeMultiStopRoute.stops.map((s) => s.id),
         slugIndex,
         debugMode,
-      ),
-    [activeTour, tourIndex, directionsOpen, fromId, toId, selectedBuilding, slugIndex, debugMode],
-  );
+      );
+    }
+    return buildSearch(
+      activeTour
+        ? { tourId: activeTour.id, tourStop: tourIndex }
+        : directionsOpen
+          ? { fromId, toId }
+          : { buildingId: selectedBuilding && selectedBuilding.id !== MY_LOCATION_TOKEN ? selectedBuilding.id : null },
+      slugIndex,
+      debugMode,
+    );
+  }, [activeTour, tourIndex, directionsOpen, activeMultiStopRoute, fromId, toId, selectedBuilding, slugIndex, debugMode]);
 
   useEffect(() => {
     if (!urlHydrated) {
@@ -524,6 +560,9 @@ export default function CampusMapShell() {
       setAboutOpen(false);
       setOpenMenu(null);
       setDirectionsOpen(false);
+      setMultiStopOverride(null);
+      setMultiStopIds(null);
+      setActiveLegIndex(0);
       setCustomFocusTarget(null);
       setSearchQuery("");
       setSelectedId(building.id);
@@ -539,7 +578,7 @@ export default function CampusMapShell() {
         return;
       }
       if (directionsOpen) {
-        if (!id) {
+        if (activeMultiStopRoute || !id) {
           return;
         }
         if (!fromId) {
@@ -558,7 +597,7 @@ export default function CampusMapShell() {
         rememberRecent(id);
       }
     },
-    [activeTourStop, directionsOpen, fromId, rememberRecent],
+    [activeTourStop, activeMultiStopRoute, directionsOpen, fromId, rememberRecent],
   );
 
   const handleCategoryChange = useCallback(
@@ -590,6 +629,9 @@ export default function CampusMapShell() {
     setTracedHoverPoint(null);
     setCustomFocusTarget(null);
     setDirectionsOpen(false);
+    setMultiStopOverride(null);
+    setMultiStopIds(null);
+    setActiveLegIndex(0);
     setListOpen(false);
     setAboutOpen(false);
     setOpenMenu(null);
@@ -612,6 +654,9 @@ export default function CampusMapShell() {
       setTourIndex(null);
       setListOpen(false);
       setOpenMenu(null);
+      setMultiStopOverride(null);
+      setMultiStopIds(null);
+      setActiveLegIndex(0);
       if (destinationId) {
         setToId(destinationId);
         if (fromId === destinationId) {
@@ -629,10 +674,53 @@ export default function CampusMapShell() {
     [fromId, myLocationBuilding],
   );
 
+  const handleStartMultiStopRoute = useCallback((route: MultiStopRouteResult) => {
+    setActiveTourId(null);
+    setTourIndex(null);
+    setListOpen(false);
+    setAboutOpen(false);
+    setOpenMenu(null);
+    setSelectedId(null);
+    setFromId(null);
+    setToId(null);
+    setMultiStopOverride(route);
+    setMultiStopIds(route.stops.map((s) => s.id));
+    setActiveLegIndex(0);
+    setDirectionsOpen(true);
+    setRouteFocusNonce((n) => n + 1);
+  }, []);
+
+  const handleUpdateMultiStopStops = useCallback((nextStopIds: string[]) => {
+    setMultiStopOverride(null);
+    if (nextStopIds.length >= 3) {
+      setMultiStopIds(nextStopIds);
+      setActiveLegIndex(0);
+      setRouteFocusNonce((n) => n + 1);
+    } else if (nextStopIds.length === 2) {
+      setMultiStopIds(null);
+      setFromId(nextStopIds[0]);
+      setToId(nextStopIds[1]);
+      setActiveLegIndex(0);
+      setRouteFocusNonce((n) => n + 1);
+    } else {
+      setMultiStopIds(null);
+      setFromId(null);
+      setToId(null);
+      setActiveLegIndex(0);
+    }
+  }, []);
+
+  const handleSelectMultiStopStop = useCallback((stop: ResolvedTripStop) => {
+    setCustomFocusTarget({ center: stop.center, nonce: Date.now() });
+  }, []);
+
   const handleStartTour = useCallback((tourId: string) => {
     setSelectedId(null);
     setDebugSelected(null);
     setDirectionsOpen(false);
+    setMultiStopOverride(null);
+    setMultiStopIds(null);
+    setActiveLegIndex(0);
     setListOpen(false);
     setAboutOpen(false);
     setOpenMenu(null);
@@ -738,11 +826,13 @@ export default function CampusMapShell() {
   // Polite live-region text so screen readers hear what the map just did.
   const announcement = activeTourStop && activeTour && tourIndex !== null
     ? `${activeTour.title}, stop ${tourIndex + 1} of ${activeTour.stops.length}: ${activeTourStop.title}`
-    : directionsOpen && activeRoute && fromBuilding && toBuilding
-      ? `Walking route from ${fromBuilding.name} to ${toBuilding.name}: ${formatWalkMinutes(activeRoute.estimatedSeconds)}, ${formatMeters(activeRoute.distanceM)}`
-      : showInfoCard && selectedBuilding
-        ? `Selected ${selectedBuilding.name}`
-        : "";
+    : directionsOpen && activeMultiStopRoute
+      ? `Multi-stop route with ${activeMultiStopRoute.stops.length} stops: ${formatWalkMinutes(activeMultiStopRoute.totalSeconds)}, ${formatMeters(activeMultiStopRoute.totalDistanceM)}`
+      : directionsOpen && activeRoute && fromBuilding && toBuilding
+        ? `Walking route from ${fromBuilding.name} to ${toBuilding.name}: ${formatWalkMinutes(activeRoute.estimatedSeconds)}, ${formatMeters(activeRoute.distanceM)}`
+        : showInfoCard && selectedBuilding
+          ? `Selected ${selectedBuilding.name}`
+          : "";
 
   const settingsContent = (
     <SettingsMenu
@@ -811,6 +901,9 @@ export default function CampusMapShell() {
         debugHovered={debugHovered}
         activeCategory={directionsOpen || activeTourStop ? "all" : activeCategory}
         activeRoute={activeRoute}
+        activeMultiStopRoute={activeMultiStopRoute}
+        activeLegIndex={activeLegIndex}
+        onSelectMultiStopStop={handleSelectMultiStopStop}
         activeTourStop={activeTourStop}
         customFocusTarget={customFocusTarget}
         focusNonce={focusNonce}
@@ -858,41 +951,75 @@ export default function CampusMapShell() {
 
         {/* Search and directions share the top-left slot, so each fades out while the other fades in. */}
         <Presence show={!activeTourStop && directionsOpen}>
-          {(leaving) => (
-            <DirectionsPanel
-              leaving={leaving}
-              buildings={buildings}
-              fromBuilding={fromBuilding}
-              toBuilding={toBuilding}
-              route={activeRoute}
-              steps={directionSteps}
-              voiceEnabled={voiceEnabled}
-              toggleVoice={() => setVoiceEnabled(v => !v)}
-              location={fromId === MY_LOCATION_TOKEN ? userLocation : null}
-              locating={fromId === MY_LOCATION_TOKEN && locateStatus === "locating"}
-              isNight={isNight}
-              geolocationSupported={locateStatus !== "denied" && locateStatus !== "outside" && locateStatus !== "unavailable"}
-              onSelectFrom={(b) => setFromId(b?.id ?? null)}
-              onSelectTo={(b) => setToId(b?.id ?? null)}
-              onUseMyLocation={handleUseMyLocation}
-              onSwap={() => {
-                setFromId(toId);
-                setToId(fromId);
-              }}
-              onFrameRoute={() => setRouteFocusNonce((n) => n + 1)}
-              onShareRoute={() =>
-                void doShare(
-                  buildSearch({ fromId, toId }, slugIndex, false),
-                  `Walking route to ${toBuilding?.name ?? "campus"}`,
-                )
-              }
-              onClearRoute={() => {
-                setFromId(null);
-                setToId(null);
-              }}
-              onClose={() => setDirectionsOpen(false)}
-            />
-          )}
+          {(leaving) =>
+            activeMultiStopRoute ? (
+              <div
+                className={`${leaving ? "animate-panel-out" : "animate-panel-in"} fixed top-[calc(env(safe-area-inset-top)+0.75rem)] left-3 right-3 z-30 flex flex-col gap-2 md:right-auto md:w-[400px]`}
+              >
+                <MultiStopDirectionsCard
+                  route={activeMultiStopRoute}
+                  buildings={buildings}
+                  activeLegIndex={activeLegIndex}
+                  isNight={isNight}
+                  onSelectLeg={setActiveLegIndex}
+                  onUpdateStops={handleUpdateMultiStopStops}
+                  onFrameRoute={() => setRouteFocusNonce((n) => n + 1)}
+                  onShareRoute={() =>
+                    void doShare(
+                      encodeMultiStopSearch(
+                        activeMultiStopRoute.stops.map((s) => s.id),
+                        slugIndex,
+                        false,
+                      ),
+                      `Multi-stop campus route (${activeMultiStopRoute.stops.length} stops)`,
+                    )
+                  }
+                  onClearRoute={() => {
+                    setMultiStopOverride(null);
+                    setMultiStopIds(null);
+                    setFromId(null);
+                    setToId(null);
+                    setActiveLegIndex(0);
+                  }}
+                  onClose={() => setDirectionsOpen(false)}
+                />
+              </div>
+            ) : (
+              <DirectionsPanel
+                leaving={leaving}
+                buildings={buildings}
+                fromBuilding={fromBuilding}
+                toBuilding={toBuilding}
+                route={activeRoute}
+                steps={directionSteps}
+                voiceEnabled={voiceEnabled}
+                toggleVoice={() => setVoiceEnabled(v => !v)}
+                location={fromId === MY_LOCATION_TOKEN ? userLocation : null}
+                locating={fromId === MY_LOCATION_TOKEN && locateStatus === "locating"}
+                isNight={isNight}
+                geolocationSupported={locateStatus !== "denied" && locateStatus !== "outside" && locateStatus !== "unavailable"}
+                onSelectFrom={(b) => setFromId(b?.id ?? null)}
+                onSelectTo={(b) => setToId(b?.id ?? null)}
+                onUseMyLocation={handleUseMyLocation}
+                onSwap={() => {
+                  setFromId(toId);
+                  setToId(fromId);
+                }}
+                onFrameRoute={() => setRouteFocusNonce((n) => n + 1)}
+                onShareRoute={() =>
+                  void doShare(
+                    buildSearch({ fromId, toId }, slugIndex, false),
+                    `Walking route to ${toBuilding?.name ?? "campus"}`,
+                  )
+                }
+                onClearRoute={() => {
+                  setFromId(null);
+                  setToId(null);
+                }}
+                onClose={() => setDirectionsOpen(false)}
+              />
+            )
+          }
         </Presence>
 
         <Presence show={!activeTourStop && !directionsOpen}>
@@ -927,6 +1054,9 @@ export default function CampusMapShell() {
                   locateStatus={locateStatus}
                   onLocate={() => startLocate({ focus: false, asStart: false })}
                   walk={(from, to) => walkGraph && adjacency ? findWalkingRoute(walkGraph, adjacency, from, to) : null}
+                  walkGraph={walkGraph}
+                  adjacency={adjacency}
+                  onStartMultiStopRoute={handleStartMultiStopRoute}
                   onRoute={(toId, gps, explicitFromId) => {
                     openDirections(toId);
                     setVoiceEnabled(true);
