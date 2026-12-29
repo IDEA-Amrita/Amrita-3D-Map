@@ -14,7 +14,12 @@ const groundUniforms = {
   uContact: { value: blank as THREE.Texture },
   /** minX, minZ, width, depth of the area the contact texture covers */
   uContactArea: { value: new THREE.Vector4(0, 0, 1, 1) },
+  uGroundDetail: { value: 1 },
 };
+
+export function setGroundDetailEnabled(enabled: boolean): void {
+  groundUniforms.uGroundDetail.value = enabled ? 1 : 0;
+}
 
 /** Paint the contact-shadow map. Returns it so the caller can dispose it. */
 export function paintContactShadows(
@@ -102,6 +107,7 @@ function addGround(shader: Shader, mottle: boolean): void {
   cloudShadowShader(shader);
   shader.uniforms.uContact = groundUniforms.uContact;
   shader.uniforms.uContactArea = groundUniforms.uContactArea;
+  shader.uniforms.uGroundDetail = groundUniforms.uGroundDetail;
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", "#include <common>\nvarying vec3 vGroundPos;")
     .replace(
@@ -112,38 +118,56 @@ function addGround(shader: Shader, mottle: boolean): void {
     ? `
       {
         vec2 p = vGroundPos.xz;
+        float pPixel = length(fwidth(p));
+        vec3 hillGradX = dFdx(vGroundPos);
+        vec3 hillGradY = dFdy(vGroundPos);
+        if (uGroundDetail > 0.5) {
         float green = smoothstep(0.0, 0.035, diffuseColor.g - diffuseColor.r);
         float broad = cloudNoise(p / 92.0) * 0.65 + cloudNoise(p / 31.0) * 0.35;
         float patchy = cloudNoise(p / 23.0 + 41.0) * 0.7 + cloudNoise(p / 7.0) * 0.3;
         float grain = cloudNoise(p / 2.1) - 0.5;
-        float near = 1.0 - smoothstep(0.35, 1.4, length(fwidth(p)));
+        float near = 1.0 - smoothstep(0.35, 1.4, pPixel);
         vec3 meadow = mix(diffuseColor.rgb, vec3(0.175, 0.265, 0.060), 0.45);
         meadow = mix(meadow, vec3(0.330, 0.290, 0.085), smoothstep(0.48, 0.72, broad));
         meadow = mix(meadow, vec3(0.360, 0.215, 0.100), smoothstep(0.62, 0.78, patchy) * 0.85);
         meadow = mix(meadow, vec3(0.075, 0.150, 0.035), smoothstep(0.52, 0.30, broad) * 0.55);
-        meadow *= 1.0 + (cloudNoise(p / 9.0) - 0.5) * 0.28 + grain * 0.30 * near;
+        if (near > 0.01) {
+          meadow *= 1.0 + (cloudNoise(p / 9.0) - 0.5) * 0.28 + grain * 0.30 * near;
+        }
         // tufts and blades once the camera is close enough to tell them apart
-        float tuft = 1.0 - smoothstep(0.12, 0.6, length(fwidth(p)));
-        meadow *= 1.0 + ((cloudNoise(p * 1.4 + 9.0) - 0.5) * 0.42 + (cloudNoise(p * 4.6) - 0.5) * 0.50) * tuft;
+        float tuft = 1.0 - smoothstep(0.12, 0.6, pPixel);
+        if (tuft > 0.01) {
+          meadow *= 1.0 + ((cloudNoise(p * 1.4 + 9.0) - 0.5) * 0.42 + (cloudNoise(p * 4.6) - 0.5) * 0.50) * tuft;
+        }
         float hill = smoothstep(34.0, 90.0, vGroundPos.y);
-        vec3 forest = mix(vec3(0.018, 0.055, 0.022), vec3(0.050, 0.100, 0.035), cloudNoise(p / 47.0));
-        forest *= 1.0 + (cloudNoise(p / 13.0) - 0.5) * 0.5;
-        // canopy clumps, spurs and gullies, and rock where the slope is too steep for trees
-        float clump = cloudNoise(p / 7.0) * 0.6 + cloudNoise(p / 3.2 + 17.0) * 0.4;
-        forest *= mix(1.0, 0.35 + 1.45 * clump, 1.0 - smoothstep(1.5, 6.0, length(fwidth(p))));
-        float gully = 1.0 - abs(cloudNoise(p / 61.0 + 7.0) * 2.0 - 1.0);
-        forest *= 1.18 - 0.55 * gully * gully;
-        float steep = 1.0 - abs(normalize(cross(dFdx(vGroundPos), dFdy(vGroundPos))).y);
-        float crag = smoothstep(0.20, 0.42, steep + (cloudNoise(p / 29.0) - 0.5) * 0.30);
-        vec3 rock = vec3(0.150, 0.125, 0.105) * (0.65 + 0.70 * cloudNoise(vec2(p.x + p.y, vGroundPos.y * 4.0) / 11.0));
-        forest = mix(forest, rock, crag * smoothstep(70.0, 150.0, vGroundPos.y));
-        diffuseColor.rgb = mix(mix(diffuseColor.rgb, meadow, green), forest, hill);
+        if (hill > 0.01) {
+          vec3 forest = mix(vec3(0.018, 0.055, 0.022), vec3(0.050, 0.100, 0.035), cloudNoise(p / 47.0));
+          forest *= 1.0 + (cloudNoise(p / 13.0) - 0.5) * 0.5;
+          // canopy clumps, spurs and gullies, and rock where the slope is too steep for trees
+          float nearForest = 1.0 - smoothstep(1.5, 6.0, pPixel);
+          if (nearForest > 0.01) {
+            float clump = cloudNoise(p / 7.0) * 0.6 + cloudNoise(p / 3.2 + 17.0) * 0.4;
+            forest *= mix(1.0, 0.35 + 1.45 * clump, nearForest);
+          }
+          float gully = 1.0 - abs(cloudNoise(p / 61.0 + 7.0) * 2.0 - 1.0);
+          forest *= 1.18 - 0.55 * gully * gully;
+          if (vGroundPos.y > 70.0) {
+            float steep = 1.0 - abs(normalize(cross(hillGradX, hillGradY)).y);
+            float crag = smoothstep(0.20, 0.42, steep + (cloudNoise(p / 29.0) - 0.5) * 0.30);
+            vec3 rock = vec3(0.150, 0.125, 0.105) * (0.65 + 0.70 * cloudNoise(vec2(p.x + p.y, vGroundPos.y * 4.0) / 11.0));
+            forest = mix(forest, rock, crag * smoothstep(70.0, 150.0, vGroundPos.y));
+          }
+          diffuseColor.rgb = mix(mix(diffuseColor.rgb, meadow, green), forest, hill);
+        } else {
+          diffuseColor.rgb = mix(diffuseColor.rgb, meadow, green);
+        }
+        }
       }`
     : "";
   shader.fragmentShader = shader.fragmentShader
     .replace(
       "#include <common>",
-      "#include <common>\nvarying vec3 vGroundPos;\nuniform sampler2D uContact;\nuniform vec4 uContactArea;",
+      "#include <common>\nvarying vec3 vGroundPos;\nuniform sampler2D uContact;\nuniform vec4 uContactArea;\nuniform float uGroundDetail;",
     )
     .replace(
       "#include <color_fragment>",

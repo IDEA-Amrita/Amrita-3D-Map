@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import ScreenLabel from "./ScreenLabel";
@@ -9,6 +9,7 @@ import { detailSurfaces } from "@/lib/surfaces";
 import { pavingShader, terrainShader } from "@/lib/ground";
 import { waterShader } from "@/lib/water";
 import { resolveDebugHit } from "@/lib/debugPicking";
+import { buildGridRaycast } from "@/lib/gridRaycast";
 import {
   CATEGORY_META,
   type BuildingMeta,
@@ -172,7 +173,7 @@ function DebugWireframeHighlight({
   );
 }
 
-export default function CampusModel({
+function CampusModel({
   buildings,
   inspectables,
   origin,
@@ -196,6 +197,34 @@ export default function CampusModel({
 }: CampusModelProps) {
   const { scene } = useGLTF(MODEL_PATH, DRACO_PATH);
   const recordsByIdRef = useRef<Map<string, MaterialRecord[]>>(new Map());
+  const debugModeRef = useRef(debugMode);
+  const prevStyleRef = useRef<{
+    selectedId: string | null;
+    hoveredId: string | null;
+    debugSelectedId: string | null;
+    debugSelectedMesh: string | null;
+    debugHoveredId: string | null;
+    debugHoveredMesh: string | null;
+    activeCategory: FilterCategory;
+    nightFactor: number;
+    isNight: boolean;
+    debugMode: boolean;
+    ghostBuildings: boolean;
+    initialized: boolean;
+  }>({
+    selectedId: null,
+    hoveredId: null,
+    debugSelectedId: null,
+    debugSelectedMesh: null,
+    debugHoveredId: null,
+    debugHoveredMesh: null,
+    activeCategory: "all",
+    nightFactor: 0,
+    isNight: false,
+    debugMode: false,
+    ghostBuildings: false,
+    initialized: false,
+  });
 
   const buildingByMesh = useMemo(() => {
     const map = new Map<string, BuildingMeta>();
@@ -249,7 +278,7 @@ export default function CampusModel({
     [inspectables],
   );
 
-  // Clone building materials once, configure shadows, and disable raycast on merged window glass
+  // Clone building materials once, configure shadows, and build spatial raycast grids
   useEffect(() => {
     const recordsMap = new Map<string, MaterialRecord[]>();
     const restoreRaycasts: Array<{
@@ -279,6 +308,22 @@ export default function CampusModel({
         }
         return;
       }
+
+      const isDecorative = /^(ROADS_|GROUND_|SITE_|WATER_|TREES_|STATIC_HeroAccents)/.test(obj.name);
+      const origRaycast = obj.raycast;
+      const accelRaycast = buildGridRaycast(obj);
+      restoreRaycasts.push({ mesh: obj, prevRaycast: origRaycast });
+      obj.raycast = isDecorative
+        ? function debugOnlyRaycast(
+            this: THREE.Mesh,
+            raycaster: THREE.Raycaster,
+            intersects: THREE.Intersection[],
+          ) {
+            if (debugModeRef.current) {
+              accelRaycast.call(this, raycaster, intersects);
+            }
+          }
+        : accelRaycast;
 
       if (obj.name.startsWith("STATIC_Buildings")) {
         obj.castShadow = true;
@@ -365,6 +410,7 @@ export default function CampusModel({
 
     detailSurfaces(scene);
     recordsByIdRef.current = recordsMap;
+    prevStyleRef.current.initialized = false;
     onReady();
 
     return () => {
@@ -383,11 +429,23 @@ export default function CampusModel({
     };
   }, [scene, buildingByMesh, hoverGroupCanonical, onReady]);
 
+  useEffect(() => {
+    debugModeRef.current = debugMode;
+  }, [debugMode]);
+
   // Apply hover, selection, category filter, bridge/ghost debug highlights, and nocturnal window/facade glow
   useEffect(() => {
     const ghosted = debugMode && ghostBuildings;
+    const prev = prevStyleRef.current;
+    const fullSync =
+      !prev.initialized ||
+      prev.activeCategory !== activeCategory ||
+      Math.abs(prev.nightFactor - nightFactor) > 1e-4 ||
+      prev.isNight !== isNight ||
+      prev.debugMode !== debugMode ||
+      prev.ghostBuildings !== ghostBuildings;
 
-    for (const [id, records] of recordsByIdRef.current.entries()) {
+    const applyEntry = (id: string, records: MaterialRecord[]) => {
       if (id === STATIC_WINDOW_KEY || id === STATIC_WINDOW_LIT_KEY) {
         const strength = id === STATIC_WINDOW_LIT_KEY ? 1.45 : 1.25;
         for (const rec of records) {
@@ -400,7 +458,7 @@ export default function CampusModel({
             rec.material.emissiveIntensity = 0;
           }
         }
-        continue;
+        return;
       }
 
       if (id === STATIC_WINDOW_DARK_KEY) {
@@ -414,7 +472,7 @@ export default function CampusModel({
             rec.material.emissiveIntensity = 0;
           }
         }
-        continue;
+        return;
       }
 
       if (id === STATIC_BLDG_KEY) {
@@ -428,7 +486,7 @@ export default function CampusModel({
             rec.material.emissiveIntensity = 0;
           }
         }
-        continue;
+        return;
       }
 
       if (id.startsWith("BRIDGE_")) {
@@ -450,7 +508,7 @@ export default function CampusModel({
             rec.material.emissiveIntensity = NIGHT_SPILL * nightFactor;
           }
         }
-        continue;
+        return;
       }
 
       const meta = buildingById.get(id);
@@ -492,7 +550,50 @@ export default function CampusModel({
           rec.material.emissiveIntensity = NIGHT_SPILL * nightFactor;
         }
       }
+    };
+
+    if (fullSync) {
+      for (const [id, records] of recordsByIdRef.current.entries()) {
+        applyEntry(id, records);
+      }
+    } else {
+      const dirty = new Set<string>();
+      for (const id of [
+        prev.selectedId,
+        selectedId,
+        prev.hoveredId,
+        hoveredId,
+        prev.debugSelectedId,
+        debugSelected?.id ?? null,
+        prev.debugSelectedMesh,
+        debugSelected?.meshName ?? null,
+        prev.debugHoveredId,
+        debugHovered?.id ?? null,
+        prev.debugHoveredMesh,
+        debugHovered?.meshName ?? null,
+      ]) {
+        if (id) dirty.add(id);
+      }
+      for (const id of dirty) {
+        const records = recordsByIdRef.current.get(id);
+        if (records) applyEntry(id, records);
+      }
     }
+
+    prevStyleRef.current = {
+      selectedId,
+      hoveredId,
+      debugSelectedId: debugSelected?.id ?? null,
+      debugSelectedMesh: debugSelected?.meshName ?? null,
+      debugHoveredId: debugHovered?.id ?? null,
+      debugHoveredMesh: debugHovered?.meshName ?? null,
+      activeCategory,
+      nightFactor,
+      isNight,
+      debugMode,
+      ghostBuildings,
+      initialized: true,
+    };
   }, [
     selectedId,
     hoveredId,
@@ -657,5 +758,7 @@ export default function CampusModel({
     </group>
   );
 }
+
+export default memo(CampusModel);
 
 useGLTF.preload(MODEL_PATH, DRACO_PATH);

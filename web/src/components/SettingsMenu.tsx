@@ -1,6 +1,7 @@
 "use client";
 
 import { HelpCircle, Info, Moon, Sun, Sunrise, Sunset, Type } from "lucide-react";
+import type { QualityPreference, QualityTier } from "@/lib/deviceProfile";
 import { TIME_PRESETS, formatIstMinutes, type SolarLightingState, type TimePreset } from "@/lib/solar";
 import { FOCUS_RING, mutedText, subtleBorder } from "@/lib/ui";
 
@@ -13,15 +14,31 @@ interface SettingsMenuProps {
   lighting: SolarLightingState;
   fogEnabled: boolean;
   shadowsEnabled: boolean;
+  qualityPreference: QualityPreference;
+  activeQualityTier: QualityTier;
   textScale: TextScale;
   onSelectPreset: (preset: Exclude<TimePreset, "custom">) => void;
   onChangeMinutes: (minutes: number) => void;
   onToggleFog: (enabled: boolean) => void;
   onToggleShadows: (enabled: boolean) => void;
+  onQualityPreference: (pref: QualityPreference) => void;
   onTextScale: (scale: TextScale) => void;
   onShowHelp: () => void;
   onShowAbout: () => void;
 }
+
+const QUALITY_OPTIONS: Array<{ id: QualityPreference; label: string }> = [
+  { id: "auto", label: "Auto" },
+  { id: "low", label: "Low" },
+  { id: "medium", label: "Med" },
+  { id: "high", label: "High" },
+];
+
+const TIER_LABEL: Record<QualityTier, string> = {
+  low: "Low",
+  medium: "Balanced",
+  high: "High",
+};
 
 function Switch({
   label,
@@ -66,11 +83,14 @@ export default function SettingsMenu({
   lighting,
   fogEnabled,
   shadowsEnabled,
+  qualityPreference,
+  activeQualityTier,
   textScale,
   onSelectPreset,
   onChangeMinutes,
   onToggleFog,
   onToggleShadows,
+  onQualityPreference,
   onTextScale,
   onShowHelp,
   onShowAbout,
@@ -88,7 +108,32 @@ export default function SettingsMenu({
 
   return (
     <div className="space-y-4">
-      <section aria-label="Time of day">
+      <section aria-label="Graphics quality">
+        <div className="mb-1.5 flex items-baseline justify-between gap-2">
+          <h3 className={`text-sm font-semibold ${muted}`}>Graphics</h3>
+          {qualityPreference === "auto" && (
+            <span className={`text-xs ${muted}`}>Auto: {TIER_LABEL[activeQualityTier]}</span>
+          )}
+        </div>
+        <div className={`grid grid-cols-4 gap-1 rounded-xl border p-1 ${border}`} role="radiogroup" aria-label="Graphics quality">
+          {QUALITY_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              role="radio"
+              aria-checked={qualityPreference === opt.id}
+              onClick={() => onQualityPreference(opt.id)}
+              className={`min-h-10 rounded-lg text-[0.8125rem] font-medium ${FOCUS_RING} ${
+                qualityPreference === opt.id ? "brand-fill text-white" : "hover-glow"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section aria-label="Time of day" className={`border-t pt-3 ${border}`}>
         <h3 className={heading}>Time of day</h3>
         <div className="flex flex-wrap gap-1.5">
           {TIME_PRESETS.map((item) => {

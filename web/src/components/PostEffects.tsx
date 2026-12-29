@@ -9,7 +9,7 @@ import * as THREE from "three";
  * lamps, lit windows and the sun, and a light colour grade. While mounted it takes over drawing the frame.
  */
 
-const BLOOM_LEVELS = 4;
+const BLOOM_LEVELS = 3;
 
 const VERTEX = /* glsl */ `
   varying vec2 vUv;
@@ -48,14 +48,14 @@ const OCCLUSION = /* glsl */ `
     float reach = radius * uProj.y / dist * 0.5;
     float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
     float shut = 0.0;
-    for (int i = 0; i < 14; i++) {
+    for (int i = 0; i < 8; i++) {
       float angle = turn + float(i) * 2.3999632;
-      vec2 offset = vec2(cos(angle) / uAspect, sin(angle)) * sqrt((float(i) + 0.5) / 14.0) * reach;
+      vec2 offset = vec2(cos(angle) / uAspect, sin(angle)) * sqrt((float(i) + 0.5) / 8.0) * reach;
       vec3 v = at(vUv + offset) - p;
       float len = length(v) + 1e-4;
       shut += max(dot(n, v / len) - 0.10, 0.0) * (1.0 - smoothstep(radius * 0.8, radius * 2.2, len));
     }
-    float open = 1.0 - clamp(shut / 14.0 * 2.6, 0.0, 0.75);
+    float open = 1.0 - clamp(shut / 8.0 * 2.6, 0.0, 0.75);
     gl_FragColor = vec4(mix(open, 1.0, smoothstep(700.0, 1600.0, dist)));
   }
 `;
@@ -98,30 +98,30 @@ const COMPOSITE = /* glsl */ `
   uniform sampler2D tBloom0;
   uniform sampler2D tBloom1;
   uniform sampler2D tBloom2;
-  uniform sampler2D tBloom3;
   uniform vec2 uTexel;
   uniform float uBloom;
   varying vec2 vUv;
   void main() {
     vec3 color = texture2D(tColor, vUv).rgb;
-    // smooth the occlusion without letting it bleed across edges
+    // smooth the occlusion without letting it bleed across edges (5-tap bilateral cross)
     float w = metres(vUv);
-    float sum = 0.0, total = 0.0;
-    for (int x = -1; x <= 2; x++) {
-      for (int y = -1; y <= 2; y++) {
-        vec2 uv = vUv + (vec2(x, y) - 0.5) * uTexel;
-        float fit = 1.0 / (0.02 + abs(metres(uv) - w) / max(w * 0.01, 0.3));
-        sum += texture2D(tOcclusion, uv).r * fit;
-        total += fit;
-      }
+    float invScale = 1.0 / max(w * 0.01, 0.3);
+    float sum = texture2D(tOcclusion, vUv).r;
+    float total = 1.0;
+    for (int i = 0; i < 4; i++) {
+      vec2 stepUv = vec2(i == 0 || i == 2 ? -1.0 : 1.0, i < 2 ? -1.0 : 1.0) * uTexel;
+      vec2 uv = vUv + stepUv;
+      float fit = 1.0 / (0.02 + abs(metres(uv) - w) * invScale);
+      sum += texture2D(tOcclusion, uv).r * fit;
+      total += fit;
     }
     float open = sum / total;
     float lum = dot(color, vec3(0.2126, 0.7152, 0.0722));
     open = mix(open, 1.0, smoothstep(0.7, 1.6, lum)); // lamps and lit windows are not shaded
     color *= mix(vec3(0.20, 0.24, 0.34), vec3(1.0), open);
 
-    color += (texture2D(tBloom0, vUv).rgb * 0.45 + texture2D(tBloom1, vUv).rgb * 0.6
-      + texture2D(tBloom2, vUv).rgb * 0.75 + texture2D(tBloom3, vUv).rgb * 0.9) * uBloom;
+    color += (texture2D(tBloom0, vUv).rgb * 0.65 + texture2D(tBloom1, vUv).rgb * 0.9
+      + texture2D(tBloom2, vUv).rgb * 1.15) * uBloom;
 
     gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>
@@ -142,7 +142,8 @@ function pass(fragmentShader: string, uniforms: Record<string, THREE.IUniform>):
 
 function makePipeline() {
   const colorOptions = { type: THREE.HalfFloatType, depthBuffer: false } as const;
-  const sceneTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+  // Avoid MSAA renderbuffer + DepthTexture: ANGLE D3D11 depth resolve via blitFramebuffer stalls laptop GPUs.
+  const sceneTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   sceneTarget.depthTexture = new THREE.DepthTexture(1, 1);
   const occlusionTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
   const bloomTargets = Array.from({ length: BLOOM_LEVELS }, () => new THREE.WebGLRenderTarget(1, 1, colorOptions));
@@ -162,7 +163,6 @@ function makePipeline() {
     tBloom0: { value: bloomTargets[0].texture },
     tBloom1: { value: bloomTargets[1].texture },
     tBloom2: { value: bloomTargets[2].texture },
-    tBloom3: { value: bloomTargets[3].texture },
     uTexel: { value: new THREE.Vector2() },
     uBloom: { value: 0.2 },
   });
@@ -185,7 +185,7 @@ function makePipeline() {
         height = size.y;
         sceneTarget.setSize(width, height);
         occlusionTarget.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
-        bloomTargets.forEach((t, i) => t.setSize(Math.ceil(width / 2 ** (i + 1)), Math.ceil(height / 2 ** (i + 1))));
+        bloomTargets.forEach((t, i) => t.setSize(Math.ceil(width / 2 ** (i + 2)), Math.ceil(height / 2 ** (i + 2))));
       }
       const draw = (material: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) => {
         quad.material = material;
@@ -202,7 +202,7 @@ function makePipeline() {
       occlusion.uniforms.uAspect.value = width / height;
       draw(occlusion, occlusionTarget);
 
-      bright.uniforms.uTexel.value.set(0.5 / width, 0.5 / height);
+      bright.uniforms.uTexel.value.set(1 / width, 1 / height);
       bright.uniforms.uThreshold.value = THREE.MathUtils.lerp(1.25, 0.55, nightFactor);
       draw(bright, bloomTargets[0]);
       for (let i = 1; i < BLOOM_LEVELS; i++) {

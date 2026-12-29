@@ -152,6 +152,8 @@ export default function InstancedStreetlamps({
     }
     poleMesh.instanceMatrix.needsUpdate = true;
     headMesh.instanceMatrix.needsUpdate = true;
+    poleMesh.computeBoundingSphere();
+    headMesh.computeBoundingSphere();
 
     const poolMesh = poolRef.current;
     if (poolMesh) {
@@ -162,7 +164,9 @@ export default function InstancedStreetlamps({
         poolMesh.setMatrixAt(i, dummy.matrix);
       });
       poolMesh.instanceMatrix.needsUpdate = true;
+      poolMesh.computeBoundingSphere();
     }
+    glowPoints.headGeom.computeBoundingSphere();
   }, [lamps, glowPoints]);
 
   if (lamps.length === 0) {
@@ -176,27 +180,23 @@ export default function InstancedStreetlamps({
       <instancedMesh
         ref={poleRef}
         args={[geometries.pole, undefined, lamps.length]}
-        frustumCulled={false}
       >
-        <meshStandardMaterial color="#30363C" roughness={0.65} metalness={0.35} />
+        <meshLambertMaterial color="#30363C" />
       </instancedMesh>
       <instancedMesh
         ref={headRef}
         args={[geometries.head, undefined, lamps.length]}
-        frustumCulled={false}
       >
-        <meshStandardMaterial
+        <meshLambertMaterial
           color={lit ? "#FFE6A6" : "#EAE6DB"}
           emissive="#FFC45E"
           emissiveIntensity={lit ? 1.9 * nightFactor : 0}
-          roughness={0.35}
         />
       </instancedMesh>
       {/* Night glow: warm light pools on the road and soft halos round the heads (two draw calls in all) */}
       <instancedMesh
         ref={poolRef}
         args={[glow.pool, undefined, lamps.length]}
-        frustumCulled={false}
         visible={lit}
         renderOrder={2}
       >
@@ -211,7 +211,7 @@ export default function InstancedStreetlamps({
           toneMapped={false}
         />
       </instancedMesh>
-      <points geometry={glowPoints.headGeom} frustumCulled={false} visible={lit} renderOrder={3}>
+      <points geometry={glowPoints.headGeom} visible={lit} renderOrder={3}>
         <pointsMaterial
           map={glow.haloTex}
           size={HALO_SIZE}
