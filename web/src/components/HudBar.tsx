@@ -32,6 +32,7 @@ interface HudBarProps {
   isNight: boolean;
   listOpen: boolean;
   tourActive: boolean;
+  hideOnMobile: boolean;
   openMenu: HudMenu;
   locateStatus: LocateStatus;
   tours: Tour[];
@@ -47,6 +48,7 @@ export default function HudBar({
   isNight,
   listOpen,
   tourActive,
+  hideOnMobile,
   openMenu,
   locateStatus,
   tours,
@@ -73,7 +75,7 @@ export default function HudBar({
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [openMenu, onSetMenu]);
 
-  const btn = `inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[0.9375rem] font-semibold sm:h-10 xl:px-3 ${BRAND_BAR_BTN}`;
+  const btn = `inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[0.9375rem] font-semibold md:h-10 xl:px-3 ${BRAND_BAR_BTN}`;
   const active = "bg-white/20";
 
   const locateLabel: Record<LocateStatus, string> = {
@@ -86,9 +88,17 @@ export default function HudBar({
   };
   const LocateIcon = locateStatus === "locating" ? Loader2 : locateStatus === "denied" || locateStatus === "unavailable" ? LocateOff : LocateFixed;
 
+  // Tours use the bottom of the screen for the stop card, so keep tools up top.
+  const dock = tourActive
+    ? ""
+    : "max-md:top-auto max-md:right-1/2 max-md:bottom-[calc(env(safe-area-inset-bottom)+1rem)] max-md:translate-x-1/2";
+  const menuPosition = tourActive
+    ? "top-full right-0 mt-2"
+    : "max-md:bottom-full max-md:right-1/2 max-md:mb-2 max-md:translate-x-1/2 max-md:max-h-(--map-panel-space) md:top-full md:right-0 md:mt-2";
+  const menuPanel = `glass-tilt absolute w-[min(340px,calc(100vw-1.5rem))] max-h-[calc(100dvh-9rem)] overflow-y-auto rounded-2xl border ${menuPosition} ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`;
+
   return (
-    // On phones the bar sits under the search field; during a tour (no search field) it moves to the top.
-    <div ref={rootRef} className={`fixed top-[calc(env(safe-area-inset-top)+0.75rem)] right-3 z-30 flex flex-col items-end gap-2 ${tourActive ? "" : "max-md:top-[calc(env(safe-area-inset-top)+7.25rem)]"}`}>
+    <div ref={rootRef} className={`fixed top-[calc(env(safe-area-inset-top)+0.75rem)] right-3 z-30 ${dock} ${hideOnMobile ? "max-md:hidden" : ""}`}>
       <nav
         aria-label="Map tools"
         className={`flex items-center gap-1 rounded-2xl border p-1 ${PANEL_SHADOW} ${BRAND_BAR}`}
@@ -146,7 +156,7 @@ export default function HudBar({
         <div
           role="menu"
           aria-label="Choose a guided tour"
-          className={`${leaving ? "animate-panel-out" : "animate-panel-in"} glass-tilt w-[min(340px,calc(100vw-1.5rem))] rounded-2xl border p-2 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
+          className={`${leaving ? "animate-panel-out" : "animate-panel-in"} ${menuPanel} p-2`}
         >
           <p className={`px-2 pt-1 pb-2 text-sm font-semibold ${muted}`}>Guided tours</p>
           {tours.map((t) => (
@@ -177,7 +187,7 @@ export default function HudBar({
         <div
           role="dialog"
           aria-label="Map settings"
-          className={`${leaving ? "animate-panel-out" : "animate-panel-in"} glass-tilt max-h-[calc(100dvh-9rem)] w-[min(340px,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border p-3 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
+          className={`${leaving ? "animate-panel-out" : "animate-panel-in"} ${menuPanel} p-3`}
         >
           {settingsContent}
         </div>

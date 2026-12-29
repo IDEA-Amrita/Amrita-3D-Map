@@ -20,6 +20,7 @@ interface SearchBarProps {
   leaving?: boolean;
   savedIds: string[];
   recentIds: string[];
+  onSearchFocus: () => void;
   onQueryChange: (q: string) => void;
   onCategoryChange: (cat: FilterCategory) => void;
   onSelectBuilding: (building: BuildingMeta) => void;
@@ -49,6 +50,7 @@ export default function SearchBar({
   leaving,
   savedIds,
   recentIds,
+  onSearchFocus,
   onQueryChange,
   onCategoryChange,
   onSelectBuilding,
@@ -197,7 +199,10 @@ export default function SearchBar({
             placeholder="Search buildings, canteens, hostels…"
             enterKeyHint="search"
             autoComplete="off"
-            onFocus={() => setIsOpen(true)}
+            onFocus={() => {
+              onSearchFocus();
+              setIsOpen(true);
+            }}
             onChange={(e) => {
               onQueryChange(e.target.value);
               setHighlightedIdx(0);
@@ -274,7 +279,7 @@ export default function SearchBar({
           id="campus-search-results"
           role="listbox"
           aria-label={hasQuery ? "Search results" : "Suggested places"}
-          className={`animate-panel-in max-h-[min(420px,58dvh)] overflow-y-auto overscroll-contain rounded-2xl border p-1.5 ${shell} ${PANEL_CAP}`}
+          className={`animate-panel-in max-h-[min(420px,58dvh)] max-md:max-h-[min(420px,58dvh,var(--map-panel-space))] overflow-y-auto overscroll-contain rounded-2xl border p-1.5 ${shell} ${PANEL_CAP}`}
         >
           {options.length === 0 && hasQuery && (
             <div className={`px-3 py-4 text-sm ${muted}`}>
