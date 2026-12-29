@@ -115,6 +115,15 @@ test("plain single-destination queries return null so Layer 0 fast-path handles 
   assert.equal(parseLocalTripPlan("Sopanam"), null);
 });
 
+test("and then after that keeps sequential order (tennis -> eat)", () => {
+  const plan = parseLocalTripPlan("I want to go play tennis and then after that I want to go eat");
+  assert.ok(plan);
+  assert.equal(plan.intent, "multi_stop_trip");
+  assert.equal(plan.stops.length, 2);
+  assert.deepEqual(plan.stops[0], { kind: "place", query: "tennis courts" });
+  assert.deepEqual(plan.stops[1], { kind: "category_near", category: "food", subtype: "canteen" });
+});
+
 test("single personal-slot query emits single_route", () => {
   const plan = parseLocalTripPlan("Take me back to my hostel");
   assert.ok(plan);
