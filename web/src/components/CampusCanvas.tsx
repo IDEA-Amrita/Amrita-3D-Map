@@ -395,7 +395,7 @@ function CampusCanvas({
   onReady,
   userLocation = null,
 }: CampusCanvasProps) {
-  const { profile, stepDown } = useRenderProfile(qualityPreference);
+  const { profile, stepDown, stepUp } = useRenderProfile(qualityPreference);
   const lowPower = profile.tier === "low";
 
   useEffect(() => {
@@ -408,9 +408,26 @@ function CampusCanvas({
   const [modelReady, setModelReady] = useState(false);
   useEffect(() => {
     if (!modelReady) return;
-    const timer = window.setTimeout(() => setWatchFps(true), 500);
+    const timer = window.setTimeout(() => setWatchFps(true), 5000);
     return () => window.clearTimeout(timer);
   }, [modelReady]);
+  const lastVisibleAtRef = useRef<number>(0);
+  useEffect(() => {
+    const onVisibility = () => {
+      if (!document.hidden) lastVisibleAtRef.current = performance.now();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+  const handlePerfDecline = useCallback(() => {
+    if (typeof document !== "undefined" && document.hidden) return;
+    if (performance.now() - lastVisibleAtRef.current < 3000) return;
+    stepDown();
+  }, [stepDown]);
+  const handlePerfIncline = useCallback(() => {
+    if (typeof document !== "undefined" && document.hidden) return;
+    stepUp();
+  }, [stepUp]);
   const handleReady = useCallback(() => {
     setModelReady(true);
     onReady();
@@ -492,10 +509,11 @@ function CampusCanvas({
 
         {watchFps && qualityPreference === "auto" && (
           <PerformanceMonitor
-            ms={200}
-            iterations={4}
-            bounds={() => [24, 55]}
-            onDecline={stepDown}
+            ms={500}
+            iterations={6}
+            bounds={() => [20, 48]}
+            onDecline={handlePerfDecline}
+            onIncline={handlePerfIncline}
           />
         )}
         <AmbientLife enabled={profile.ambientMotion} nightFactor={lighting.nightFactor} />

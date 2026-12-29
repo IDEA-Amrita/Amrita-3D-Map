@@ -37,10 +37,14 @@ const PROFILES: Record<QualityTier, RenderProfile> = {
   },
 };
 const ORDER: QualityTier[] = ["low", "medium", "high"];
+const MAX_AUTO_PENALTY = 1;
+const STEP_DOWN_COOLDOWN_MS = 4000;
+const STEP_UP_COOLDOWN_MS = 8000;
 
 let gpuTierCap: QualityTier | null = null;
 let gpuLabel = "GPU?";
 let autoPenalty = 0;
+let lastAutoAdjustMs = -Infinity;
 const stateListeners = new Set<() => void>();
 
 function notifyProfileListeners(): void {
@@ -53,35 +57,62 @@ function subscribeProfileState(onChange: () => void): () => void {
 }
 
 /**
- * Inspect the active WebGL renderer once the Canvas context is created so integrated laptop
- * GPUs and software fallback rasterizers drop to an appropriate initial quality tier.
+ * Classify a WebGL renderer string so software fallback rasterizers drop to "low",
+ * while real hardware GPUs (including Intel Iris / Arc / UHD) start at "high" and let
+ * sustained frame rate decide if they should step down to "medium".
+ */
+export function classifyGpuRenderer(renderer: string): { cap: QualityTier; label: string } {
+  if (/swiftshader|llvmpipe|softpipe|microsoft basic render/i.test(renderer)) {
+    return { cap: "low", label: "Software" };
+  }
+  if (/nvidia|geforce|rtx|gtx/i.test(renderer)) {
+    const m = renderer.match(/(RTX|GTX)\s*\d+\w*/i);
+    return { cap: "high", label: m ? m[0] : "NVIDIA" };
+  }
+  if (/intel/i.test(renderer)) {
+    if (/arc\b|arc\(tm\)/i.test(renderer)) return { cap: "high", label: "Intel Arc" };
+    if (/iris/i.test(renderer)) return { cap: "high", label: "Intel Iris" };
+    return { cap: "high", label: "Intel iGPU" };
+  }
+  const cleaned = renderer.replace(/^ANGLE\s*\([^,]+,\s*/i, "").trim().slice(0, 18);
+  return { cap: "high", label: cleaned || "Unknown GPU" };
+}
+
+/**
+ * Resolve the active Auto quality tier from device heuristics, GPU cap, and FPS penalty.
+ * Hardware GPUs floor at "medium" so Auto never drops a capable laptop into low-power mode.
+ */
+export function resolveAutoTier(
+  detected: QualityTier,
+  gpuCap: QualityTier | null,
+  penalty: number,
+): QualityTier {
+  const baseIdx = gpuCap
+    ? Math.min(ORDER.indexOf(detected), ORDER.indexOf(gpuCap))
+    : ORDER.indexOf(detected);
+  // Only allow Auto to pick "low" (lowPower mode) on detected software renderers
+  // or ultra-low-spec devices (<= 3 GB RAM / < 4 cores). Hardware GPUs floor at "medium".
+  const minIdx = detected === "low" || gpuCap === "low" ? 0 : 1;
+  return ORDER[Math.max(minIdx, baseIdx - Math.max(0, penalty))];
+}
+
+/**
+ * Inspect the active WebGL renderer once the Canvas context is created.
  */
 export function reportWebGlRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext): void {
-  let detected: QualityTier = "high";
-  let shortGpu = "Unknown GPU";
+  let result: { cap: QualityTier; label: string } = { cap: "high", label: "Unknown GPU" };
   try {
     const ext = gl.getExtension("WEBGL_debug_renderer_info");
     const renderer = ext
       ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? "")
       : String(gl.getParameter(gl.RENDERER) ?? "");
-    if (/swiftshader|llvmpipe|softpipe|microsoft basic render/i.test(renderer)) {
-      detected = "low";
-      shortGpu = "Software";
-    } else if (/intel.*(uhd|iris|hd\s*graphics|arc\(tm\)\s*graphics)|intel\(r\)\s*graphics/i.test(renderer)) {
-      detected = "medium";
-      shortGpu = "Intel iGPU";
-    } else if (/nvidia|geforce|rtx|gtx/i.test(renderer)) {
-      const m = renderer.match(/(RTX|GTX)\s*\d+\w*/i);
-      shortGpu = m ? m[0] : "NVIDIA";
-    } else if (renderer) {
-      shortGpu = renderer.replace(/^ANGLE\s*\([^,]+,\s*/i, "").slice(0, 18);
-    }
+    result = classifyGpuRenderer(renderer);
   } catch {
-    detected = "high";
+    result = { cap: "high", label: "Unknown GPU" };
   }
-  if (gpuTierCap !== detected || gpuLabel !== shortGpu) {
-    gpuTierCap = detected;
-    gpuLabel = shortGpu;
+  if (gpuTierCap !== result.cap || gpuLabel !== result.label) {
+    gpuTierCap = result.cap;
+    gpuLabel = result.label;
     notifyProfileListeners();
   }
 }
@@ -115,6 +146,7 @@ export function useRenderProfile(preference: QualityPreference = "auto"): {
   profile: RenderProfile;
   autoTier: QualityTier;
   stepDown: () => void;
+  stepUp: () => void;
 } {
   const detected = useSyncExternalStore(subscribe, detectTier, () => "medium" as QualityTier);
   const reducedMotion = useSyncExternalStore(
@@ -126,21 +158,30 @@ export function useRenderProfile(preference: QualityPreference = "auto"): {
   const penalty = useSyncExternalStore(subscribeProfileState, () => autoPenalty, () => 0);
 
   const stepDown = useCallback(() => {
-    if (autoPenalty < ORDER.length - 1) {
+    const now = performance.now();
+    if (autoPenalty < MAX_AUTO_PENALTY && now - lastAutoAdjustMs >= STEP_DOWN_COOLDOWN_MS) {
       autoPenalty += 1;
+      lastAutoAdjustMs = now;
       notifyProfileListeners();
     }
   }, []);
 
-  const cappedIdx = gpuCap
-    ? Math.min(ORDER.indexOf(detected), ORDER.indexOf(gpuCap))
-    : ORDER.indexOf(detected);
-  const autoTier = ORDER[Math.max(0, cappedIdx - penalty)];
+  const stepUp = useCallback(() => {
+    const now = performance.now();
+    if (autoPenalty > 0 && now - lastAutoAdjustMs >= STEP_UP_COOLDOWN_MS) {
+      autoPenalty -= 1;
+      lastAutoAdjustMs = now;
+      notifyProfileListeners();
+    }
+  }, []);
+
+  const autoTier = resolveAutoTier(detected, gpuCap, penalty);
   const tier = preference === "auto" ? autoTier : preference;
   const base = PROFILES[tier];
   return {
     profile: reducedMotion ? { ...base, ambientMotion: false } : base,
     autoTier,
     stepDown,
+    stepUp,
   };
 }
