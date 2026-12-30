@@ -5,8 +5,8 @@
   /* behind the browser's own bars on phones; CampusMapShell keeps it in step with the scene */
   --page-bg: #22101a;
   --foreground: #0f172a;
-  /* Space for the mobile toolbar, its bottom margin and a gap above it. */
-  --map-dock-clearance: calc(env(safe-area-inset-bottom) + 5rem);
+  /* Space for the mobile bottom dock (incl. raised AI Guide button), its margin and a gap above it. */
+  --map-dock-clearance: calc(env(safe-area-inset-bottom) + 5.75rem);
   /* Leave the search field and category filters visible above open panels. */
   --map-panel-space: calc(100dvh - env(safe-area-inset-top) - 7.25rem - var(--map-dock-clearance));
   /* UIKit's sheet/navigation curve: fast out, long soft settle. */

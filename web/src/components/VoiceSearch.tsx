@@ -49,6 +49,8 @@ type Engine = new () => Recognition;
 type Props = {
   isNight: boolean;
   onOpen: () => void;
+  openTriggerRef?: React.RefObject<(() => void) | null>;
+  hideTrigger?: boolean;
   buildings: BuildingMeta[];
   gate?: BuildingMeta;
   position: BuildingMeta | null;
@@ -82,6 +84,8 @@ interface PendingHostelPlan {
 export default function VoiceSearch({
   isNight,
   onOpen,
+  openTriggerRef,
+  hideTrigger = false,
   buildings,
   gate,
   position,
@@ -514,23 +518,37 @@ export default function VoiceSearch({
       ? turn.reply.mapEffect.category
       : null;
 
+  const openDialog = useCallback(() => {
+    onOpen();
+    setGps(Boolean(position));
+    setMessage("");
+    dialog.current?.showModal();
+  }, [onOpen, position]);
+
+  useEffect(() => {
+    if (!openTriggerRef) return;
+    openTriggerRef.current = openDialog;
+    return () => {
+      if (openTriggerRef.current === openDialog) {
+        openTriggerRef.current = null;
+      }
+    };
+  }, [openTriggerRef, openDialog]);
+
   return (
     <>
-      <button
-        type="button"
-        aria-label="Campus guide"
-        title="Campus guide"
-        aria-haspopup="dialog"
-        className="grid size-12 place-items-center rounded-2xl border border-brand/60 bg-white text-brand shadow-md hover:bg-rose-50 sm:size-11"
-        onClick={() => {
-          onOpen();
-          setGps(Boolean(position));
-          setMessage("");
-          dialog.current?.showModal();
-        }}
-      >
-        <AudioLines size={23} strokeWidth={2.4} />
-      </button>
+      {!hideTrigger && (
+        <button
+          type="button"
+          aria-label="Campus guide"
+          title="Campus guide"
+          aria-haspopup="dialog"
+          className="grid size-12 place-items-center rounded-2xl border border-brand/60 bg-white text-brand shadow-md hover:bg-rose-50 sm:size-11"
+          onClick={openDialog}
+        >
+          <AudioLines size={23} strokeWidth={2.4} />
+        </button>
+      )}
 
       <dialog
         ref={dialog}

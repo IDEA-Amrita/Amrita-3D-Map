@@ -1,10 +1,11 @@
 "use client";
 
 import { useId } from "react";
-import { HelpCircle, Info, Moon, Sun, Sunrise, Sunset, Type } from "lucide-react";
+import { HelpCircle, Info, MessageSquarePlus, Moon, Sun, Sunrise, Sunset, Type } from "lucide-react";
 import type { QualityPreference, QualityTier } from "@/lib/deviceProfile";
 import { TIME_PRESETS, formatIstMinutes, type SolarLightingState, type TimePreset } from "@/lib/solar";
 import { FOCUS_RING, mutedText, subtleBorder } from "@/lib/ui";
+import FeedbackLink from "./FeedbackLink";
 
 export type TextScale = "normal" | "large";
 
@@ -230,23 +231,31 @@ export default function SettingsMenu({
         </div>
       </section>
 
-      <section aria-label="Help" className={`flex gap-1.5 border-t pt-3 ${border}`}>
-        <button
-          type="button"
-          onClick={onShowHelp}
-          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[0.8125rem] font-medium ${border} ${FOCUS_RING} hover-glow`}
+      <section aria-label="Help" className={`space-y-1.5 border-t pt-3 ${border}`}>
+        <div className="flex gap-1.5">
+          <button
+            type="button"
+            onClick={onShowHelp}
+            className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[0.8125rem] font-medium ${border} ${FOCUS_RING} hover-glow`}
+          >
+            <HelpCircle className="h-4 w-4" aria-hidden="true" />
+            How to move
+          </button>
+          <button
+            type="button"
+            onClick={onShowAbout}
+            className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[0.8125rem] font-medium ${border} ${FOCUS_RING} hover-glow`}
+          >
+            <Info className="h-4 w-4" aria-hidden="true" />
+            About
+          </button>
+        </div>
+        <FeedbackLink
+          className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border text-[0.8125rem] font-medium md:hidden ${border} ${FOCUS_RING} hover-glow`}
         >
-          <HelpCircle className="h-4 w-4" aria-hidden="true" />
-          How to move
-        </button>
-        <button
-          type="button"
-          onClick={onShowAbout}
-          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[0.8125rem] font-medium ${border} ${FOCUS_RING} hover-glow`}
-        >
-          <Info className="h-4 w-4" aria-hidden="true" />
-          About
-        </button>
+          <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
+          Send feedback
+        </FeedbackLink>
       </section>
     </div>
   );

@@ -246,17 +246,16 @@ export default function CameraRig({
     const phone = isPhoneViewport();
     const panelFrac = !phone && viewportW > 0 ? Math.min(0.45, 424 / viewportW) : 0;
     const cam = controls?.object;
-    // Phones: the route must fit the narrow width and the lower half of the screen, so size the distance
-    // from the camera's real horizontal/vertical field of view instead of the desktop rule of thumb.
+    // Phones: directions sit in a bottom peek sheet (~26-28% height), so frame the route cleanly
+    // in the upper ~70% map window.
     let dist = Math.max(125, Math.min(680, activeRoute.bounds.radius * 2.35 * (1 + panelFrac * 0.7)));
     if (phone && cam instanceof THREE.PerspectiveCamera) {
       const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
       const tanH = tanV * cam.aspect;
-      const fit = (activeRoute.bounds.radius * 1.1) / Math.min(tanH, tanV * 0.5);
-      dist = Math.max(160, Math.min(MAX_DISTANCE_PHONE * 0.95, fit) / Math.hypot(0.45, 0.74, 0.55));
+      const fit = (activeRoute.bounds.radius * 1.12) / Math.min(tanH, tanV * 0.65);
+      dist = Math.max(150, Math.min(MAX_DISTANCE_PHONE * 0.95, fit) / Math.hypot(0.45, 0.74, 0.55));
     }
-    // Phones: the directions panel covers the top half, so show the route in the lower band.
-    let [cx, cz] = phone ? shiftForPanel(rcx, rcz, [dist * 0.45, dist * 0.74, dist * 0.55], -0.22, cam) : [rcx, rcz];
+    let [cx, cz] = phone ? shiftForPanel(rcx, rcz, [dist * 0.45, dist * 0.74, dist * 0.55], 0.14, cam) : [rcx, rcz];
     if (panelFrac > 0 && cam instanceof THREE.PerspectiveCamera) {
       const viewDist = dist * Math.hypot(0.45, 0.74, 0.55);
       const visibleW = 2 * viewDist * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect;
