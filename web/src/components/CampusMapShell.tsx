@@ -31,6 +31,7 @@ import {
 import { useRenderProfile, type QualityPreference } from "@/lib/deviceProfile";
 import { useIsMobile, useReducedMotion } from "@/lib/ui";
 import { MY_LOCATION_TOKEN, buildSearch, buildSlugIndex, parseUrlState, shareLink } from "@/lib/urlState";
+import BottomSheet from "./BottomSheet";
 import BuildingInfoCard, { type WalkInfo } from "./BuildingInfoCard";
 import { AboutModal, CampusListPanel } from "./CampusHudPanels";
 import DebugInspectorOverlay from "./DebugInspectorOverlay";
@@ -170,6 +171,8 @@ export default function CampusMapShell() {
 
   const navInputRef = useRef<CameraNavInput>(createCameraNavInput());
   const compassNeedleRef = useRef<HTMLDivElement | null>(null);
+  const voiceOpenRef = useRef<(() => void) | null>(null);
+  const handleOpenVoice = useCallback(() => voiceOpenRef.current?.(), []);
 
   // Cartography debug overlay tools (?debug=1)
   const [debugSatelliteEnabled, setDebugSatelliteEnabled] = useState(false);
@@ -956,6 +959,7 @@ export default function CampusMapShell() {
             setListOpen((v) => !v);
           }}
           onLocate={handleLocate}
+          onOpenVoice={handleOpenVoice}
           onSetMenu={(menu) => {
             if (menu) setListOpen(false);
             setOpenMenu(menu);
@@ -964,14 +968,24 @@ export default function CampusMapShell() {
           onExitTour={handleExitTour}
         />
 
-        {/* Search and directions share the top-left slot, so each fades out while the other fades in. */}
+        {/* Search and directions share the top-left slot on desktop; directions become a swipeable bottom sheet on mobile. */}
         <Presence show={!activeTourStop && directionsOpen}>
           {(leaving) =>
             activeMultiStopRoute ? (
-              <div
-                className={`${leaving ? "animate-panel-out" : "animate-panel-in"} fixed top-[calc(env(safe-area-inset-top)+0.75rem)] left-3 right-3 z-30 flex flex-col gap-2 md:right-auto md:w-[400px]`}
+              <BottomSheet
+                label="Multi-stop walking directions"
+                isNight={isNight}
+                desktopClassName="top-[calc(env(safe-area-inset-top)+0.75rem)] left-3 w-[400px]"
+                initialSnap="peek"
+                resetKey={activeMultiStopRoute.stops.map((s) => s.id).join("->")}
+                peekHeight={232}
+                topClearance={68}
+                zIndexClass="z-30"
+                desktopPaddingClass="p-3.5"
+                leaving={leaving}
               >
                 <MultiStopDirectionsCard
+                  embedded
                   route={activeMultiStopRoute}
                   buildings={buildings}
                   activeLegIndex={activeLegIndex}
@@ -998,7 +1012,7 @@ export default function CampusMapShell() {
                   }}
                   onClose={() => setDirectionsOpen(false)}
                 />
-              </div>
+              </BottomSheet>
             ) : (
               <DirectionsPanel
                 leaving={leaving}
@@ -1056,43 +1070,46 @@ export default function CampusMapShell() {
               onQueryChange={setSearchQuery}
               onCategoryChange={handleCategoryChange}
               onSelectBuilding={handleSelectBuilding}
-              voiceSearch={
-                <VoiceSearch
-                  isNight={isNight}
-                  onOpen={() => {
-                    setListOpen(false);
-                    setOpenMenu(null);
-                  }}
-                  buildings={buildings}
-                  gate={byId.get(MAIN_GATE_ID)}
-                  position={myLocationBuilding}
-                  locateStatus={locateStatus}
-                  onLocate={() => startLocate({ focus: false, asStart: false })}
-                  walk={(from, to) => walkGraph && adjacency ? findWalkingRoute(walkGraph, adjacency, from, to) : null}
-                  walkGraph={walkGraph}
-                  adjacency={adjacency}
-                  onStartMultiStopRoute={handleStartMultiStopRoute}
-                  onRoute={(toId, gps, explicitFromId) => {
-                    openDirections(toId);
-                    setVoiceEnabled(true);
-                    if (explicitFromId) {
-                      setFromId(explicitFromId);
-                    } else {
-                      setFromId(gps ? MY_LOCATION_TOKEN : MAIN_GATE_ID);
-                      if (gps && !myLocationBuilding) startLocate({ focus: false, asStart: false });
-                    }
-                  }}
-                  onSelectBuilding={handleSelectBuilding}
-                  onSelectCategory={handleCategoryChange}
-                  onStartTour={handleStartTour}
-                  onSetTimePreset={handleSelectPreset}
-                />
-              }
+              onOpenVoice={handleOpenVoice}
               onOpenDirections={() => openDirections(selectedBuilding?.id ?? null)}
               onClearRecent={() => setRecentIds([])}
             />
           )}
         </Presence>
+
+        {/* Single shared AI Campus Guide modal (opened from mobile bottom dock center hero or desktop search bar) */}
+        <VoiceSearch
+          hideTrigger
+          openTriggerRef={voiceOpenRef}
+          isNight={isNight}
+          onOpen={() => {
+            setListOpen(false);
+            setOpenMenu(null);
+          }}
+          buildings={buildings}
+          gate={byId.get(MAIN_GATE_ID)}
+          position={myLocationBuilding}
+          locateStatus={locateStatus}
+          onLocate={() => startLocate({ focus: false, asStart: false })}
+          walk={(from, to) => walkGraph && adjacency ? findWalkingRoute(walkGraph, adjacency, from, to) : null}
+          walkGraph={walkGraph}
+          adjacency={adjacency}
+          onStartMultiStopRoute={handleStartMultiStopRoute}
+          onRoute={(toId, gps, explicitFromId) => {
+            openDirections(toId);
+            setVoiceEnabled(true);
+            if (explicitFromId) {
+              setFromId(explicitFromId);
+            } else {
+              setFromId(gps ? MY_LOCATION_TOKEN : MAIN_GATE_ID);
+              if (gps && !myLocationBuilding) startLocate({ focus: false, asStart: false });
+            }
+          }}
+          onSelectBuilding={handleSelectBuilding}
+          onSelectCategory={handleCategoryChange}
+          onStartTour={handleStartTour}
+          onSetTimePreset={handleSelectPreset}
+        />
 
         <Presence show={listOpen && !activeTourStop}>
           {(leaving) => (

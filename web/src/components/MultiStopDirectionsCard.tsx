@@ -43,6 +43,8 @@ export interface MultiStopDirectionsCardProps {
   buildings: BuildingMeta[];
   activeLegIndex?: number;
   isNight: boolean;
+  /** True when rendered inside BottomSheet (drops outer card border/shadow). */
+  embedded?: boolean;
   onSelectLeg?: (legIndex: number) => void;
   onUpdateStops: (nextStopIds: string[]) => void;
   onFrameRoute: () => void;
@@ -70,6 +72,7 @@ export default function MultiStopDirectionsCard({
   buildings,
   activeLegIndex = 0,
   isNight,
+  embedded = false,
   onSelectLeg,
   onUpdateStops,
   onFrameRoute,
@@ -148,7 +151,7 @@ export default function MultiStopDirectionsCard({
   return (
     <section
       aria-label="Multi-stop walking directions"
-      className={`rounded-2xl border p-3.5 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
+      className={embedded ? "" : `rounded-2xl border p-3.5 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
     >
       {/* Header & Totals */}
       <div className="flex items-start justify-between gap-2">

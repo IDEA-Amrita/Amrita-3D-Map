@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowRight,
   ArrowUp,
   ArrowUpDown,
   ArrowUpLeft,
@@ -21,10 +22,11 @@ import {
 import type { DirectionStep, StepKind } from "@/lib/directions";
 import { formatMeters, formatWalkMinutes } from "@/lib/geo";
 import { searchBuildings } from "@/lib/search";
-import { FOCUS_RING, PANEL_CAP, PANEL_SHADOW, PRIMARY_BTN, mutedText, outlineBtn, panelCls, subtleBorder } from "@/lib/ui";
+import { FOCUS_RING, PRIMARY_BTN, mutedText, outlineBtn, panelCls, subtleBorder, useIsMobile } from "@/lib/ui";
 import { MY_LOCATION_TOKEN } from "@/lib/urlState";
 import { CATEGORY_META, type BuildingMeta, type RouteResult } from "@/types/campus";
 
+import BottomSheet, { type SheetSnap } from "./BottomSheet";
 import VoiceGuide from "./VoiceGuide";
 import type { UserLocation3D } from "./UserLocationMarker";
 
@@ -81,14 +83,19 @@ export default function DirectionsPanel({
   onFrameRoute,
   onShareRoute,
   onClearRoute,
-  voiceEnabled, toggleVoice, location, locating,
+  voiceEnabled,
+  toggleVoice,
+  location,
+  locating,
   onClose,
 }: DirectionsPanelProps) {
+  const isMobile = useIsMobile();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [activeField, setActiveField] = useState<ActiveField>(null);
   const [fieldQuery, setFieldQuery] = useState("");
   const [highlightedIdx, setHighlightedIdx] = useState(0);
-  // Phones start with the step list folded so the route on the map stays visible.
+  const [sheetSnap, setSheetSnap] = useState<SheetSnap>(route ? "peek" : "half");
+  const [snapRequest, setSnapRequest] = useState<{ snap: SheetSnap; nonce: number } | null>(null);
   const [stepsOpen, setStepsOpen] = useState(
     () => typeof window === "undefined" || !window.matchMedia("(max-width: 767px)").matches,
   );
@@ -118,7 +125,16 @@ export default function DirectionsPanel({
 
   const activeIdx = optionCount === 0 ? -1 : Math.min(highlightedIdx, optionCount - 1);
 
+  const requestSnap = (snap: SheetSnap) => {
+    if (isMobile) {
+      setSnapRequest((prev) => ({ snap, nonce: (prev?.nonce ?? 0) + 1 }));
+    }
+  };
+
   const commitPick = (building: BuildingMeta) => {
+    const completingRoute =
+      (activeField === "from" && toBuilding && building.id !== toBuilding.id) ||
+      (activeField === "to" && fromBuilding && building.id !== fromBuilding.id);
     if (activeField === "from") {
       onSelectFrom(building);
     } else if (activeField === "to") {
@@ -126,6 +142,9 @@ export default function DirectionsPanel({
     }
     setActiveField(null);
     setFieldQuery("");
+    if (completingRoute) {
+      requestSnap("peek");
+    }
   };
 
   const commitIndex = (idx: number) => {
@@ -133,6 +152,9 @@ export default function DirectionsPanel({
       onUseMyLocation();
       setActiveField(null);
       setFieldQuery("");
+      if (toBuilding) {
+        requestSnap("peek");
+      }
       return;
     }
     const b = results[idx - (showMyLocation ? 1 : 0)];
@@ -157,9 +179,9 @@ export default function DirectionsPanel({
     }
   };
 
-  const iconBtn = `flex h-11 w-11 items-center justify-center rounded-xl border sm:h-10 sm:w-10 ${outlineBtn(isNight)} ${FOCUS_RING}`;
+  const iconBtn = `flex h-10 w-10 items-center justify-center rounded-xl border ${outlineBtn(isNight)} ${FOCUS_RING}`;
   const fieldShell = `relative flex items-center rounded-xl border ${isNight ? "border-slate-300/15 bg-slate-800/75" : "border-slate-900/12 bg-white/85"}`;
-  const inputCls = `h-12 w-full bg-transparent px-2.5 text-base focus:outline-none sm:h-11 sm:text-[0.9375rem] ${
+  const inputCls = `h-11 w-full bg-transparent px-2.5 text-base focus:outline-none sm:text-[0.9375rem] ${
     isNight ? "text-slate-100 placeholder:text-slate-400" : "text-slate-900 placeholder:text-slate-500"
   }`;
 
@@ -177,7 +199,10 @@ export default function DirectionsPanel({
         {isMe ? (
           <LocateFixed className="ml-3 h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
         ) : (
-          <span className={`ml-3.5 h-3 w-3 shrink-0 rounded-full ${field === "from" ? "bg-[#A3133F]" : "bg-[#D97706]"}`} aria-hidden="true" />
+          <span
+            className={`ml-3.5 h-3 w-3 shrink-0 rounded-full ${field === "from" ? "bg-[#A3133F]" : "bg-[#D97706]"}`}
+            aria-hidden="true"
+          />
         )}
         <input
           type="text"
@@ -192,6 +217,7 @@ export default function DirectionsPanel({
             setActiveField(field);
             setFieldQuery("");
             setHighlightedIdx(0);
+            requestSnap("full");
           }}
           onChange={(e) => {
             setFieldQuery(e.target.value);
@@ -219,189 +245,294 @@ export default function DirectionsPanel({
     );
   };
 
-  return (
+  const renderPickerList = () => (
     <div
-      ref={containerRef}
-      className={`${leaving ? "animate-panel-out" : "animate-panel-in"} fixed top-[calc(env(safe-area-inset-top)+0.75rem)] left-3 right-3 z-30 flex flex-col gap-2 md:right-auto md:w-[400px]`}
+      id="directions-picker"
+      role="listbox"
+      aria-label={activeField === "from" ? "Starting point options" : "Destination options"}
+      className={`mt-2 max-h-[min(320px,42dvh)] overflow-y-auto overscroll-contain rounded-2xl border p-1.5 ${border} ${panelCls(isNight)}`}
     >
-      <section
-        aria-label="Walking directions"
-        className={`flex max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top))] flex-col overflow-y-auto overscroll-contain rounded-2xl border p-3.5 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-semibold tracking-tight">Walking directions</h2>
-          <div className="flex items-center gap-1.5">
-            <button type="button" aria-label="Swap start and destination" onClick={onSwap} className={iconBtn}>
-              <ArrowUpDown className="h-4 w-4" />
-            </button>
-            <button type="button" aria-label="Close directions" onClick={onClose} className={iconBtn}>
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-2.5 flex flex-col gap-2">
-          {renderField("from")}
-          {renderField("to")}
-        </div>
-
-        {locating && <p role="status" className="mt-2 text-sm">Finding your campus location…</p>}
-        {route && steps.length > 0 && !leaving && (
-          <VoiceGuide key={JSON.stringify([route.fromId, route.toId])} enabled={voiceEnabled}
-            toggle={toggleVoice} steps={steps} route={route} location={location} />
-        )}
-        {route ? (
-          <div className={`mt-3 flex min-h-0 max-[690px]:shrink-0 flex-col border-t pt-3 ${border}`}>
-            <div className="grid grid-cols-3 gap-2" aria-live="polite">
-              {[
-                { Icon: Clock, label: "Walk", value: formatWalkMinutes(route.estimatedSeconds), tint: "text-[#14B8A6]" },
-                { Icon: Route, label: "Distance", value: formatMeters(route.distanceM), tint: "" },
-                { Icon: TrendingUp, label: "Climb", value: `+${Math.round(route.elevationGainM)} m`, tint: "text-[#F59E0B]" },
-              ].map(({ Icon, label, value, tint }) => (
-                <div key={label} className={`rounded-xl border px-2.5 py-2 ${border} ${isNight ? "bg-slate-800/60" : "bg-white/70"}`}>
-                  <div className={`flex items-center gap-1 text-xs font-medium ${muted}`}>
-                    <Icon className={`h-3.5 w-3.5 ${tint}`} aria-hidden="true" />
-                    {label}
-                  </div>
-                  <div className="mt-0.5 text-base font-semibold tabular-nums">{value}</div>
-                </div>
-              ))}
-            </div>
-
-            {steps.length > 0 && (
-              <div className="mt-3 flex min-h-0 flex-col">
-                <button
-                  type="button"
-                  aria-expanded={stepsOpen}
-                  aria-controls="direction-steps"
-                  onClick={() => setStepsOpen((v) => !v)}
-                  className={`flex min-h-10 items-center justify-between rounded-lg px-1 text-sm font-semibold ${muted} ${FOCUS_RING}`}
-                >
-                  <span>Step by step ({steps.length})</span>
-                  <span aria-hidden="true">{stepsOpen ? "Hide" : "Show"}</span>
-                </button>
-                {stepsOpen && (
-                  <ol id="direction-steps" className="mt-1 max-h-[34dvh] space-y-0.5 overflow-y-auto overscroll-contain pr-1 sm:max-h-[40dvh]">
-                    {steps.map((s, i) => {
-                      const Icon = STEP_ICONS[s.kind];
-                      return (
-                        <li key={`${i}-${s.kind}`} className="flex items-start gap-2.5 rounded-lg px-1 py-1.5 text-sm leading-snug">
-                          <span
-                            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-                              s.kind === "arrive"
-                                ? "bg-[#D97706] text-white"
-                                : s.kind === "start"
-                                  ? "bg-[#A3133F] text-white"
-                                  : isNight
-                                    ? "bg-slate-800 text-brand-soft"
-                                    : "bg-brand/10 text-brand"
-                            }`}
-                            aria-hidden="true"
-                          >
-                            <Icon className="h-3.5 w-3.5" />
-                          </span>
-                          <span className="pt-1">{s.text}</span>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                )}
-              </div>
-            )}
-
-            <div className="mt-3 flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={onClearRoute}
-                className={`h-11 rounded-xl border px-3 text-[0.8125rem] font-medium sm:h-10 ${outlineBtn(isNight)} ${FOCUS_RING}`}
-              >
-                Clear
-              </button>
-              <button
-                type="button"
-                onClick={onShareRoute}
-                className={`inline-flex h-11 items-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium sm:h-10 ${outlineBtn(isNight)} ${FOCUS_RING}`}
-              >
-                <Share2 className="h-4 w-4" />
-                Share
-              </button>
-              <button
-                type="button"
-                onClick={onFrameRoute}
-                className={`ml-auto inline-flex h-11 items-center gap-1.5 rounded-xl px-3.5 text-[0.8125rem] font-semibold sm:h-10 ${PRIMARY_BTN}`}
-              >
-                <Maximize2 className="h-4 w-4" />
-                Show whole route
-              </button>
-            </div>
-          </div>
-        ) : (
-          <p className={`mt-2.5 text-sm ${muted}`}>
-            {fromBuilding && toBuilding && fromBuilding.id === toBuilding.id
-              ? "Choose two different places to get a route."
-              : "Pick a start and destination above, or tap buildings on the 3D map."}
-          </p>
-        )}
-      </section>
-
-      {activeField && (
-        <div
-          id="directions-picker"
-          role="listbox"
-          aria-label={activeField === "from" ? "Starting point options" : "Destination options"}
-          className={`animate-panel-in max-h-[min(320px,46dvh)] overflow-y-auto overscroll-contain rounded-2xl border p-1.5 ${PANEL_SHADOW} ${panelCls(isNight)}`}
+      {showMyLocation && (
+        <button
+          type="button"
+          role="option"
+          aria-selected={activeIdx === 0}
+          onMouseEnter={() => setHighlightedIdx(0)}
+          onClick={() => commitIndex(0)}
+          className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left ${
+            activeIdx === 0
+              ? isNight
+                ? "bg-brand-soft/15"
+                : "bg-brand/10"
+              : isNight
+                ? "hover:bg-slate-800"
+                : "hover:bg-slate-900/5"
+          }`}
         >
-          {showMyLocation && (
+          <LocateFixed className="h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
+          <span className="text-[0.9375rem] font-medium">Your location</span>
+        </button>
+      )}
+      {results.length === 0 && !showMyLocation ? (
+        <div className={`px-3 py-4 text-center text-sm ${muted}`}>No matching places found.</div>
+      ) : (
+        results.map((b, i) => {
+          const idx = i + (showMyLocation ? 1 : 0);
+          const cat = CATEGORY_META[b.category];
+          const isHighlighted = idx === activeIdx;
+          return (
             <button
+              key={b.id}
               type="button"
               role="option"
-              aria-selected={activeIdx === 0}
-              onMouseEnter={() => setHighlightedIdx(0)}
-              onClick={() => commitIndex(0)}
-              className={`flex min-h-12 w-full items-center gap-2.5 rounded-xl px-2.5 text-left sm:min-h-11 ${
-                activeIdx === 0 ? (isNight ? "bg-brand-soft/15" : "bg-brand/10") : isNight ? "hover:bg-slate-800" : "hover:bg-slate-900/5"
+              aria-selected={isHighlighted}
+              onMouseEnter={() => setHighlightedIdx(idx)}
+              onClick={() => commitPick(b)}
+              className={`hover-glow-soft flex min-h-11 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left ${
+                isHighlighted
+                  ? isNight
+                    ? "bg-brand-soft/15 text-white"
+                    : "bg-brand/10 text-slate-950"
+                  : isNight
+                    ? "text-slate-100"
+                    : "text-slate-900"
               }`}
             >
-              <LocateFixed className="h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
-              <span className="text-[0.9375rem] font-medium">Your location</span>
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span
+                  className="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/10"
+                  style={{ backgroundColor: cat.dotColor }}
+                  aria-hidden="true"
+                />
+                <span className="truncate text-[0.9375rem] font-medium">{b.name}</span>
+              </span>
+              <span className={`shrink-0 text-xs ${muted}`}>{cat.label}</span>
             </button>
-          )}
-          {results.length === 0 && !showMyLocation ? (
-            <div className={`px-3 py-4 text-center text-sm ${muted}`}>No matching places found.</div>
-          ) : (
-            results.map((b, i) => {
-              const idx = i + (showMyLocation ? 1 : 0);
-              const cat = CATEGORY_META[b.category];
-              const isHighlighted = idx === activeIdx;
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  role="option"
-                  aria-selected={isHighlighted}
-                  onMouseEnter={() => setHighlightedIdx(idx)}
-                  onClick={() => commitPick(b)}
-                  className={`hover-glow-soft flex min-h-12 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left sm:min-h-11 ${
-                    isHighlighted
-                      ? isNight
-                        ? "bg-brand-soft/15 text-white"
-                        : "bg-brand/10 text-slate-950"
-                      : isNight
-                        ? "text-slate-100"
-                        : "text-slate-900"
-                  }`}
-                >
-                  <span className="flex min-w-0 items-center gap-2.5">
-                    <span className="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/10" style={{ backgroundColor: cat.dotColor }} aria-hidden="true" />
-                    <span className="truncate text-[0.9375rem] font-medium">{b.name}</span>
-                  </span>
-                  <span className={`shrink-0 text-xs ${muted}`}>{cat.label}</span>
-                </button>
-              );
-            })
-          )}
-        </div>
+          );
+        })
       )}
     </div>
+  );
+
+  const mobilePeek = isMobile && Boolean(route) && sheetSnap === "peek";
+
+  return (
+    <BottomSheet
+      label="Walking directions"
+      isNight={isNight}
+      desktopClassName="top-[calc(env(safe-area-inset-top)+0.75rem)] left-3 w-[400px]"
+      initialSnap={route ? "peek" : "half"}
+      resetKey={route ? `${route.fromId}->${route.toId}` : "picking"}
+      snapRequest={snapRequest}
+      onSnapChange={setSheetSnap}
+      peekHeight={voiceEnabled ? 196 : 168}
+      topClearance={68}
+      zIndexClass="z-30"
+      desktopPaddingClass="p-3.5"
+      leaving={leaving}
+    >
+      <div ref={containerRef} className="flex flex-col">
+        {/* Mobile peek view: compact lower-quarter summary so 70%+ of the 3D map stays visible */}
+        {mobilePeek && route && fromBuilding && toBuilding ? (
+          <>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1.5 truncate text-[0.9375rem] font-semibold leading-tight">
+                  <span className="truncate">{fromBuilding.name}</span>
+                  <ArrowRight className={`h-3.5 w-3.5 shrink-0 ${muted}`} aria-hidden="true" />
+                  <span className="truncate">{toBuilding.name}</span>
+                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-sm font-semibold tabular-nums">
+                  <span className="text-[#0f9f8f]">{formatWalkMinutes(route.estimatedSeconds)}</span>
+                  <span className={muted}>{formatMeters(route.distanceM)}</span>
+                  <span className="text-xs font-medium text-[#D97706]">+{Math.round(route.elevationGainM)} m</span>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {steps.length > 0 && !voiceEnabled && !leaving && (
+                  <VoiceGuide
+                    key={JSON.stringify([route.fromId, route.toId, "peek-btn"])}
+                    compact
+                    enabled={false}
+                    toggle={toggleVoice}
+                    steps={steps}
+                    route={route}
+                    location={location}
+                  />
+                )}
+                <button
+                  type="button"
+                  aria-label="Frame whole route"
+                  onClick={onFrameRoute}
+                  className={iconBtn}
+                >
+                  <Maximize2 className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Close directions"
+                  onClick={onClose}
+                  className={iconBtn}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {voiceEnabled && steps.length > 0 && !leaving && (
+              <VoiceGuide
+                key={JSON.stringify([route.fromId, route.toId, "peek"])}
+                compact
+                enabled={voiceEnabled}
+                toggle={toggleVoice}
+                steps={steps}
+                route={route}
+                location={location}
+              />
+            )}
+
+            {!voiceEnabled && (
+              <button
+                type="button"
+                onClick={() => requestSnap("half")}
+                className={`mt-3 flex min-h-9 w-full items-center justify-center rounded-xl border text-xs font-medium ${border} ${muted} ${FOCUS_RING}`}
+              >
+                Swipe up for stops, steps & share
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold tracking-tight">Walking directions</h2>
+              <div className="flex items-center gap-1.5">
+                <button type="button" aria-label="Swap start and destination" onClick={onSwap} className={iconBtn}>
+                  <ArrowUpDown className="h-4 w-4" />
+                </button>
+                <button type="button" aria-label="Close directions" onClick={onClose} className={iconBtn}>
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-2.5 flex flex-col gap-2">
+              {renderField("from")}
+              {renderField("to")}
+            </div>
+
+            {activeField && renderPickerList()}
+
+            {locating && <p role="status" className="mt-2 text-sm">Finding your campus location…</p>}
+
+            {!activeField && route && steps.length > 0 && !leaving && (
+              <VoiceGuide
+                key={JSON.stringify([route.fromId, route.toId])}
+                enabled={voiceEnabled}
+                toggle={toggleVoice}
+                steps={steps}
+                route={route}
+                location={location}
+              />
+            )}
+
+            {!activeField && route ? (
+              <div className={`mt-3 flex min-h-0 flex-col border-t pt-3 ${border}`}>
+                <div className="grid grid-cols-3 gap-2" aria-live="polite">
+                  {[
+                    { Icon: Clock, label: "Walk", value: formatWalkMinutes(route.estimatedSeconds), tint: "text-[#14B8A6]" },
+                    { Icon: Route, label: "Distance", value: formatMeters(route.distanceM), tint: "" },
+                    { Icon: TrendingUp, label: "Climb", value: `+${Math.round(route.elevationGainM)} m`, tint: "text-[#F59E0B]" },
+                  ].map(({ Icon, label, value, tint }) => (
+                    <div key={label} className={`rounded-xl border px-2.5 py-2 ${border} ${isNight ? "bg-slate-800/60" : "bg-white/70"}`}>
+                      <div className={`flex items-center gap-1 text-xs font-medium ${muted}`}>
+                        <Icon className={`h-3.5 w-3.5 ${tint}`} aria-hidden="true" />
+                        {label}
+                      </div>
+                      <div className="mt-0.5 text-base font-semibold tabular-nums">{value}</div>
+                    </div>
+                  ))}
+                </div>
+
+                {steps.length > 0 && (
+                  <div className="mt-3 flex min-h-0 flex-col">
+                    <button
+                      type="button"
+                      aria-expanded={stepsOpen}
+                      aria-controls="direction-steps"
+                      onClick={() => setStepsOpen((v) => !v)}
+                      className={`flex min-h-10 items-center justify-between rounded-lg px-1 text-sm font-semibold ${muted} ${FOCUS_RING}`}
+                    >
+                      <span>Step by step ({steps.length})</span>
+                      <span aria-hidden="true">{stepsOpen ? "Hide" : "Show"}</span>
+                    </button>
+                    {stepsOpen && (
+                      <ol
+                        id="direction-steps"
+                        className="mt-1 space-y-0.5 pr-1 md:max-h-[40dvh] md:overflow-y-auto md:overscroll-contain"
+                      >
+                        {steps.map((s, i) => {
+                          const Icon = STEP_ICONS[s.kind];
+                          return (
+                            <li key={`${i}-${s.kind}`} className="flex items-start gap-2.5 rounded-lg px-1 py-1.5 text-sm leading-snug">
+                              <span
+                                className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
+                                  s.kind === "arrive"
+                                    ? "bg-[#D97706] text-white"
+                                    : s.kind === "start"
+                                      ? "bg-[#A3133F] text-white"
+                                      : isNight
+                                        ? "bg-slate-800 text-brand-soft"
+                                        : "bg-brand/10 text-brand"
+                                }`}
+                                aria-hidden="true"
+                              >
+                                <Icon className="h-3.5 w-3.5" />
+                              </span>
+                              <span className="pt-1">{s.text}</span>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    )}
+                  </div>
+                )}
+
+                <div className="mt-3 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onClearRoute}
+                    className={`h-11 rounded-xl border px-3 text-[0.8125rem] font-medium sm:h-10 ${outlineBtn(isNight)} ${FOCUS_RING}`}
+                  >
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onShareRoute}
+                    className={`inline-flex h-11 items-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium sm:h-10 ${outlineBtn(isNight)} ${FOCUS_RING}`}
+                  >
+                    <Share2 className="h-4 w-4" />
+                    Share
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onFrameRoute}
+                    className={`ml-auto inline-flex h-11 items-center gap-1.5 rounded-xl px-3.5 text-[0.8125rem] font-semibold sm:h-10 ${PRIMARY_BTN}`}
+                  >
+                    <Maximize2 className="h-4 w-4" />
+                    Show whole route
+                  </button>
+                </div>
+              </div>
+            ) : !activeField ? (
+              <p className={`mt-2.5 text-sm ${muted}`}>
+                {fromBuilding && toBuilding && fromBuilding.id === toBuilding.id
+                  ? "Choose two different places to get a route."
+                  : "Pick a start and destination above, or tap buildings on the 3D map."}
+              </p>
+            ) : null}
+          </>
+        )}
+      </div>
+    </BottomSheet>
   );
 }

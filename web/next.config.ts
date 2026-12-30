@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_VOICE_ENABLED: String(realtime),
     NEXT_PUBLIC_AI_CHAT_ENABLED: String(hasGemini),
     NEXT_PUBLIC_AI_TRIP_ENABLED: String(hasTripProvider),
+    NEXT_PUBLIC_TTS_ENABLED: String(hasGemini),
   },
   images: {
     unoptimized: true,

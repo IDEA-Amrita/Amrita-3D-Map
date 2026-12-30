@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { History, Navigation, Search, Star, TrendingUp, X } from "lucide-react";
+import { AudioLines, History, Navigation, Search, Star, TrendingUp, X } from "lucide-react";
 import { POPULAR_PLACES } from "@/data/places";
 import { getCategoryPlaces } from "@/lib/categories";
 import { searchBuildings, suggestBuildings } from "@/lib/search";
@@ -14,7 +14,7 @@ import {
 } from "@/types/campus";
 
 interface SearchBarProps {
-  voiceSearch: React.ReactNode;
+  onOpenVoice: () => void;
   buildings: BuildingMeta[];
   query: string;
   activeCategory: FilterCategory;
@@ -56,7 +56,7 @@ export default function SearchBar({
   onQueryChange,
   onCategoryChange,
   onSelectBuilding,
-  voiceSearch,
+  onOpenVoice,
   onOpenDirections,
   onClearRecent,
 }: SearchBarProps) {
@@ -239,7 +239,19 @@ export default function SearchBar({
           )}
         </div>
 
-        <div className="shrink-0" onFocus={() => setIsOpen(false)}>{voiceSearch}</div>
+        <button
+          type="button"
+          aria-label="Campus guide"
+          title="Campus guide"
+          aria-haspopup="dialog"
+          onClick={() => {
+            setIsOpen(false);
+            onOpenVoice();
+          }}
+          className={`hidden shrink-0 place-items-center rounded-2xl border border-brand/60 bg-white text-brand shadow-md hover:bg-rose-50 md:grid md:size-11 ${FOCUS_RING}`}
+        >
+          <AudioLines size={22} strokeWidth={2.4} />
+        </button>
         <button
           type="button"
           aria-label="Open walking directions"
