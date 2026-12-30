@@ -13,7 +13,7 @@ function clean(raw: string): string {
 function stripFillers(clause: string): string {
   return clause
     .replace(
-      /^(?:hey(?:\s+man|\s+bro)?|yo|hi|hello|please|can you|could you|i(?:'m| am)?\s+(?:also\s+)?(?:want|need|would like)\s+to|i\s+(?:want|need)\s+to|i\s+have\s+(?:an?\s+)?(?:exam|class|lecture|lab|meeting)\s+(?:in|at)|take me\s+(?:back\s+)?to|head\s+(?:back\s+)?to|go\s+(?:back\s+)?to|walk\s+to|navigate\s+to|get\s+(?:to|some)|grab\s+(?:some\s+)?|pick\s+up\s+(?:my\s+)?|stop\s+(?:at|by)\s+(?:a|an|the)?|also|then|and|right now|first|but|just|some)\s+/i,
+      /^(?:hey(?:\s+man|\s+bro)?|yo|hi|hello|please|can you|could you|i(?:'m| am)?\s+(?:also\s+)?(?:want|need|would like)\s+to|i\s+(?:want|need)\s+to|(?:i\s+have\s+)?(?:an?|my)?\s*(?:exam|class|lecture|lab|meeting|session|test)\s+(?:in|at)|take me\s+(?:back\s+)?to|head\s+(?:back\s+)?to|go\s+(?:back\s+)?to|walk\s+to|navigate\s+to|get\s+(?:to|some)|grab\s+(?:some\s+)?|pick\s+up\s+(?:my\s+)?|stop\s+(?:at|by)\s+(?:a|an|the)?|also|then|and|right now|first|but|just|some)\s+/i,
       "",
     )
     .replace(/\s+(?:right now|first|please|later|today|now|some|for a bit|for a while)$/i, "")

@@ -35,13 +35,21 @@ import type { LocateStatus } from "./HudBar";
 import TripPlanCard from "./TripPlanCard";
 import styles from "./VoiceSearch.module.css";
 
+interface SpeechResultListItem {
+  isFinal?: boolean;
+  0: { transcript: string };
+}
 interface Recognition {
   lang: string;
+  continuous?: boolean;
   interimResults: boolean;
-  onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }> }) => void;
+  maxAlternatives?: number;
+  onresult: (e: { results: ArrayLike<SpeechResultListItem> }) => void;
+  onspeechend?: () => void;
   onerror: (e: { error: string }) => void;
   onend: () => void;
   start(): void;
+  stop(): void;
   abort(): void;
 }
 type Engine = new () => Recognition;
@@ -108,6 +116,11 @@ export default function VoiceSearch({
   const conversation = useRef<ReturnType<typeof startConversation> | null>(null);
   const memoryRef = useRef<AssistantMemory>(createInitialMemory());
   const turnIdRef = useRef(0);
+  const heardRef = useRef("");
+  const submittedRef = useRef(false);
+  const silenceTimerRef = useRef<number | null>(null);
+  const noSpeechTimerRef = useRef<number | null>(null);
+  const stopFallbackTimerRef = useRef<number | null>(null);
 
   const [ready, setReady] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -128,21 +141,40 @@ export default function VoiceSearch({
   const byId = new Map(buildings.map((b) => [b.id, b]));
   const named = buildings.filter((b) => b.isNamed);
 
+  const clearMicTimers = useCallback(() => {
+    if (silenceTimerRef.current !== null) {
+      window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+    if (noSpeechTimerRef.current !== null) {
+      window.clearTimeout(noSpeechTimerRef.current);
+      noSpeechTimerRef.current = null;
+    }
+    if (stopFallbackTimerRef.current !== null) {
+      window.clearTimeout(stopFallbackTimerRef.current);
+      stopFallbackTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => () => {
+    clearMicTimers();
     recognition.current?.abort();
     conversation.current?.stop();
     stopReply.current?.();
-  }, []);
+  }, [clearMicTimers]);
 
   const stopAudio = useCallback(() => {
+    clearMicTimers();
     const mic = recognition.current;
     recognition.current = null;
+    heardRef.current = "";
+    submittedRef.current = false;
     mic?.abort();
     setListening(false);
     setHeard("");
     stopReply.current?.();
     stopReply.current = null;
-  }, []);
+  }, [clearMicTimers]);
 
   const stopLive = useCallback(() => {
     conversation.current?.stop();
@@ -380,6 +412,60 @@ export default function VoiceSearch({
     }
   }
 
+  function submitHeard() {
+    if (submittedRef.current) return;
+    const text = heardRef.current.trim();
+    clearMicTimers();
+    submittedRef.current = true;
+    const mic = recognition.current;
+    recognition.current = null;
+    heardRef.current = "";
+    setHeard("");
+    setListening(false);
+    try {
+      mic?.stop();
+    } catch {
+      // Already stopped.
+    }
+    if (!text) return;
+    ask(text, true);
+    void interpretDestination(text, named.map((b) => b.name)).catch(() => {});
+  }
+
+  function finishListening() {
+    clearMicTimers();
+    if (!submittedRef.current && heardRef.current.trim()) {
+      submitHeard();
+      return;
+    }
+    const mic = recognition.current;
+    if (!mic) {
+      setListening(false);
+      return;
+    }
+    try {
+      mic.stop();
+    } catch {
+      recognition.current = null;
+      setListening(false);
+      setHeard("");
+      return;
+    }
+    // Safety net if the browser never fires onend after stop()
+    stopFallbackTimerRef.current = window.setTimeout(() => {
+      if (recognition.current === mic) {
+        if (!submittedRef.current && heardRef.current.trim()) {
+          submitHeard();
+        } else {
+          recognition.current = null;
+          setListening(false);
+          setHeard("");
+          setMessage("Didn’t catch that. Tap the mic to try again or type below.");
+        }
+      }
+    }, 700);
+  }
+
   function listen() {
     stopAudio();
     setMessage("");
@@ -388,39 +474,113 @@ export default function VoiceSearch({
     if (!Speech) return setMessage("Voice input unavailable. Type a destination below.");
     const mic = new Speech();
     recognition.current = mic;
-    mic.lang = "en-IN";
+    heardRef.current = "";
+    submittedRef.current = false;
+    setHeard("");
+    // Use the device's English locale when available so iOS Safari never silently fails
+    // when the en-IN dictation pack isn't installed.
+    mic.lang = typeof navigator !== "undefined" && /^en/i.test(navigator.language) ? navigator.language : "en-IN";
+    mic.continuous = false;
     mic.interimResults = true;
-    mic.onresult = (e) => {
-      if (recognition.current !== mic) return;
-      const text = e.results[0][0].transcript;
-      if (e.results[0].isFinal === false) return setHeard(text);
-      setHeard("");
-      setListening(false);
-      recognition.current = null;
-      ask(text, true);
-      void interpretDestination(text, named.map((b) => b.name)).catch(() => {});
-    };
-    mic.onerror = (e) => {
-      if (recognition.current !== mic) return;
-      setListening(false);
-      setHeard("");
-      setMessage(
-        e.error === "not-allowed"
-          ? "Allow microphone access or type below."
-          : "Couldn’t hear that. Try again or type below.",
-      );
-    };
-    mic.onend = () => {
-      if (recognition.current === mic) {
+    mic.maxAlternatives = 1;
+
+    noSpeechTimerRef.current = window.setTimeout(() => {
+      if (recognition.current === mic && !submittedRef.current && !heardRef.current.trim()) {
+        recognition.current = null;
+        try {
+          mic.abort();
+        } catch {}
         setListening(false);
         setHeard("");
-        recognition.current = null;
+        setMessage("No speech detected. Check mic permission or type below.");
       }
+    }, 9000);
+
+    mic.onresult = (e) => {
+      if (recognition.current !== mic || submittedRef.current) return;
+      if (noSpeechTimerRef.current !== null) {
+        window.clearTimeout(noSpeechTimerRef.current);
+        noSpeechTimerRef.current = null;
+      }
+      const parts: string[] = [];
+      let allFinal = e.results.length > 0;
+      for (let i = 0; i < e.results.length; i++) {
+        const res = e.results[i];
+        const t = res?.[0]?.transcript?.trim();
+        if (t) parts.push(t);
+        if (!res?.isFinal) allFinal = false;
+      }
+      const text = parts.join(" ").trim();
+      if (!text) return;
+      heardRef.current = text;
+      setHeard(text);
+      if (allFinal) {
+        submitHeard();
+        return;
+      }
+      // Auto-submit after 1.6s of silence (iOS Safari often omits isFinal: true).
+      if (silenceTimerRef.current !== null) window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = window.setTimeout(() => {
+        if (recognition.current === mic && !submittedRef.current && heardRef.current.trim()) {
+          submitHeard();
+        }
+      }, 1600);
+    };
+    mic.onspeechend = () => {
+      if (recognition.current !== mic || submittedRef.current) return;
+      if (heardRef.current.trim()) {
+        if (silenceTimerRef.current !== null) window.clearTimeout(silenceTimerRef.current);
+        silenceTimerRef.current = window.setTimeout(() => {
+          if (recognition.current === mic && !submittedRef.current && heardRef.current.trim()) {
+            submitHeard();
+          }
+        }, 450);
+      }
+    };
+    mic.onerror = (e) => {
+      clearMicTimers();
+      if (recognition.current !== mic) return;
+      if (e.error === "aborted") {
+        recognition.current = null;
+        setListening(false);
+        return;
+      }
+      if (!submittedRef.current && heardRef.current.trim() && (e.error === "no-speech" || e.error === "audio-capture")) {
+        submitHeard();
+        return;
+      }
+      recognition.current = null;
+      heardRef.current = "";
+      setListening(false);
+      setHeard("");
+      const errorMsg =
+        e.error === "not-allowed" || e.error === "service-not-allowed"
+          ? "Microphone blocked. Allow mic access in browser settings, or type below."
+          : e.error === "no-speech"
+            ? "Didn’t hear anything. Tap the mic to try again, or type below."
+            : e.error === "network"
+              ? "Voice recognition needs an internet connection, or type below."
+              : "Couldn’t hear that. Tap the mic to try again, or type below.";
+      setMessage(errorMsg);
+    };
+    mic.onend = () => {
+      clearMicTimers();
+      if (recognition.current !== mic) return;
+      if (!submittedRef.current && heardRef.current.trim()) {
+        submitHeard();
+        return;
+      }
+      recognition.current = null;
+      heardRef.current = "";
+      setListening(false);
+      setHeard("");
     };
     try {
       mic.start();
       setListening(true);
     } catch {
+      clearMicTimers();
+      recognition.current = null;
       setMessage("Microphone unavailable. Type below.");
     }
   }
@@ -608,7 +768,7 @@ export default function VoiceSearch({
                 if (chat) {
                   conversation.current?.setMuted(!muted);
                   setMuted(!muted);
-                } else if (listening) stopAudio();
+                } else if (listening) finishListening();
                 else listen();
               }}
             >
@@ -643,6 +803,28 @@ export default function VoiceSearch({
           ) : (
             <>
               {message && <p className={styles.notice} role="status">{message}</p>}
+
+              {listening && (
+                <div
+                  className="flex items-center gap-2.5 rounded-2xl border border-brand/25 bg-brand/6 px-3.5 py-2.5 text-sm"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-rose-600" aria-hidden="true" />
+                  <span className={`min-w-0 flex-1 font-medium ${isNight ? "text-slate-100" : "text-slate-900"}`}>
+                    {heard ? `“${heard}”` : "Listening… speak now"}
+                  </span>
+                  {heard && (
+                    <button
+                      type="button"
+                      onClick={finishListening}
+                      className="shrink-0 rounded-xl bg-brand px-3 py-1.5 text-xs font-semibold text-white active:scale-95"
+                    >
+                      Send
+                    </button>
+                  )}
+                </div>
+              )}
 
               {!turn && !resolvedTrip && !pendingHostelPlan && !tripPlanning && (
                 <>

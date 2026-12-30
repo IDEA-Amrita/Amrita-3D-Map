@@ -194,12 +194,18 @@ function makePipeline() {
   const size = new THREE.Vector2();
   let width = 0;
   let height = 0;
+  let motionWidth = 0;
+  let motionHeight = 0;
 
   return {
     render(gl: THREE.WebGLRenderer, scene: THREE.Scene, view: THREE.PerspectiveCamera, nightFactor: number, lightweight: boolean) {
       gl.getDrawingBufferSize(size);
       if (lightweight) {
-        motionTarget.setSize(size.x, size.y);
+        if (size.x !== motionWidth || size.y !== motionHeight) {
+          motionWidth = size.x;
+          motionHeight = size.y;
+          motionTarget.setSize(motionWidth, motionHeight);
+        }
         gl.setRenderTarget(motionTarget);
         gl.render(scene, view);
         quad.material = motion;

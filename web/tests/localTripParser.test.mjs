@@ -124,6 +124,16 @@ test("and then after that keeps sequential order (tennis -> eat)", () => {
   assert.deepEqual(plan.stops[1], { kind: "category_near", category: "food", subtype: "canteen" });
 });
 
+test("I want to eat before my exam in AB-1 strips filler and resolves AB-1 cleanly", () => {
+  const plan = parseLocalTripPlan("I want to eat before my exam in AB-1");
+  assert.ok(plan);
+  assert.equal(plan.intent, "multi_stop_trip");
+  assert.deepEqual(plan.stops, [
+    { kind: "category_near", category: "food", subtype: "canteen", anchor: "AB-1" },
+    { kind: "place", query: "AB-1" },
+  ]);
+});
+
 test("single personal-slot query emits single_route", () => {
   const plan = parseLocalTripPlan("Take me back to my hostel");
   assert.ok(plan);

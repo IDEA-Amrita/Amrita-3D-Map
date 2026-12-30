@@ -154,6 +154,35 @@ function ExposureSync({ exposure }: { exposure: number }) {
   return null;
 }
 
+/**
+ * Ensures any DPR, tier, lighting, fog, shadow, or viewport resize redraws immediately
+ * under frameloop="demand" so a cleared WebGL buffer can never stay frozen on screen.
+ */
+function RenderSync({
+  dpr,
+  tier,
+  shadowsEnabled,
+  fogEnabled,
+  minutesIst,
+}: {
+  dpr: number | [number, number];
+  tier: string;
+  shadowsEnabled: boolean;
+  fogEnabled: boolean;
+  minutesIst: number;
+}) {
+  const invalidate = useThree((state) => state.invalidate);
+  useLayoutEffect(() => {
+    invalidate();
+  }, [invalidate, dpr, tier, shadowsEnabled, fogEnabled, minutesIst]);
+  useEffect(() => {
+    const onResize = () => invalidate();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [invalidate]);
+  return null;
+}
+
 const _sunDir = new THREE.Vector3();
 const _camDir = new THREE.Vector3();
 const _focus = new THREE.Vector3();
@@ -521,6 +550,13 @@ function CampusCanvas({
         <AmbientLife enabled={profile.ambientMotion} nightFactor={lighting.nightFactor} />
 
         <ExposureSync exposure={lighting.toneMappingExposure} />
+        <RenderSync
+          dpr={dpr}
+          tier={profile.tier}
+          shadowsEnabled={shadowsEnabled}
+          fogEnabled={fogEnabled}
+          minutesIst={lighting.minutesIst}
+        />
         <ProgressTracker onProgress={onProgress} />
 
         {process.env.NODE_ENV === "development" && <DevPerfProbe />}
@@ -589,7 +625,7 @@ function CampusCanvas({
         {/* Keep the same scene output across automatic tier changes. Switching
             between a render target and the canvas recompiles every material. */}
         {highEnd && (
-          <PostEffects nightFactor={lighting.nightFactor} lightweight={moving || !profile.postEffects} />
+          <PostEffects nightFactor={lighting.nightFactor} lightweight={!profile.postEffects} />
         )}
         <TennisFloodlights nightFactor={lighting.nightFactor} />
         <CategoryHighlights
