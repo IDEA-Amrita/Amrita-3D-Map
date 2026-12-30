@@ -211,10 +211,11 @@ function adjust(direction: -1 | 1) {
 // badge read the settled tier, so a drag doesn't rerender the map shell.
 export function useCameraProfile(preference: QualityPreference) {
   const { profile, ceiling, reducedMotion } = useRenderProfile(preference);
-  const { moving, penalty } = useSyncExternalStore(subscribeProfileState, () => motionQuality, () => INITIAL_QUALITY);
+  const { moving } = useSyncExternalStore(subscribeProfileState, () => motionQuality, () => INITIAL_QUALITY);
   const highEnd = ceiling === "high";
   const adaptive = preference === "auto" && highEnd;
-  const motionProfile = adaptive && penalty ? PROFILES.medium : PROFILES[ceiling];
-  const dpr = moving ? motionProfile.movingDpr : profile.dpr;
+  // Keep DPR stable during camera motion so WebGL never clears/resizes the canvas mid-drag
+  // or after the 200ms settle timeout under frameloop="demand" (prevents full-map blank flashes).
+  const dpr = profile.dpr;
   return { profile, reducedMotion, highEnd, adaptive, moving, dpr, onMotionChange, adjust };
 }
