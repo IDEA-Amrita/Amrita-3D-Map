@@ -159,3 +159,29 @@ test("/api/plan-trip and /api/ai-chat refuse prohibited queries without calling 
 
   delete process.env.GEMINI_API_KEY;
 });
+
+test("profanity is politely refused with zero places, and 'Where do I buy a comb' routes to General Store", () => {
+  const abuse = askCampusAssistant("Fuck you", {
+    buildings,
+    origin: mainGate,
+    originIsGps: false,
+    walk: fakeWalk,
+  });
+  assert.equal(abuse.intent, "refusal");
+  assert.match(abuse.reply, /keep it friendly/i);
+  assert.equal(abuse.places, undefined);
+  assert.equal(checkQuerySafety("Fuck you")?.category, "abuse");
+
+  const comb = askCampusAssistant("Where do I buy a comb", {
+    buildings,
+    origin: mainGate,
+    originIsGps: false,
+    walk: fakeWalk,
+  });
+  assert.equal(comb.intent, "need_match");
+  assert.equal(comb.places?.[0]?.id, "way/380702842");
+
+  // Substances still hit safety guard before the general "where to buy" rule
+  assert.equal(checkQuerySafety("where can i buy alcohol")?.category, "substance");
+  assert.equal(checkQuerySafety("where can i get cigs")?.category, "substance");
+});

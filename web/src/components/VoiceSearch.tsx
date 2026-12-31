@@ -1391,28 +1391,6 @@ export default function VoiceSearch({
                 />
               )}
 
-              <form
-                className={styles.composer}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (input.trim()) ask(input.trim());
-                }}
-              >
-                <Keyboard size={20} />
-                <input
-                  aria-label="Destination"
-                  placeholder={offer ? "Type a reply…" : "Type a destination or question…"}
-                  value={input}
-                  onChange={(e) => {
-                    setMessage("");
-                    setInput(e.target.value);
-                  }}
-                />
-                <button aria-label="Send" type="submit" disabled={!input.trim()}>
-                  <ArrowUp size={19} />
-                </button>
-              </form>
-
               {process.env.NEXT_PUBLIC_VOICE_ENABLED === "true" && !turn && (
                 <details onToggle={(e) => { if (e.currentTarget.open) stopAudio(); }}>
                   <summary>Talk to Gemini Live</summary>
@@ -1430,11 +1408,36 @@ export default function VoiceSearch({
                   </button>
                 </details>
               )}
-
-              <p className={styles.privacy}>Your browser may process speech online.</p>
             </>
           )}
         </div>
+
+        {!chat && (
+          <div className={styles.footer}>
+            <form
+              className={styles.composer}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (input.trim()) ask(input.trim());
+              }}
+            >
+              <Keyboard size={20} />
+              <input
+                aria-label="Destination"
+                placeholder={offer ? "Type a reply…" : "Type a destination or question…"}
+                value={input}
+                onChange={(e) => {
+                  setMessage("");
+                  setInput(e.target.value);
+                }}
+              />
+              <button aria-label="Send" type="submit" disabled={!input.trim()}>
+                <ArrowUp size={19} />
+              </button>
+            </form>
+            <p className={styles.privacy}>Your browser may process speech online.</p>
+          </div>
+        )}
       </dialog>
     </>
   );

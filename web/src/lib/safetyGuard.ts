@@ -1,4 +1,4 @@
-export type SafetyRefusalCategory = "substance" | "unsafe";
+export type SafetyRefusalCategory = "substance" | "unsafe" | "abuse";
 
 export interface SafetyRefusal {
   category: SafetyRefusalCategory;
@@ -29,6 +29,10 @@ const UNSAFE_PATTERNS: readonly RegExp[] = [
   /\b(?:hack\s+(?:wifi|exam|grades|portal|server)|leak(?:ed)?\s+(?:exam|question)\s+papers?|buy\s+(?:exam|question)\s+papers?|fake\s+(?:id|degree|certificate))\b/i,
 ];
 
+const ABUSE_PATTERNS: readonly RegExp[] = [
+  /\b(?:fuck(?:\s+you|\s+off)?|stfu|shut\s+the\s+fuck\s+up|bitch|asshole|motherfucker|dickhead|bastard|go\s+to\s+hell|idiot|stupid\s+bot|dumb\s+bot)\b/i,
+];
+
 const SUBSTANCE_REFUSAL: SafetyRefusal = {
   category: "substance",
   reply:
@@ -43,6 +47,14 @@ const UNSAFE_REFUSAL: SafetyRefusal = {
     "I can’t help with that request. I can only assist with navigating Amrita Coimbatore’s mapped campus buildings, facilities, and walking routes.",
   spokenReply:
     "I can’t help with that request. I can only help with mapped campus places and walking directions.",
+};
+
+const ABUSE_REFUSAL: SafetyRefusal = {
+  category: "abuse",
+  reply:
+    "Let’s keep it friendly! Ask me about any Amrita Coimbatore building, canteen, hostel, sports court, or walking route.",
+  spokenReply:
+    "Let’s keep it friendly! Ask me about any campus building, canteen, hostel, or walking route.",
 };
 
 /**
@@ -61,6 +73,11 @@ export function checkQuerySafety(rawText: string): SafetyRefusal | null {
   for (const pattern of UNSAFE_PATTERNS) {
     if (pattern.test(text)) {
       return UNSAFE_REFUSAL;
+    }
+  }
+  for (const pattern of ABUSE_PATTERNS) {
+    if (pattern.test(text)) {
+      return ABUSE_REFUSAL;
     }
   }
   return null;
