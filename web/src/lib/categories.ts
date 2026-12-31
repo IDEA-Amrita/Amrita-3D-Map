@@ -53,7 +53,6 @@ const SHORT_LABEL_OVERRIDES: Array<[RegExp, string]> = [
   [/^guest house dining hall/i, "Guest House Dining"],
   [/^ashram annex\s*&\s*coconut store/i, "Coconut Store"],
   [/^main sports ground$/i, "Sports Ground"],
-  [/^new hostel\b/i, "New Hostel"],
   [/^staff quarters\s*\(link rd/i, "Staff Quarters"],
 ];
 

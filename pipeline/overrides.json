@@ -685,12 +685,12 @@
     },
     {
       "id": "custom/hostel-south-of-nataraja",
-      "name": "New Hostel (name to be confirmed)",
+      "name": "Savitri Bhavanam",
       "subtitle": "Five-floor courtyard hostel south-east of the Nataraja fountain",
       "category": "hostel",
       "floors": 5,
       "height_m": 16.4,
-      "tags": ["hostel", "new hostel"],
+      "tags": ["Savitri Bhavanam", "Savitri Bhavan", "Savitri", "hostel", "new hostel"],
       "departments": [],
       "footprint": [[10.902458, 76.89868], [10.902503, 76.899295], [10.903103, 76.89925], [10.903058, 76.898634], [10.902458, 76.89868]]
     },

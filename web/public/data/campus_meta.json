@@ -1502,11 +1502,14 @@
     {
       "id": "custom/hostel-south-of-nataraja",
       "meshName": "BLDG_custom_hostel_south_of_nataraja",
-      "name": "New Hostel (name to be confirmed)",
+      "name": "Savitri Bhavanam",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
       "tags": [
+        "Savitri Bhavanam",
+        "Savitri Bhavan",
+        "Savitri",
         "hostel",
         "new hostel"
       ],
@@ -9252,11 +9255,14 @@
     {
       "id": "custom/hostel-south-of-nataraja",
       "meshName": "BLDG_custom_hostel_south_of_nataraja",
-      "name": "New Hostel (name to be confirmed)",
+      "name": "Savitri Bhavanam",
       "source": "custom",
       "isNamed": true,
       "category": "hostel",
       "tags": [
+        "Savitri Bhavanam",
+        "Savitri Bhavan",
+        "Savitri",
         "hostel",
         "new hostel"
       ],
