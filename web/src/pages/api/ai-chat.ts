@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
+import { buildCampusChatContext } from "@/data/campusContext";
 import { createRateLimiter } from "@/lib/llmProviders";
 import { checkQuerySafety } from "@/lib/safetyGuard";
 
@@ -33,6 +34,8 @@ export default async function aiChat(req: NextApiRequest, res: NextApiResponse) 
     return res.status(429).end();
   }
 
+  const enrichedContext = buildCampusChatContext(question, context);
+
   try {
     const response = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
@@ -45,13 +48,13 @@ export default async function aiChat(req: NextApiRequest, res: NextApiResponse) 
         body: JSON.stringify({
           systemInstruction: {
             parts: [{
-              text: "You are the Amrita Vishwa Vidyapeetham Coimbatore (Ettimadai) 3D Campus Guide. Answer in 1-3 crisp, warm, helpful sentences strictly using the provided campus context. Never invent opening hours, phone numbers, menus, or accessibility facts. Amrita is a strictly substance-free campus: if asked about alcohol, cigarettes, vapes, drugs, weapons, or inappropriate/illegal topics, politely refuse and say you can only help with mapped campus places and walking routes.",
+              text: "You are the Amrita Vishwa Vidyapeetham Coimbatore (Ettimadai) 3D Campus Guide. Answer in 1-3 crisp, warm, helpful sentences strictly using the provided campus context. Never invent opening hours, phone numbers, menus, room numbers, or accessibility facts. Ignore stale OSM tags (AB-1 is NOT ASB; Yagnavalkya & Gauthama are hostels, NOT Mass Comm). Amrita is a strictly substance-free campus: if asked about alcohol, cigarettes, vapes, drugs, weapons, or inappropriate/illegal topics, politely refuse and say you can only help with mapped campus places and walking routes.",
             }],
           },
           contents: [{
             role: "user",
             parts: [{
-              text: `Campus context:\n${context}\n\nUser question: ${question}`,
+              text: `Campus context:\n${enrichedContext}\n\nUser question: ${question}`,
             }],
           }],
           generationConfig: {
