@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { HelpCircle, Info, MessageSquarePlus, Moon, Sun, Sunrise, Sunset, Type } from "lucide-react";
+import { ArrowUpRight, HelpCircle, Info, MessageSquarePlus, Moon, Sun, Sunrise, Sunset, Type, Users } from "lucide-react";
 import type { QualityPreference, QualityTier } from "@/lib/deviceProfile";
 import { TIME_PRESETS, formatIstMinutes, type SolarLightingState, type TimePreset } from "@/lib/solar";
 import { FOCUS_RING, mutedText, subtleBorder } from "@/lib/ui";
@@ -250,6 +250,17 @@ export default function SettingsMenu({
             About
           </button>
         </div>
+        <a
+          href="/makers"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border text-[0.8125rem] font-medium ${border} ${FOCUS_RING} hover-glow`}
+        >
+          <Users className="h-4 w-4" aria-hidden="true" />
+          Meet the Makers
+          <ArrowUpRight className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
         <FeedbackLink
           className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border text-[0.8125rem] font-medium md:hidden ${border} ${FOCUS_RING} hover-glow`}
         >

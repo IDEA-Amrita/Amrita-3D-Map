@@ -275,6 +275,18 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Standalone editorial routes (such as /makers) opt back into normal document scrolling. */
+html:has([data-scrollable-page]),
+body:has([data-scrollable-page]) {
+  height: auto;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: auto;
+  background-color: #f9f6f2;
+  color: #171216;
+}
+
 h1,
 h2,
 h3 {
