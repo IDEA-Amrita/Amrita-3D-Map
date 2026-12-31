@@ -69,7 +69,7 @@
       },
       "nearestNodeId": 860,
       "entranceNodeIds": [
-        1024
+        1032
       ]
     },
     {
@@ -905,9 +905,9 @@
         "name": "Central Library",
         "operator": "Amrita Vishwa Vidyapeetham University"
       },
-      "nearestNodeId": 1029,
+      "nearestNodeId": 1037,
       "entranceNodeIds": [
-        1029
+        1037
       ]
     },
     {
@@ -1534,7 +1534,7 @@
         "name": "Auditorium"
       },
       "subtitle": "Open-sided steel-truss convocation and event hall",
-      "nearestNodeId": 618
+      "nearestNodeId": 1031
     },
     {
       "id": "way/531088132",

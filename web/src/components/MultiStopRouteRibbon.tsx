@@ -425,12 +425,13 @@ export default function MultiStopRouteRibbon({
           >
             <button
               type="button"
+              title={displayStopText(stop)}
               onClick={(e) => {
                 e.stopPropagation();
                 onSelectStop?.(stop);
               }}
               style={{ borderColor: badgeColor }}
-              className="animate-pop-in hover-glow inline-flex cursor-pointer select-none items-center gap-1.5 whitespace-nowrap rounded-full border-2 bg-slate-950/90 py-0.5 pl-1 pr-2.5 text-xs font-semibold text-white shadow-[0_6px_18px_-2px_rgba(0,0,0,0.55)] backdrop-blur-md transition-transform hover:scale-105"
+              className="animate-pop-in hover-glow inline-flex max-w-[min(220px,70vw)] cursor-pointer select-none items-center gap-1.5 whitespace-nowrap rounded-full border-2 bg-slate-950/90 py-0.5 pl-1 pr-2.5 text-xs font-semibold text-white shadow-[0_6px_18px_-2px_rgba(0,0,0,0.55)] backdrop-blur-md transition-transform hover:scale-105"
             >
               <span
                 className="grid h-4 w-4 shrink-0 place-items-center rounded-full text-[10px] font-bold text-white"
@@ -439,7 +440,7 @@ export default function MultiStopRouteRibbon({
               >
                 {idx + 1}
               </span>
-              <span>{displayStopText(stop)}</span>
+              <span className="truncate">{displayStopText(stop)}</span>
             </button>
           </ScreenLabel>
         );

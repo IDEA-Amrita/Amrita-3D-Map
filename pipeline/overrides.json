@@ -1390,6 +1390,28 @@
         [10.903904, 76.89998],
         [10.90377, 76.900005]
       ]
+    },
+    {
+      "id": "road/pandal-south-walkway",
+      "name": "Pandhal Paved Walkway",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.9036970, 76.9025950],
+        [10.9040520, 76.9025610],
+        [10.9040390, 76.9023280],
+        [10.9041305, 76.9021884]
+      ]
+    },
+    {
+      "id": "road/pandal-plaza-walk",
+      "name": "Pandhal Lamp-Post Plaza Walk",
+      "subtype": "footway",
+      "render": false,
+      "points": [
+        [10.9042740, 76.9021795],
+        [10.9043010, 76.9024680]
+      ]
     }
   ],
   "category_colors": {},

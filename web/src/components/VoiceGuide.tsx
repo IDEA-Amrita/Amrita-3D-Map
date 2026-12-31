@@ -107,7 +107,7 @@ export default function VoiceGuide({
       <button
         type="button"
         onClick={toggle}
-        className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand text-sm font-semibold text-white transition-transform active:scale-[0.98]"
+        className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white transition-transform active:scale-[0.98]"
       >
         <Volume2 size={17} /> Start voice {mode}
       </button>

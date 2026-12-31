@@ -352,9 +352,11 @@ export default function MultiStopDirectionsCard({
             <button
               type="button"
               onClick={() => switchLeg(safeLegIndex + 1)}
-              className={`mt-1.5 inline-flex h-8 w-full items-center justify-center rounded-xl border text-xs font-semibold ${outlineBtn(isNight)} ${FOCUS_RING}`}
+              className={`mt-2 flex min-h-9 w-full min-w-0 items-center justify-center rounded-xl border px-3 text-xs font-semibold ${outlineBtn(isNight)} ${FOCUS_RING}`}
             >
-              Next leg: {route.legs[safeLegIndex + 1].from.name} → {route.legs[safeLegIndex + 1].to.name}
+              <span className="truncate">
+                Next leg: {route.legs[safeLegIndex + 1].from.name} → {route.legs[safeLegIndex + 1].to.name}
+              </span>
             </button>
           )}
         </div>
