@@ -42,7 +42,10 @@ const OCCLUSION = /* glsl */ `
     vec3 p = at(vUv);
     vec3 l = p - at(vUv - vec2(uTexel.x, 0.0)), r = at(vUv + vec2(uTexel.x, 0.0)) - p;
     vec3 d = p - at(vUv - vec2(0.0, uTexel.y)), u = at(vUv + vec2(0.0, uTexel.y)) - p;
-    vec3 n = normalize(cross(abs(l.z) < abs(r.z) ? l : r, abs(d.z) < abs(u.z) ? d : u));
+    vec3 cr = cross(abs(l.z) < abs(r.z) ? l : r, abs(d.z) < abs(u.z) ? d : u);
+    float crLen = length(cr);
+    if (crLen < 1e-6) { gl_FragColor = vec4(1.0); return; }
+    vec3 n = cr / crLen;
     float dist = -p.z;
     // wider from further off, so it still reads in the campus overview
     float radius = clamp(dist * 0.022, 1.1, 9.0);
@@ -54,9 +57,11 @@ const OCCLUSION = /* glsl */ `
       vec2 offset = vec2(cos(angle) / uAspect, sin(angle)) * sqrt((float(i) + 0.5) / 8.0) * reach;
       vec3 v = at(vUv + offset) - p;
       float len = length(v) + 1e-4;
-      shut += max(dot(n, v / len) - 0.10, 0.0) * (1.0 - smoothstep(radius * 0.8, radius * 2.2, len));
+      shut += max(dot(n, v / len) - 0.22, 0.0) * (1.0 - smoothstep(radius * 0.8, radius * 2.2, len));
     }
-    float open = 1.0 - clamp(shut / 8.0 * 2.6, 0.0, 0.75);
+    // Fade false self-occlusion stripes on grazing-angle flat ground (prevents iOS Metal scanlines).
+    float grazing = smoothstep(0.08, 0.28, abs(n.z));
+    float open = 1.0 - clamp(shut / 8.0 * 2.6 * grazing, 0.0, 0.72);
     gl_FragColor = vec4(mix(open, 1.0, smoothstep(700.0, 1600.0, dist)));
   }
 `;
@@ -106,27 +111,71 @@ const GRADE = /* glsl */ `
     #include <colorspace_fragment>
 `;
 
+const FXAA = /* glsl */ `
+  float fxaaLuma(vec3 rgb) {
+    vec3 mapped = rgb / (vec3(1.0) + max(rgb, vec3(0.0)));
+    return dot(mapped, vec3(0.299, 0.587, 0.114));
+  }
+  vec3 sampleFxaa(sampler2D tex, vec2 uv, vec2 texel) {
+    vec3 rgbM  = texture2D(tex, uv).rgb;
+    vec3 rgbNW = texture2D(tex, uv + vec2(-1.0, -1.0) * texel).rgb;
+    vec3 rgbNE = texture2D(tex, uv + vec2( 1.0, -1.0) * texel).rgb;
+    vec3 rgbSW = texture2D(tex, uv + vec2(-1.0,  1.0) * texel).rgb;
+    vec3 rgbSE = texture2D(tex, uv + vec2( 1.0,  1.0) * texel).rgb;
+    float lumaM  = fxaaLuma(rgbM);
+    float lumaNW = fxaaLuma(rgbNW);
+    float lumaNE = fxaaLuma(rgbNE);
+    float lumaSW = fxaaLuma(rgbSW);
+    float lumaSE = fxaaLuma(rgbSE);
+    float lumaMin = min(lumaM, min(min(lumaNW, lumaNE), min(lumaSW, lumaSE)));
+    float lumaMax = max(lumaM, max(max(lumaNW, lumaNE), max(lumaSW, lumaSE)));
+    float range = lumaMax - lumaMin;
+    if (range < max(0.0312, lumaMax * 0.125)) return rgbM;
+    vec2 dir = vec2(
+      -((lumaNW + lumaNE) - (lumaSW + lumaSE)),
+       ((lumaNW + lumaSW) - (lumaNE + lumaSE))
+    );
+    float dirReduce = max((lumaNW + lumaNE + lumaSW + lumaSE) * 0.03125, 0.0078125);
+    float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);
+    dir = clamp(dir * rcpDirMin, vec2(-8.0), vec2(8.0)) * texel;
+    vec3 rgbA = 0.5 * (
+      texture2D(tex, uv + dir * (1.0 / 3.0 - 0.5)).rgb +
+      texture2D(tex, uv + dir * (2.0 / 3.0 - 0.5)).rgb
+    );
+    vec3 rgbB = rgbA * 0.5 + 0.25 * (
+      texture2D(tex, uv + dir * -0.5).rgb +
+      texture2D(tex, uv + dir *  0.5).rgb
+    );
+    float lumaB = fxaaLuma(rgbB);
+    return (lumaB < lumaMin || lumaB > lumaMax) ? rgbA : rgbB;
+  }
+`;
+
 const MOTION = /* glsl */ `
   uniform sampler2D tColor;
+  uniform vec2 uTexel;
   varying vec2 vUv;
+  ${FXAA}
   void main() {
-    vec3 color = texture2D(tColor, vUv).rgb;
+    vec3 color = sampleFxaa(tColor, vUv, uTexel);
     ${GRADE}
   }
 `;
 
 const COMPOSITE = /* glsl */ `
   ${DEPTH}
+  ${FXAA}
   uniform sampler2D tColor;
   uniform sampler2D tOcclusion;
   uniform sampler2D tBloom0;
   uniform sampler2D tBloom1;
   uniform sampler2D tBloom2;
   uniform vec2 uTexel;
+  uniform vec2 uColorTexel;
   uniform float uBloom;
   varying vec2 vUv;
   void main() {
-    vec3 color = texture2D(tColor, vUv).rgb;
+    vec3 color = sampleFxaa(tColor, vUv, uColorTexel);
     // smooth the occlusion without letting it bleed across edges (5-tap bilateral cross)
     float w = metres(vUv);
     float invScale = 1.0 / max(w * 0.01, 0.3);
@@ -155,14 +204,21 @@ function pass(fragmentShader: string, uniforms: Record<string, THREE.IUniform>):
   return new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false });
 }
 
-function makePipeline() {
+function makePipeline(isWebGL2: boolean) {
   const colorOptions = { type: THREE.HalfFloatType, depthBuffer: false } as const;
   // A separate motion target avoids resizing the full pipeline on every drag.
   const motionTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
-  const motion = pass(MOTION, { tColor: { value: motionTarget.texture } });
+  const motion = pass(MOTION, {
+    tColor: { value: motionTarget.texture },
+    uTexel: { value: new THREE.Vector2() },
+  });
   // Avoid MSAA renderbuffer + DepthTexture: ANGLE D3D11 depth resolve via blitFramebuffer stalls laptop GPUs.
   const sceneTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
-  sceneTarget.depthTexture = new THREE.DepthTexture(1, 1);
+  sceneTarget.depthTexture = new THREE.DepthTexture(
+    1,
+    1,
+    isWebGL2 ? THREE.FloatType : THREE.UnsignedIntType,
+  );
   const occlusionTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
   const bloomTargets = Array.from({ length: BLOOM_LEVELS }, () => new THREE.WebGLRenderTarget(1, 1, colorOptions));
 
@@ -182,6 +238,7 @@ function makePipeline() {
     tBloom1: { value: bloomTargets[1].texture },
     tBloom2: { value: bloomTargets[2].texture },
     uTexel: { value: new THREE.Vector2() },
+    uColorTexel: { value: new THREE.Vector2() },
     uBloom: { value: 0.2 },
   });
 
@@ -206,6 +263,7 @@ function makePipeline() {
           motionHeight = size.y;
           motionTarget.setSize(motionWidth, motionHeight);
         }
+        motion.uniforms.uTexel.value.set(1 / motionWidth, 1 / motionHeight);
         gl.setRenderTarget(motionTarget);
         gl.render(scene, view);
         quad.material = motion;
@@ -246,6 +304,7 @@ function makePipeline() {
       }
 
       composite.uniforms.uTexel.value.set(1 / occlusionTarget.width, 1 / occlusionTarget.height);
+      composite.uniforms.uColorTexel.value.set(1 / width, 1 / height);
       composite.uniforms.uBloom.value = THREE.MathUtils.lerp(0.14, 0.55, nightFactor);
       draw(composite, null);
     },
@@ -269,7 +328,8 @@ export default function PostEffects(props: PostEffectsProps) {
 }
 
 function EffectsRenderer({ nightFactor, lightweight }: PostEffectsProps) {
-  const pipeline = useMemo(() => makePipeline(), []);
+  const isWebGL2 = useThree(({ gl }) => gl.capabilities.isWebGL2);
+  const pipeline = useMemo(() => makePipeline(isWebGL2), [isWebGL2]);
   useEffect(() => () => pipeline.dispose(), [pipeline]);
   // a priority above zero tells the canvas that drawing the frame is now our job
   useFrame((state) => {
