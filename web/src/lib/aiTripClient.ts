@@ -1,7 +1,7 @@
 import type { AbstractTripPlan, PlanTripRequest, PlanTripResponse } from "@/types/aiTrip";
 
 const MULTI_STOP_PATTERN =
-  /\b(?:before(?:\s+that|\s+going|\s+my|\s+class|\s+exam)?|after(?:\s+that)?|then|first\b.*\bthen|on\s+the\s+way|stop\s+(?:at|by)|along\s+the\s+way|(?:i(?:'m|\s+am)|im|currently|starting)\s+(?:currently\s+)?(?:in|at|near|by|outside|inside|from)\s+|(?:go|head|walk|navigate)\s+to\s+.+\s+and\s+(?:eat|grab|get|lunch|dinner|breakfast|snack|coffee|tea|chai|juice|play|print|withdraw|pick\s+up|visit|stop|go|head|walk)|my\s+(?:hostel|room|bhavan|bhavanam|dorm|block|dept|department|fav(?:ou?rite)?\s+canteen|usual\s+canteen))\b/i;
+  /\b(?:before(?:\s+that|\s+going|\s+my|\s+class|\s+exam)?|after(?:\s+that)?|then|first\b.*\bthen|on\s+the\s+way|stop\s+(?:at|by)|along\s+the\s+way|from\s+.+\s+to\s+.+\s+and\s+|(?:i(?:'m|\s+am)|im|currently|starting)\s+(?:currently\s+)?(?:in|at|near|by|outside|inside|from)\s+|(?:go|head|walk|navigate)\s+to\s+.+\s+and\s+(?:eat|grab|get|lunch|dinner|breakfast|snack|coffee|tea|chai|juice|play|print|withdraw|pick\s+up|visit|stop|go|head|walk)|my\s+(?:hostel|room|bhavan|bhavanam|dorm|block|dept|department|fav(?:ou?rite)?\s+canteen|usual\s+canteen))\b/i;
 
 /**
  * Lightweight gate so simple single lookups stay instant in Layer 0 (`campusAssistant.ts`)
@@ -65,7 +65,7 @@ export async function requestAbstractTripPlan(
   }
 
   const endpoint = opts.endpoint ?? "/api/plan-trip";
-  const timeoutMs = opts.timeoutMs ?? 10000;
+  const timeoutMs = opts.timeoutMs ?? 12000;
   const fetchFn = opts.fetchImpl ?? globalThis.fetch;
   if (typeof fetchFn !== "function") {
     return runLocalFallback();

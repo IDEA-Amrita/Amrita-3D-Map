@@ -244,3 +244,26 @@ test("spoken single-destination route starts at Library instead of Main Gate", (
   assert.equal(resolved.route.stops[0].id, "way/380702790"); // Central Library
   assert.equal(resolved.route.stops[1].id, ab3.id);
 });
+
+test("AB-2 to AB-3 and AB-4, before that eat at ASB resolves AB-2 -> Prasada -> AB-3 -> AB-4", () => {
+  const plan = parseLocalTripPlan("i want to go from ab 2 to ab ab 3 and ab4 before that i want to eat at ASB");
+  assert.ok(plan);
+  const resolved = resolveAbstractTripPlan(plan, {
+    buildings,
+    origin: mainGate,
+    graph,
+    adj,
+    source: "local-parser",
+  });
+  assert.ok(resolved.route);
+  assert.deepEqual(
+    resolved.route.stops.map((s) => s.id),
+    [
+      "way/380702789", // AB-2
+      "way/380829760", // MBA Canteen (Prasada / ASB Canteen)
+      "way/380829415", // AB-3
+      "custom/academic-block-4", // AB-4
+    ],
+  );
+  assert.match(resolved.route.stops[1].subtitle ?? "", /Prasada/i);
+});

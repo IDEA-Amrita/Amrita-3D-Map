@@ -131,11 +131,19 @@ export default function VoiceSearch({
   const stopFallbackTimerRef = useRef<number | null>(null);
   const micStartTimerRef = useRef<number | null>(null);
   const audioWatchdogTimerRef = useRef<number | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const vadRafRef = useRef<number | null>(null);
+  const maxRecTimerRef = useRef<number | null>(null);
+  const transcribeAbortRef = useRef<AbortController | null>(null);
 
   const [ready, setReady] = useState(false);
   const [muted, setMuted] = useState(false);
   const [heard, setHeard] = useState("");
   const [listening, setListening] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const [micReady, setMicReady] = useState(false);
   const [message, setMessage] = useState("");
   const [input, setInput] = useState("");
@@ -174,7 +182,34 @@ export default function VoiceSearch({
     }
   }, []);
 
-  const teardownRecognition = useCallback((mic: Recognition | null) => {
+  const stopRecordingCleanup = useCallback(() => {
+    if (vadRafRef.current !== null) {
+      cancelAnimationFrame(vadRafRef.current);
+      vadRafRef.current = null;
+    }
+    if (maxRecTimerRef.current !== null) {
+      window.clearTimeout(maxRecTimerRef.current);
+      maxRecTimerRef.current = null;
+    }
+    const stream = mediaStreamRef.current;
+    mediaStreamRef.current = null;
+    if (stream) {
+      stream.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch {
+          // Ignore track teardown errors.
+        }
+      });
+    }
+    const ctx = audioCtxRef.current;
+    audioCtxRef.current = null;
+    if (ctx && ctx.state !== "closed") {
+      void ctx.close().catch(() => {});
+    }
+  }, []);
+
+  const teardownRecognition = useCallback((mic: Recognition | null, mode: "stop" | "abort" = "stop") => {
     if (!mic) return;
     mic.onstart = undefined;
     mic.onaudiostart = undefined;
@@ -199,10 +234,12 @@ export default function VoiceSearch({
     });
     endingMicPromiseRef.current = ended;
     try {
-      mic.abort();
+      if (mode === "abort") mic.abort();
+      else mic.stop();
     } catch {
       try {
-        mic.stop();
+        if (mode === "abort") mic.stop();
+        else mic.abort();
       } catch {
         // Already stopped.
       }
@@ -212,21 +249,50 @@ export default function VoiceSearch({
   useEffect(() => () => {
     micSessionIdRef.current += 1;
     clearMicTimers();
-    teardownRecognition(recognition.current);
+    transcribeAbortRef.current?.abort();
+    const rec = mediaRecorderRef.current;
+    mediaRecorderRef.current = null;
+    if (rec && rec.state !== "inactive") {
+      rec.onstop = null;
+      rec.ondataavailable = null;
+      try {
+        rec.stop();
+      } catch {
+        // Already stopped.
+      }
+    }
+    stopRecordingCleanup();
+    teardownRecognition(recognition.current, "abort");
     recognition.current = null;
     conversation.current?.stop();
     stopReply.current?.();
-  }, [clearMicTimers, teardownRecognition]);
+  }, [clearMicTimers, stopRecordingCleanup, teardownRecognition]);
 
   const stopAudio = useCallback(() => {
     micSessionIdRef.current += 1;
     clearMicTimers();
+    transcribeAbortRef.current?.abort();
+    transcribeAbortRef.current = null;
+    const rec = mediaRecorderRef.current;
+    mediaRecorderRef.current = null;
+    if (rec && rec.state !== "inactive") {
+      rec.onstop = null;
+      rec.ondataavailable = null;
+      try {
+        rec.stop();
+      } catch {
+        // Already stopped.
+      }
+    }
+    stopRecordingCleanup();
+    audioChunksRef.current = [];
     const mic = recognition.current;
     recognition.current = null;
     heardRef.current = "";
     submittedRef.current = false;
-    teardownRecognition(mic);
+    teardownRecognition(mic, "abort");
     setListening(false);
+    setTranscribing(false);
     setMicReady(false);
     setHeard("");
     stopReply.current?.();
@@ -236,7 +302,7 @@ export default function VoiceSearch({
         window.speechSynthesis.cancel();
       }
     }
-  }, [clearMicTimers, teardownRecognition]);
+  }, [clearMicTimers, stopRecordingCleanup, teardownRecognition]);
 
   const stopLive = useCallback(() => {
     conversation.current?.stop();
@@ -494,13 +560,24 @@ export default function VoiceSearch({
     setHeard("");
     setListening(false);
     setMicReady(false);
-    teardownRecognition(mic);
+    teardownRecognition(mic, "stop");
     if (!text) return;
     ask(text, true);
   }
 
   function finishListening() {
     clearMicTimers();
+    const rec = mediaRecorderRef.current;
+    if (rec && rec.state !== "inactive") {
+      try {
+        rec.stop();
+      } catch {
+        stopRecordingCleanup();
+        setListening(false);
+        setMicReady(false);
+      }
+      return;
+    }
     if (!submittedRef.current && heardRef.current.trim()) {
       submitHeard();
       return;
@@ -527,7 +604,7 @@ export default function VoiceSearch({
           submitHeard();
         } else {
           recognition.current = null;
-          teardownRecognition(mic);
+          teardownRecognition(mic, "stop");
           setListening(false);
           setMicReady(false);
           setHeard("");
@@ -537,13 +614,211 @@ export default function VoiceSearch({
     }, 700);
   }
 
+  function blobToBase64(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = typeof reader.result === "string" ? reader.result : "";
+        const comma = result.indexOf(",");
+        resolve(comma >= 0 ? result.slice(comma + 1) : result);
+      };
+      reader.onerror = () => reject(new Error("Failed to read recorded audio"));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function startRecordedListen(mySession: number) {
+    setListening(true);
+    setTranscribing(false);
+    setMicReady(false);
+    audioChunksRef.current = [];
+
+    void navigator.mediaDevices
+      .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      .then((stream) => {
+        if (micSessionIdRef.current !== mySession) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        mediaStreamRef.current = stream;
+
+        const candidates = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg"];
+        const chosenMime =
+          typeof MediaRecorder.isTypeSupported === "function"
+            ? candidates.find((c) => MediaRecorder.isTypeSupported(c))
+            : undefined;
+        const recorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream);
+        mediaRecorderRef.current = recorder;
+
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) {
+            audioChunksRef.current.push(ev.data);
+          }
+        };
+
+        recorder.onstart = () => {
+          if (micSessionIdRef.current !== mySession) return;
+          setMicReady(true);
+        };
+
+        recorder.onerror = () => {
+          if (micSessionIdRef.current !== mySession) return;
+          mediaRecorderRef.current = null;
+          stopRecordingCleanup();
+          setListening(false);
+          setMicReady(false);
+          setTranscribing(false);
+          setMessage("Couldn’t record audio. Tap the mic to try again or type below.");
+        };
+
+        recorder.onstop = () => {
+          const isCurrent = micSessionIdRef.current === mySession;
+          const chunks = audioChunksRef.current;
+          const mime = (recorder.mimeType || chosenMime || "audio/mp4").split(";")[0] || "audio/mp4";
+          mediaRecorderRef.current = null;
+          audioChunksRef.current = [];
+          stopRecordingCleanup();
+          if (!isCurrent) return;
+
+          const blob = new Blob(chunks, { type: mime });
+          setListening(false);
+          setMicReady(false);
+          if (blob.size < 1200) {
+            setMessage("Didn’t catch that. Tap the mic to try again or type below.");
+            return;
+          }
+
+          setTranscribing(true);
+          const abort = new AbortController();
+          transcribeAbortRef.current = abort;
+          void blobToBase64(blob)
+            .then((audioBase64) =>
+              fetch("/api/transcribe", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ audioBase64, mimeType: mime }),
+                signal: abort.signal,
+              }),
+            )
+            .then(async (res) => {
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              return (await res.json()) as { transcript?: string };
+            })
+            .then((data) => {
+              if (micSessionIdRef.current !== mySession) return;
+              transcribeAbortRef.current = null;
+              setTranscribing(false);
+              const text = (data.transcript ?? "").trim();
+              if (!text) {
+                setMessage("Didn’t hear anything. Tap the mic to try again, or type below.");
+                return;
+              }
+              ask(text, true);
+            })
+            .catch(() => {
+              if (micSessionIdRef.current !== mySession) return;
+              transcribeAbortRef.current = null;
+              setTranscribing(false);
+              setMessage("Couldn’t transcribe audio right now. Tap the mic or type below.");
+            });
+        };
+
+        // Lightweight RMS voice-activity detector so speech auto-submits after a natural pause.
+        const AudioCtx =
+          window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          try {
+            const ctx = new AudioCtx();
+            audioCtxRef.current = ctx;
+            void ctx.resume().catch(() => {});
+            const source = ctx.createMediaStreamSource(stream);
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 512;
+            source.connect(analyser);
+            const samples = new Uint8Array(analyser.fftSize);
+            const startedAt = performance.now();
+            let spoke = false;
+            let lastLoudAt = startedAt;
+
+            const tick = () => {
+              if (micSessionIdRef.current !== mySession || recorder.state === "inactive") return;
+              analyser.getByteTimeDomainData(samples);
+              let sumSq = 0;
+              for (let i = 0; i < samples.length; i++) {
+                const v = (samples[i] - 128) / 128;
+                sumSq += v * v;
+              }
+              const rms = Math.sqrt(sumSq / samples.length);
+              const now = performance.now();
+              if (rms > 0.022) {
+                spoke = true;
+                lastLoudAt = now;
+              }
+              if ((spoke && now - lastLoudAt > 1600) || (!spoke && now - startedAt > 8000)) {
+                try {
+                  recorder.stop();
+                } catch {
+                  // Ignore.
+                }
+                return;
+              }
+              vadRafRef.current = requestAnimationFrame(tick);
+            };
+            vadRafRef.current = requestAnimationFrame(tick);
+          } catch {
+            // If AudioContext is blocked, user can still tap Stop manually (or hit 15s cap).
+          }
+        }
+
+        maxRecTimerRef.current = window.setTimeout(() => {
+          if (recorder.state !== "inactive") {
+            try {
+              recorder.stop();
+            } catch {
+              // Ignore.
+            }
+          }
+        }, 15_000);
+
+        recorder.start(250);
+      })
+      .catch((err: unknown) => {
+        if (micSessionIdRef.current !== mySession) return;
+        stopRecordingCleanup();
+        setListening(false);
+        setMicReady(false);
+        setTranscribing(false);
+        const name = err instanceof Error ? err.name : "";
+        setMessage(
+          name === "NotAllowedError" || name === "PermissionDeniedError"
+            ? "Microphone blocked. Allow mic access in browser settings, or type below."
+            : "Couldn’t access the microphone. Tap the mic to try again or type below.",
+        );
+      });
+  }
+
   function listen() {
     const hadTts = isGuideSpeaking();
     const hadMic = Boolean(recognition.current) || micTeardownPendingRef.current;
     stopAudio();
     setMessage("");
+
+    const isIos = typeof navigator !== "undefined" && /iPad|iPhone|iPod/i.test(navigator.userAgent);
+    const canRecord =
+      typeof navigator !== "undefined" &&
+      typeof navigator.mediaDevices?.getUserMedia === "function" &&
+      typeof MediaRecorder !== "undefined";
     const browser = window as Window & { SpeechRecognition?: Engine; webkitSpeechRecognition?: Engine };
     const Speech = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+
+    // On iOS Safari, webkitSpeechRecognition frequently enters a zombie state on Turn 2+.
+    // Use MediaRecorder + /api/transcribe when Gemini is enabled (or when SpeechRecognition is missing).
+    if (canRecord && ((isIos && process.env.NEXT_PUBLIC_AI_CHAT_ENABLED === "true") || (!Speech && process.env.NEXT_PUBLIC_AI_CHAT_ENABLED === "true"))) {
+      const mySession = micSessionIdRef.current;
+      startRecordedListen(mySession);
+      return;
+    }
+
     if (!Speech) return setMessage("Voice input unavailable. Type a destination below.");
 
     const mySession = micSessionIdRef.current;
@@ -601,7 +876,7 @@ export default function VoiceSearch({
       const retryOnce = () => {
         if (micSessionIdRef.current !== mySession || attempt >= 1) return false;
         recognition.current = null;
-        teardownRecognition(mic);
+        teardownRecognition(mic, "stop");
         setMicReady(false);
         micStartTimerRef.current = window.setTimeout(() => {
           if (micSessionIdRef.current === mySession) startAttempt(attempt + 1);
@@ -613,35 +888,32 @@ export default function VoiceSearch({
         if (micSessionIdRef.current !== mySession || recognition.current !== mic) return;
         started = true;
         setMicReady(true);
-        if (audioWatchdogTimerRef.current !== null) {
-          window.clearTimeout(audioWatchdogTimerRef.current);
-          audioWatchdogTimerRef.current = null;
-        }
+        // Keep audioWatchdogTimerRef armed until real audio/results arrive (onstart can fire on wedged WebKit sessions).
         armNoSpeechTimer();
       };
       mic.onaudiostart = markAudioLive;
       mic.onsoundstart = markAudioLive;
       mic.onspeechstart = markAudioLive;
 
-      // Detect Chromium/Safari wedged 2nd/3rd-turn SpeechRecognition (start() succeeds but onstart/audio never fires).
+      // Detect Chromium/Safari wedged 2nd/3rd-turn SpeechRecognition (even if onstart fires without real audio).
       audioWatchdogTimerRef.current = window.setTimeout(() => {
         if (
           micSessionIdRef.current === mySession &&
           recognition.current === mic &&
-          !started &&
+          !audioCaptured &&
           !submittedRef.current &&
           !heardRef.current.trim()
         ) {
           if (!retryOnce()) {
             recognition.current = null;
-            teardownRecognition(mic);
+            teardownRecognition(mic, "abort");
             setListening(false);
             setMicReady(false);
             setHeard("");
             setMessage("Mic didn’t capture audio. Tap the mic to try again or type below.");
           }
         }
-      }, 2200);
+      }, started ? 3500 : 2800);
 
       mic.onresult = (e) => {
         if (micSessionIdRef.current !== mySession || recognition.current !== mic || submittedRef.current) return;
@@ -753,7 +1025,6 @@ export default function VoiceSearch({
       }
     };
 
-    const isIos = typeof navigator !== "undefined" && /iPad|iPhone|iPod/i.test(navigator.userAgent);
     if (isIos || (!hadMic && !hadTts)) {
       // Preserve synchronous user-gesture activation on iOS Safari and when no teardown is pending.
       startAttempt(0);
@@ -824,34 +1095,38 @@ export default function VoiceSearch({
   const activeMic = chat ? ready && !muted : listening;
   const title = chat
     ? (!ready ? "Connecting…" : muted ? "Microphone muted" : "Gemini Live")
-    : listening
-      ? "Listening…"
-      : tripPlanning
-        ? "Planning route…"
-        : pendingHostelPlan
-          ? "Quick setup"
-          : resolvedTrip
-            ? "Trip plan ready"
-            : offer
-              ? "Ready to go?"
-              : turn
-                ? "Campus guide"
-                : "Where to?";
+    : transcribing
+      ? "Transcribing…"
+      : listening
+        ? "Listening…"
+        : tripPlanning
+          ? "Planning route…"
+          : pendingHostelPlan
+            ? "Quick setup"
+            : resolvedTrip
+              ? "Trip plan ready"
+              : offer
+                ? "Ready to go?"
+                : turn
+                  ? "Campus guide"
+                  : "Where to?";
   const hint = chat
     ? (ready ? "Ask about a place or say “I’m hungry”" : "Setting up your voice chat")
-    : listening
-      ? (offer ? "Say “Yes, let’s go” to start" : "Try “Eat before my exam in AB-1”")
-      : tripPlanning
-        ? "Finding the best stops across campus"
-        : pendingHostelPlan
-          ? "Pick your hostel once to finish your route"
-          : resolvedTrip
-            ? "Review stops below or ask another question"
-            : offer
-              ? "Tap the mic to answer, or choose below"
-              : turn
-                ? "Tap the mic to ask a follow-up"
-                : "Tap the mic or type a place below";
+    : transcribing
+      ? "Turning your speech into a route"
+      : listening
+        ? (offer ? "Say “Yes, let’s go” to start" : "Try “Eat before my exam in AB-1”")
+        : tripPlanning
+          ? "Finding the best stops across campus"
+          : pendingHostelPlan
+            ? "Pick your hostel once to finish your route"
+            : resolvedTrip
+              ? "Review stops below or ask another question"
+              : offer
+                ? "Tap the mic to answer, or choose below"
+                : turn
+                  ? "Tap the mic to ask a follow-up"
+                  : "Tap the mic or type a place below";
   const gpsLabel =
     locateStatus === "locating" ? "Finding you…"
       : position ? "Live guidance"
@@ -991,6 +1266,17 @@ export default function VoiceSearch({
           ) : (
             <>
               {message && <p className={styles.notice} role="status">{message}</p>}
+
+              {transcribing && (
+                <div
+                  className="flex items-center justify-center gap-2 rounded-2xl border border-brand/20 bg-brand/5 px-4 py-2.5 text-sm font-medium text-brand"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Transcribing your voice…
+                </div>
+              )}
 
               {listening && (
                 <div
