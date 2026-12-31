@@ -204,6 +204,17 @@ export default function LoadingOverlay({
             Click here<span className="sr-only"> to share feedback</span>
           </FeedbackLink>
         </p>
+        <p className="mt-0.5 text-[12px] text-white/80">
+          Built at iDEA &middot;{" "}
+          <a
+            href="/makers"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded px-1 py-1 font-medium text-white underline underline-offset-4 hover:text-[#F6D88C] focus-visible:outline-2 focus-visible:outline-white"
+          >
+            Meet the Makers<span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </p>
       </div>
 
       {/* Floating control tip */}

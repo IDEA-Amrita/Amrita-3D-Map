@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { ArrowUpRight, X } from "lucide-react";
+import { IDEA_CLUB } from "@/data/makers";
 import { FOCUS_RING, PANEL_CAP, PANEL_SHADOW, mutedText, outlineBtn, panelCls, subtleBorder } from "@/lib/ui";
 import { CATEGORY_META, type BuildingCategory, type BuildingMeta, type FilterCategory } from "@/types/campus";
 
@@ -248,6 +249,34 @@ export function AboutModal({ buildingCount, treeCount, lampCount, isNight, leavi
             <dd className="inline">Your location, recent and saved places stay on this device.</dd>
           </div>
         </dl>
+
+        <a
+          href="/makers"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`hover-glow-soft mt-4 flex items-center justify-between gap-3 rounded-xl border p-2.5 ${subtleBorder(isNight)} ${
+            isNight ? "bg-slate-800/60" : "bg-white/85"
+          } ${FOCUS_RING}`}
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="flex h-10 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#070707]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={IDEA_CLUB.logoSrc}
+                alt="iDEA logo"
+                width={1280}
+                height={1065}
+                className="h-full w-full object-contain"
+              />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold">Built at {IDEA_CLUB.name}</span>
+              <span className={`block truncate text-xs ${muted}`}>Meet the Makers</span>
+            </span>
+          </span>
+          <ArrowUpRight className={`mr-1 h-4 w-4 shrink-0 ${muted}`} aria-hidden="true" />
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
       </div>
     </div>
   );
