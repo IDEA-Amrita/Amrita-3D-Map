@@ -37,7 +37,7 @@ export default function HostelPickerCard({
       if (!b.isNamed || b.category !== "hostel") {
         continue;
       }
-      if (/\b(?:staff quarters|guest house|new hostel)\b/i.test(b.name)) {
+      if (/\b(?:staff quarters|guest house)\b/i.test(b.name)) {
         continue;
       }
       const key = canonicalHostelName(b.name);
