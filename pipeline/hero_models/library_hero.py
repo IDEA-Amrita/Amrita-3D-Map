@@ -133,7 +133,6 @@ def build_central_library(
         kit.box((BODY[0] + 0.5 + u - 0.06, BODY[0] + 0.5 + u + 0.06, outer[2] + 0.1, BODY[2]), z_upper - 0.16, z_upper, color("lib_band"))
     kit.pyramid(SKYLIGHT, z_ring, z_ring + SKYLIGHT_RISE_M, color("skylight_glass"))
     _skylight_ribs(kit, z_ring)
-    _east_roof_monitors(kit, z_upper, z_ring)
 
     _entrance(kit, terrain, z_terrace, z_moat, z_floor)
     return kit.world_pts
@@ -401,17 +400,6 @@ def _build_clerestory_body(kit: Kit, z_eave: float, z_upper: float) -> None:
         kit.panel(BODY, side, 0.0, length, z0, z_upper, blue)
         kit.panel(BODY, side, 0.0, length, z0, z0 + 0.35, band, proud=0.05)
         kit.window_row(BODY, side, z_eave + 0.45, z_upper - 0.65, 4.4, 1.7, margin=2.2)
-
-
-def _east_roof_monitors(kit: Kit, z_upper: float, z_ring: float) -> None:
-    """Small white rooftop condenser/vent blocks clustered on the East frustum slope (`Amritanjali Hall`)."""
-    col_unit = color("stucco_white")
-    u_eave = BODY[1] + 0.9
-    u_top = SKYLIGHT[1]
-    for uc, vc in ((59.5, 19.5), (62.5, 22.5), (65.5, 18.0), (68.0, 21.5), (61.0, 26.5), (66.0, 27.5)):
-        t = max(0.0, min(1.0, (u_eave - uc) / (u_eave - u_top)))
-        z_slope = z_upper + 0.05 + t * (z_ring - z_upper - 0.05)
-        kit.box((uc - 0.55, uc + 0.55, vc - 0.70, vc + 0.70), z_slope - 0.45, z_slope + 0.48, col_unit)
 
 
 def _skylight_ribs(kit: Kit, z_ring: float) -> None:

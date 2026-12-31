@@ -23,7 +23,7 @@ view shows all corner pavilions sharing one roof level.
 - Esri World Imagery tiles: `ab2_sat.jpg`, `library_sat.jpg` (from `fetch_ref_sat.py`). Wing
   rectangles were traced from a de-rotated crop; see `pipeline/campus_frame.py` for the frame.
 - Google Earth Web (`5/12/2026`, around `10.9041, 76.8987`) and Google Maps satellite imagery, used to confirm:
-  - Central Library's ribbed square pyramid skylight, three north-projecting bays with **two deep dark open-sky lightwell slots** between them (north-center bay recessed south of NW & NE), East slope rooftop vent/condenser clusters (`Amritanjali Hall`), sunken south/SW lightwell moat crossed by the entrance bridge, and `+7 m` northward terrain rise behind the North Wing.
+  - Central Library's ribbed square pyramid skylight, three north-projecting bays with **two deep dark open-sky lightwell slots** between them (north-center bay recessed south of NW & NE), sunken south/SW lightwell moat crossed by the entrance bridge, and `+7 m` northward terrain rise behind the North Wing.
   - AB-2 courtyards, twin spine turrets, solar arrays, `ab2-library-skybridge` over the service alley, **silver curved N-S barrel-vault skylight** on the East side of the Mass Communication block, and the continuous terracotta-trimmed East Corridor into the flat-roofed North Wing.
 
 ## Facades and details
