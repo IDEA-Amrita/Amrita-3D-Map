@@ -29,9 +29,9 @@
     "namedBuildings": 59,
     "bridges": 2,
     "inspectables": 109,
-    "trees": 8271,
-    "palms": 733,
-    "canopy": 7288,
+    "trees": 8395,
+    "palms": 742,
+    "canopy": 7367,
     "overtureBuildings": 27,
     "overturePlaces": 17,
     "unmatchedPois": 2
@@ -69,7 +69,7 @@
       },
       "nearestNodeId": 860,
       "entranceNodeIds": [
-        1019
+        1024
       ]
     },
     {
@@ -905,9 +905,9 @@
         "name": "Central Library",
         "operator": "Amrita Vishwa Vidyapeetham University"
       },
-      "nearestNodeId": 1024,
+      "nearestNodeId": 1029,
       "entranceNodeIds": [
-        1024
+        1029
       ]
     },
     {
@@ -1500,37 +1500,6 @@
       "nearestNodeId": 407
     },
     {
-      "id": "custom/hostel-south-of-nataraja",
-      "meshName": "BLDG_custom_hostel_south_of_nataraja",
-      "name": "Savitri Bhavanam",
-      "source": "custom",
-      "isNamed": true,
-      "category": "hostel",
-      "tags": [
-        "Savitri Bhavanam",
-        "Savitri Bhavan",
-        "Savitri",
-        "hostel",
-        "new hostel"
-      ],
-      "departments": [],
-      "floors": 5,
-      "heightM": 16.4,
-      "center": [
-        -178.501,
-        8.408,
-        -9.019
-      ],
-      "boundingRadius": 48.76,
-      "latLon": [
-        10.902781,
-        76.898967
-      ],
-      "rawTags": {},
-      "subtitle": "Five-floor courtyard hostel south-east of the Nataraja fountain",
-      "nearestNodeId": 89
-    },
-    {
       "id": "way/380829758",
       "meshName": "BLDG_way_380829758",
       "name": "Pandhal",
@@ -1597,6 +1566,37 @@
       },
       "subtitle": "Sports Room & Indoor Fitness Hall",
       "nearestNodeId": 24
+    },
+    {
+      "id": "custom/hostel-south-of-nataraja",
+      "meshName": "BLDG_custom_hostel_south_of_nataraja",
+      "name": "Savitri Bhavanam",
+      "source": "custom",
+      "isNamed": true,
+      "category": "hostel",
+      "tags": [
+        "Savitri Bhavanam",
+        "Savitri Bhavan",
+        "Savitri",
+        "hostel",
+        "new hostel"
+      ],
+      "departments": [],
+      "floors": 5,
+      "heightM": 16.4,
+      "center": [
+        -178.501,
+        8.408,
+        -9.019
+      ],
+      "boundingRadius": 48.76,
+      "latLon": [
+        10.902781,
+        76.898967
+      ],
+      "rawTags": {},
+      "subtitle": "Five-floor courtyard hostel south-east of the Nataraja fountain",
+      "nearestNodeId": 89
     },
     {
       "id": "way/380702798",
