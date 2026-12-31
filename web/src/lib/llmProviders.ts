@@ -1,3 +1,4 @@
+import { CAMPUS_ROUTING_CONTEXT } from "@/data/campusContext";
 import type { AbstractTripPlan, PlanTripRequest, PlanTripResponse, TripStopSpec } from "@/types/aiTrip";
 import type { BuildingCategory, FilterCategory } from "@/types/campus";
 
@@ -7,7 +8,7 @@ import type { BuildingCategory, FilterCategory } from "@/types/campus";
  * The model only turns a sentence into a tiny `AbstractTripPlan` (~100 tokens). It never sees or
  * produces coordinates, distances or times: the A* solver on the client handles all geometry.
  *
- * Order: OpenRouter free -> Gemini free tier -> Groq free (optional) -> Cerebras free (optional).
+ * Order: Gemini 2.5 Flash -> Gemini 2.5 Flash-Lite -> Groq -> OpenRouter free -> Cerebras free.
  * Any 429 / 5xx / timeout / malformed reply moves on to the next provider; if all fail the caller
  * gets `null` and the browser falls back to its offline parser.
  */
@@ -52,13 +53,14 @@ export function assertFreeOpenRouterModel(id: unknown): string {
 }
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const GEMINI_MODEL = "gemini-2.5-flash-lite";
+const GEMINI_PRIMARY_MODEL = "gemini-2.5-flash";
+const GEMINI_FALLBACK_MODEL = "gemini-2.5-flash-lite";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_MODELS = ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"];
+const GROQ_MODELS = ["llama-3.3-70b-versatile", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"];
 const CEREBRAS_URL = "https://api.cerebras.ai/v1/chat/completions";
 const CEREBRAS_MODEL = "llama3.1-8b";
 
-const TIMEOUT_MS = { openrouter: 10_000, gemini: 8_000, groq: 6_000, cerebras: 6_000 } as const;
+const TIMEOUT_MS = { gemini: 7_500, groq: 5_000, openrouter: 4_500, cerebras: 4_500 } as const;
 const MAX_OUTPUT_TOKENS = 320;
 
 // ---------------------------------------------------------------------------------------------
@@ -80,7 +82,9 @@ export const TRIP_SYSTEM_PROMPT = [
   '"stop at a canteen on the way from Main Gate to AB-2" -> originQuery "Main Gate", [{"kind":"on_the_way","category":"food","subtype":"canteen"},{"kind":"place","query":"ab2"}].',
   'If the student states where they currently are ("I\'m in ASB right now...", "currently at Library", "from Main Gate"), ALWAYS set "originQuery" to that place, overriding "Current start point".',
   '"I\'m in ASB right now and I need to go to AB-1 and eat lunch" -> originQuery "ASB", [{"kind":"place","query":"ab1"},{"kind":"category_near","category":"food","subtype":"canteen","anchor":"ab1"}].',
+  '"I want to go from AB-2 to AB-3 and AB-4, before that I want to eat at ASB" -> originQuery "AB-2", [{"kind":"category_near","category":"food","subtype":"canteen","anchor":"ASB"},{"kind":"place","query":"AB-3"},{"kind":"place","query":"AB-4"}].',
   "Canteens: Main Canteen = Sopanam, IT Canteen = Samudra (near AB-2), MBA Canteen = Prasada. Use the common name in queries.",
+  CAMPUS_ROUTING_CONTEXT,
   "\"my hostel\", \"my block\", \"my favourite canteen\" are personal_slot stops. At most 5 stops.",
   "Never state distances, walking times, opening hours, menus or phone numbers. reply is one short friendly sentence about the plan.",
   'Amrita is a strictly substance-free campus. If asked for alcohol, cigarettes, vapes, drugs, weapons, or inappropriate/illegal requests, return intent "unknown", stops [], and reply "I can\'t help with that request.".',
@@ -132,10 +136,6 @@ function optionalText(value: unknown, max: number): string | undefined | null {
   return text || undefined;
 }
 
-function onlyKeys(value: Record<string, unknown>, allowed: string[]): boolean {
-  return Object.keys(value).every(key => allowed.includes(key));
-}
-
 function validateStop(raw: unknown): TripStopSpec | null {
   if (!isObject(raw)) return null;
   const reason = optionalText(raw.reason, MAX_REASON);
@@ -144,13 +144,11 @@ function validateStop(raw: unknown): TripStopSpec | null {
 
   switch (raw.kind) {
     case "place": {
-      if (!onlyKeys(raw, ["kind", "query", "reason"])) return null;
       const query = optionalText(raw.query, MAX_QUERY);
       if (!query) return null;
       return withReason({ kind: "place" as const, query });
     }
     case "category_near": {
-      if (!onlyKeys(raw, ["kind", "category", "subtype", "anchor", "reason"])) return null;
       if (!STOP_CATEGORIES.has(raw.category as never)) return null;
       if (raw.subtype !== undefined && raw.subtype !== null && !NEAR_SUBTYPES.has(raw.subtype as string)) return null;
       const anchor = optionalText(raw.anchor, MAX_QUERY);
@@ -164,7 +162,6 @@ function validateStop(raw: unknown): TripStopSpec | null {
       return withReason(stop);
     }
     case "on_the_way": {
-      if (!onlyKeys(raw, ["kind", "category", "subtype", "reason"])) return null;
       if (!STOP_CATEGORIES.has(raw.category as never)) return null;
       if (raw.subtype !== undefined && raw.subtype !== null && !WAY_SUBTYPES.has(raw.subtype as string)) return null;
       const stop: Extract<TripStopSpec, { kind: "on_the_way" }> = {
@@ -175,7 +172,6 @@ function validateStop(raw: unknown): TripStopSpec | null {
       return withReason(stop);
     }
     case "personal_slot": {
-      if (!onlyKeys(raw, ["kind", "slot", "reason"])) return null;
       if (!SLOTS.has(raw.slot as string)) return null;
       return withReason({ kind: "personal_slot" as const, slot: raw.slot as "my_hostel" | "my_block" | "favorite_canteen" });
     }
@@ -185,12 +181,11 @@ function validateStop(raw: unknown): TripStopSpec | null {
 }
 
 /**
- * Strict runtime check of whatever a model returned. Unknown fields, wrong enums, oversized
- * strings or more than 5 stops reject the whole plan (the next provider gets a turn).
+ * Strict runtime check of whatever a model returned. Harmless extra keys are ignored so a valid
+ * LLM plan is not thrown away; invalid enums, types, oversized strings, or >5 stops are rejected.
  */
 export function validateAbstractTripPlan(raw: unknown): AbstractTripPlan | null {
   if (!isObject(raw)) return null;
-  if (!onlyKeys(raw, ["intent", "stops", "originQuery", "category", "reply", "needsClarification"])) return null;
   if (!INTENTS.has(raw.intent as never)) return null;
   const stopsRaw = raw.stops ?? [];
   if (!Array.isArray(stopsRaw) || stopsRaw.length > MAX_STOPS) return null;
@@ -304,11 +299,11 @@ async function tryOpenRouter(fetchImpl: FetchLike, key: string, req: PlanTripReq
   return null;
 }
 
-async function tryGemini(fetchImpl: FetchLike, key: string, req: PlanTripRequest) {
+async function tryGemini(fetchImpl: FetchLike, key: string, req: PlanTripRequest, model: string) {
   try {
     const data = await postJson(
       fetchImpl,
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       { "x-goog-api-key": key },
       {
         systemInstruction: { parts: [{ text: TRIP_SYSTEM_PROMPT }] },
@@ -336,19 +331,21 @@ export async function planTripWithWaterfall(
   req: PlanTripRequest,
   { env = process.env, fetchImpl = fetch, referer = "https://amrita-3dmap.vercel.app" }: WaterfallOptions = {},
 ): Promise<WaterfallResult | null> {
-  if (env.OPENROUTER_API_KEY) {
-    const plan = await tryOpenRouter(fetchImpl, env.OPENROUTER_API_KEY, req, referer, openRouterModelList(env));
-    if (plan) return { plan, source: "openrouter-free" };
-  }
   if (env.GEMINI_API_KEY) {
-    const plan = await tryGemini(fetchImpl, env.GEMINI_API_KEY, req);
-    if (plan) return { plan, source: "gemini-free" };
+    for (const model of [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL]) {
+      const plan = await tryGemini(fetchImpl, env.GEMINI_API_KEY, req, model);
+      if (plan) return { plan, source: "gemini-free" };
+    }
   }
   if (env.GROQ_API_KEY) {
     for (const model of GROQ_MODELS) {
       const plan = await tryChat(fetchImpl, GROQ_URL, env.GROQ_API_KEY, model, req, TIMEOUT_MS.groq);
       if (plan) return { plan, source: "groq-free" };
     }
+  }
+  if (env.OPENROUTER_API_KEY) {
+    const plan = await tryOpenRouter(fetchImpl, env.OPENROUTER_API_KEY, req, referer, openRouterModelList(env));
+    if (plan) return { plan, source: "openrouter-free" };
   }
   if (env.CEREBRAS_API_KEY) {
     const plan = await tryChat(fetchImpl, CEREBRAS_URL, env.CEREBRAS_API_KEY, CEREBRAS_MODEL, req, TIMEOUT_MS.cerebras);

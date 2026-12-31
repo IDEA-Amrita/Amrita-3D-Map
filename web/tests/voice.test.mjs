@@ -105,3 +105,19 @@ test("walking directions spell out distances while preserving map rounding", () 
   assert.equal(walkingDistance(1000), "1 kilometer");
   assert.equal(walkingDistance(1530), "1.5 kilometers");
 });
+
+test("stale OSM tags are stripped and official canteen aliases resolve cleanly", () => {
+  const places = meta.buildings.filter(b => b.isNamed);
+  const asbHits = searchBuildings(places, "Amrita School of Business", "all");
+  assert.equal(asbHits[0]?.id, "way/380829759");
+  assert.ok(!asbHits.some(b => b.id === "way/380925364"), "AB-1 must not match Amrita School of Business");
+
+  const massCommHits = searchBuildings(places, "Department of Mass Communication", "all");
+  assert.ok(!massCommHits.some(b => b.id === "way/380925366"), "Yagnavalkya must not match Mass Communication");
+  assert.ok(!massCommHits.some(b => b.id === "way/380829420"), "Gauthama must not match Mass Communication");
+
+  assert.equal(searchBuildings(places, "Sopanam", "all")[0]?.id, "way/546394562");
+  assert.equal(searchBuildings(places, "Samudra", "all")[0]?.id, "way/1080744354");
+  assert.equal(searchBuildings(places, "Prasada", "all")[0]?.id, "way/380829760");
+  assert.equal(searchBuildings(places, "Arogya Sadhanam", "all")[0]?.id, "way/380829426");
+});

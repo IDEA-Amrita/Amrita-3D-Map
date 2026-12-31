@@ -37,6 +37,7 @@ export interface SolarLightingState {
   skyColor: string;
   skyHorizonColor: string;
   skyTopColor: string;
+  statusBarColor: string;
   fogColor: string;
   fogNear: number;
   fogFar: number;
@@ -157,6 +158,16 @@ export function computeSolarLighting(
   const fillColor = mixHex("#BDE0FF", "#395980", nightFactor);
   const fillIntensity = mixNum(0.32, 0.25, nightFactor);
 
+  // bluer than the horizon by day, so distant hills read as far away rather than as a dark wall
+  const fogColor = mixHex(
+    mixHex(skyHorizonColor, "#9DC3F2", 0.8 * (1 - nightFactor) * (1 - goldenFactor)),
+    "#A98AA6",
+    0.7 * goldenFactor,
+  );
+  const statusBarColor = altDeg < 0
+    ? "#0c1322"
+    : mixHex(fogColor, "#14040a", 0.22);
+
   return {
     minutesIst,
     altitudeDeg: Math.round(altDeg * 10) / 10,
@@ -169,12 +180,8 @@ export function computeSolarLighting(
     skyColor: skyHorizonColor,
     skyHorizonColor,
     skyTopColor,
-    // bluer than the horizon by day, so distant hills read as far away rather than as a dark wall
-    fogColor: mixHex(
-      mixHex(skyHorizonColor, "#9DC3F2", 0.8 * (1 - nightFactor) * (1 - goldenFactor)),
-      "#A98AA6",
-      0.7 * goldenFactor,
-    ),
+    statusBarColor,
+    fogColor,
     fogNear: Math.round(mixNum(750, 650, nightFactor)),
     fogFar: Math.round(mixNum(3100, 2600, nightFactor)),
     sunPosition,

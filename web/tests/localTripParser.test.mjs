@@ -66,9 +66,9 @@ test("eat before my exam in AB-1 produces anchored canteen -> AB-1 trip", () => 
   assert.equal(plan.stops[0].kind, "category_near");
   assert.equal(plan.stops[0].category, "food");
   assert.equal(plan.stops[0].subtype, "canteen");
-  assert.equal(plan.stops[0].anchor, "ab1");
+  assert.equal(plan.stops[0].anchor, "ab-1");
   assert.equal(plan.stops[1].kind, "place");
-  assert.equal(plan.stops[1].query, "ab1");
+  assert.equal(plan.stops[1].query, "ab-1");
 });
 
 test("hostel before-that tennis reverses order cleanly", () => {
@@ -147,8 +147,8 @@ test("spoken origin + natural 'and' splits ASB -> AB-1 -> eat lunch", () => {
   assert.equal(plan.intent, "multi_stop_trip");
   assert.equal(plan.originQuery, "asb");
   assert.deepEqual(plan.stops, [
-    { kind: "place", query: "ab1" },
-    { kind: "category_near", category: "food", subtype: "canteen", anchor: "ab1" },
+    { kind: "place", query: "AB-1" },
+    { kind: "category_near", category: "food", subtype: "canteen", anchor: "AB-1" },
   ]);
 });
 
@@ -169,4 +169,27 @@ test("exam context does not falsely extract spoken origin", () => {
 
 test("compound place name 'bank and post office' is not split on 'and'", () => {
   assert.equal(parseLocalTripPlan("take me to bank and post office"), null);
+});
+
+test("speech stutter + inline from-to + eat-at-ASB before AB-3 and AB-4 parses cleanly", () => {
+  const plan = parseLocalTripPlan("i want to go from ab 2 to ab ab 3 and ab4 before that i want to eat at ASB");
+  assert.ok(plan);
+  assert.equal(plan.intent, "multi_stop_trip");
+  assert.equal(plan.originQuery, "AB-2");
+  assert.deepEqual(plan.stops, [
+    { kind: "category_near", category: "food", subtype: "canteen", anchor: "ASB" },
+    { kind: "place", query: "AB-3" },
+    { kind: "place", query: "AB-4" },
+  ]);
+});
+
+test("inline from-to with multiple destinations splits cleanly", () => {
+  const plan = parseLocalTripPlan("i want to go from ab 2 to ab 3 and ab4");
+  assert.ok(plan);
+  assert.equal(plan.intent, "multi_stop_trip");
+  assert.equal(plan.originQuery, "AB-2");
+  assert.deepEqual(plan.stops, [
+    { kind: "place", query: "AB-3" },
+    { kind: "place", query: "AB-4" },
+  ]);
 });

@@ -100,7 +100,6 @@ export function playGuide(text: string): () => void {
       audio.pause();
       audio.currentTime = 0;
       audio.removeAttribute("src");
-      audio.load();
     } catch {
       // Ignore cleanup errors on detached audio elements.
     }

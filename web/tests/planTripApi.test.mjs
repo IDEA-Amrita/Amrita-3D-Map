@@ -90,34 +90,36 @@ test("OpenRouter free success sends only free models, headers and the compact pr
   assert.match(body.messages[0].content, /Sopanam/);
   assert.match(body.messages[0].content, /Samudra/);
   assert.match(body.messages[0].content, /Prasada/);
-  assert.ok(body.messages[0].content.length < 3000);
+  assert.match(body.messages[0].content, /Central Kitchen/);
+  assert.ok(body.messages[0].content.length < 4800);
   assert.ok(options.signal instanceof AbortSignal);
 });
 
-test("OpenRouter 429 fails over to Gemini, then Gemini 503 fails over to Groq", async t => {
+test("Gemini 2.5 Flash runs first, then Flash-Lite, then Groq, then OpenRouter free", async t => {
   const calls = [];
   t.mock.method(globalThis, "fetch", async (url, options) => {
     calls.push(url);
+    if (url.includes("generativelanguage")) return new Response("busy", { status: 503 });
+    if (url.includes("groq.com")) return new Response("rate limited", { status: 429 });
     if (url.includes("openrouter.ai")) {
       assert.ok(llm.isAllowedFreeOpenRouterModel(JSON.parse(options.body).model));
-      return new Response("rate limited", { status: 429 });
+      return chatReply(EAT_BEFORE_AB1);
     }
-    if (url.includes("generativelanguage")) return new Response("busy", { status: 503 });
-    if (url.includes("groq.com")) return chatReply(EAT_BEFORE_AB1);
     throw new Error(`unexpected ${url}`);
   });
   const result = await llm.planTripWithWaterfall({ query: "eat before AB-1 exam" }, {
     env: { OPENROUTER_API_KEY: "a", GEMINI_API_KEY: "b", GROQ_API_KEY: "c" },
   });
-  assert.equal(result.source, "groq-free");
-  assert.equal(calls.filter(u => u.includes("openrouter.ai")).length, 3); // every free model tried once
-  assert.equal(calls.filter(u => u.includes("generativelanguage")).length, 1);
-  assert.equal(calls.at(-1), "https://api.groq.com/openai/v1/chat/completions");
+  assert.equal(result.source, "openrouter-free");
+  assert.ok(calls[0].includes("gemini-2.5-flash:"));
+  assert.ok(calls[1].includes("gemini-2.5-flash-lite:"));
+  assert.equal(calls.filter(u => u.includes("groq.com")).length, 3);
+  assert.equal(calls.at(-1), "https://openrouter.ai/api/v1/chat/completions");
 });
 
-test("Gemini free answers when OpenRouter times out", async t => {
+test("Gemini 2.5 Flash answers directly when configured alongside OpenRouter", async t => {
   t.mock.method(globalThis, "fetch", async (url, options) => {
-    if (url.includes("openrouter.ai")) throw new DOMException("timed out", "TimeoutError");
+    assert.ok(url.includes("gemini-2.5-flash:"));
     assert.equal(options.headers["x-goog-api-key"], "g-key");
     assert.equal(JSON.parse(options.body).generationConfig.responseMimeType, "application/json");
     return geminiReply(EAT_BEFORE_AB1);
@@ -126,9 +128,18 @@ test("Gemini free answers when OpenRouter times out", async t => {
   assert.equal(result.source, "gemini-free");
 });
 
-test("validator rejects malformed or hallucinated plans", () => {
+test("validator ignores harmless extra keys and rejects malformed plans", () => {
   const ok = llm.validateAbstractTripPlan(EAT_BEFORE_AB1);
   assert.deepEqual(ok, EAT_BEFORE_AB1);
+  const withExtras = llm.validateAbstractTripPlan({
+    ...EAT_BEFORE_AB1,
+    confidence: 0.9,
+    stops: [
+      { kind: "category_near", category: "food", subtype: "canteen", anchor: "ab1", reason: "Quick meal before exam", extraNote: "ignored" },
+      { kind: "place", query: "ab1", reason: "Exam venue", lat: 10.9 },
+    ],
+  });
+  assert.deepEqual(withExtras, EAT_BEFORE_AB1);
   const tennis = llm.validateAbstractTripPlan({
     intent: "multi_stop_trip",
     stops: [{ kind: "place", query: "tennis courts" }, { kind: "personal_slot", slot: "my_hostel" }],
@@ -140,9 +151,7 @@ test("validator rejects malformed or hallucinated plans", () => {
   const bad = [
     null, "plan", [], {},
     { ...EAT_BEFORE_AB1, intent: "teleport" },
-    { ...EAT_BEFORE_AB1, distanceM: 400 },
     { ...EAT_BEFORE_AB1, stops: Array(6).fill(stop) },
-    { ...EAT_BEFORE_AB1, stops: [{ kind: "place", query: "ab1", lat: 10.9 }] },
     { ...EAT_BEFORE_AB1, stops: [{ kind: "place", query: "" }] },
     { ...EAT_BEFORE_AB1, stops: [{ kind: "place", query: "x".repeat(81) }] },
     { ...EAT_BEFORE_AB1, stops: [{ kind: "category_near", category: "default" }] },

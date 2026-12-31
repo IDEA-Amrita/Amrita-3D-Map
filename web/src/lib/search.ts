@@ -11,35 +11,43 @@ const KNOWN_ALIAS_RULES: Array<[RegExp, string[]]> = [
   [/school of business/i, ["asb", "mba", "mba block", "business", "business school", "management"]],
   [/corporate and industry relations/i, ["cir", "placement", "placements", "training and placement"]],
   [/pandh?al/i, ["pandal", "pandhal", "convocation", "events"]],
-  [/mba canteen/i, ["asb canteen", "mba canteen"]],
+  [/mba canteen/i, ["asb canteen", "mba canteen", "prasada", "prasada canteen"]],
   [/central library/i, ["cl", "lib", "library", "books", "reading room", "study"]],
-  [/amriteshwari hall/i, ["hall", "auditorium", "amriteshwari", "seminar hall"]],
+  [/amriteshwari hall/i, ["hall", "auditorium", "amriteshwari", "seminar hall", "ganga mess", "staff mess"]],
   [/amenity complex|clinic/i, ["clinic", "campus clinic", "hospital", "doctor", "medical", "pharmacy", "general store", "store", "stationery", "grocery"]],
   [/anokha hub/i, ["parcel", "delivery", "parcel delivery", "parcel pickup", "amazon", "flipkart", "courier", "anokha"]],
   [/ashram(?!\s*(?:office|annex))/i, ["temple", "ashram", "prayer", "meditation"]],
-  [/automative|automotive/i, ["aartc", "automotive", "auto", "vehicle lab"]],
-  [/aroyga|arogya/i, ["arogya", "aroyga", "gym", "fitness", "badminton", "indoor badminton"]],
+  [/automative|automotive/i, ["aartc", "automotive", "automative", "auto", "vehicle lab"]],
+  [/aroyga|arogya/i, ["arogya", "aroyga", "arogya sadhanam", "gym", "fitness", "badminton", "indoor badminton"]],
   [/boys gym/i, ["gym", "fitness", "workout"]],
   [/dhanlaxmi/i, ["bank", "atm", "dlb", "post office", "cash", "money", "cheque"]],
   [/agastya|agasthya/i, ["agastya", "agasthya"]],
   [/gautama|gauthama/i, ["gautama", "gauthama"]],
-  [/adithi/i, ["adithi", "girls hostel"]],
+  [/adithi/i, ["adithi", "aditi", "girls hostel"]],
   [/maitheyi|maitreyi|mythreyi/i, ["maitreyi", "maitheyi", "mythreyi", "girls hostel"]],
   [/gargi/i, ["gargi", "girls hostel"]],
-  [/kashyapa/i, ["kashyapa", "first year hostel", "fresher hostel", "1st year hostel"]],
-  [/yagnavalkya/i, ["yb", "yagnavalkya"]],
+  [/kashyapa/i, ["kashyapa", "kasyapa", "first year hostel", "fresher hostel", "1st year hostel"]],
+  [/yagnavalkya/i, ["yb", "yagnavalkya", "yagnavalkiya"]],
   [/nachiketas/i, ["nb", "nachiketas"]],
+  [/kb\s*mess/i, ["kb mess", "yagnavalkya mess"]],
   [/aerospace/i, ["aero", "aerospace", "aero labs", "wind tunnel", "hangar", "aircraft", "mig"]],
   [/fabrication/i, ["fab", "workshop"]],
   [/lathe|mechanical workshop/i, ["workshop", "machine shop", "lathe", "mech workshop"]],
-  [/chemical labs/i, ["chem lab", "foundry", "chemical"]],
+  [/chemical labs/i, ["chem lab", "foundry", "chemical", "sae shed", "amrita racing", "materials lab"]],
   [/guest house/i, ["gh", "guest", "guest house", "visitors"]],
   [/main gate/i, ["gate", "entrance", "main entrance", "security"]],
   [/parking/i, ["parking", "car park", "bike parking"]],
-  [/it canteen/i, ["it canteen", "ab2 canteen"]],
-  [/main canteen/i, ["mc", "main canteen"]],
+  [/it canteen/i, ["it canteen", "ab2 canteen", "samudra", "samudra canteen", "samudra it canteen"]],
+  [/main canteen/i, ["mc", "main canteen", "sopanam", "sopanam canteen"]],
   [/mess/i, ["mess", "dining"]],
 ];
+
+/** Known stale/erroneous raw OSM tags in campus_meta.json that must never pollute search aliases. */
+const STALE_OSM_TAGS_BY_ID: Record<string, RegExp[]> = {
+  "way/380925364": [/amrita\s+school\s+of\s+business/i], // AB-1 is NOT ASB
+  "way/380925366": [/mass\s+communication/i], // Yagnavalkya Bhavanam is a hostel
+  "way/380829420": [/mass\s+communication/i], // Gauthama Bhavanam is a hostel
+};
 
 /** Intent words: typing these surfaces every building of a category (e.g. "eat" -> canteens). */
 const CATEGORY_SYNONYMS: Record<Exclude<BuildingCategory, "default">, string[]> = {
@@ -94,11 +102,14 @@ export function getBuildingAliases(building: BuildingMeta): string[] {
     }
   }
 
+  const stalePatterns = STALE_OSM_TAGS_BY_ID[building.id] ?? [];
+  const isStaleTag = (val: string) => stalePatterns.some((re) => re.test(val));
+
   for (const tag of building.tags) {
-    aliases.add(normalize(tag));
+    if (!isStaleTag(tag)) aliases.add(normalize(tag));
   }
   for (const dept of building.departments) {
-    aliases.add(normalize(dept));
+    if (!isStaleTag(dept)) aliases.add(normalize(dept));
   }
   for (const place of building.places ?? []) {
     aliases.add(normalize(place.name));
