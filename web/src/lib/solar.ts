@@ -164,9 +164,8 @@ export function computeSolarLighting(
     "#A98AA6",
     0.7 * goldenFactor,
   );
-  const statusBarColor = altDeg < 0
-    ? "#0c1322"
-    : mixHex(fogColor, "#14040a", 0.22);
+  const dayEdge = mixHex("#2d4431", "#5a4342", goldenFactor);
+  const statusBarColor = mixHex(dayEdge, "#0c1322", nightFactor);
 
   return {
     minutesIst,

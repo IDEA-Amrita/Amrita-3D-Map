@@ -474,7 +474,7 @@ function CampusCanvas({
     : null;
 
   return (
-    <div className="relative h-full w-full touch-none select-none">
+    <div className="map-canvas-bleed touch-none select-none">
       <Canvas
         shadows={shadowsEnabled ? (lowPower ? "basic" : "percentage") : false}
         frameloop="demand"

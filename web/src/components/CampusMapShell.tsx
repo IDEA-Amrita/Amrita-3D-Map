@@ -409,18 +409,29 @@ export default function CampusMapShell() {
 
   const isNight = lighting.isNight;
 
-  // Keep Safari's status-bar theme-color aligned with the actual top-of-frame haze/scrim instead of bright zenith blue.
+  // Keep the root fallback background aligned with the dark hillside/dusk/night tones.
+  // Remove meta[name="theme-color"] once revealed so iOS 26 Safari Liquid Glass stops tinting bars sky blue.
   const pageTone = !loadingRevealed ? PAGE_TONE.loading : isNight ? PAGE_TONE.night : lighting.statusBarColor;
   useEffect(() => {
     document.documentElement.style.setProperty("--page-bg", pageTone);
-    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (!meta) {
-      meta = document.createElement("meta");
-      meta.name = "theme-color";
-      document.head.appendChild(meta);
+    document.body.style.backgroundColor = pageTone;
+    const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!loadingRevealed) {
+      if (metas.length === 0) {
+        const meta = document.createElement("meta");
+        meta.name = "theme-color";
+        meta.setAttribute("content", PAGE_TONE.loading);
+        document.head.appendChild(meta);
+      } else {
+        metas.forEach((meta) => meta.setAttribute("content", PAGE_TONE.loading));
+      }
+    } else {
+      metas.forEach((meta) => meta.remove());
     }
-    meta.setAttribute("content", pageTone);
-  }, [pageTone]);
+    return () => {
+      document.body.style.backgroundColor = "";
+    };
+  }, [pageTone, loadingRevealed]);
 
   const buildings = useMemo(() => (meta ? [...meta.buildings, ...OUTDOOR_PLACES] : []), [meta]);
   const inspectables = useMemo(() => meta?.inspectables ?? [], [meta]);
@@ -938,7 +949,7 @@ export default function CampusMapShell() {
 
   return (
     <main
-      className="map-scrim relative h-lvh w-screen overflow-hidden transition-colors duration-500"
+      className="map-scrim fixed inset-0 overflow-hidden transition-colors duration-500"
       style={{ backgroundColor: pageTone }}
       data-theme={isNight ? "night" : "day"}
     >
