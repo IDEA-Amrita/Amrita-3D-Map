@@ -105,7 +105,7 @@ const NEED_RULES: Array<{
   { pattern: /\b(atm|bank|cash|withdraw|post office|postal|mail|stamps?)\b/i, label: "bank, ATM & post office", query: "dhanlaxmi" },
   { pattern: /\b(clinic|doctor|medical|hospital|sick|first aid|medicine|pharmacy)\b/i, label: "campus clinic & general store", query: "amenity complex" },
   {
-    pattern: /\b(stationery|grocer(?:y|ies)|general\s+store|departmental\s+store|supermarket|provision\s+store|amenity\s+complex|toiletries|notebooks?|pens?|pencils?|soap|shampoo|toothpaste|detergent|daily\s+essentials|campus\s+store|campus\s+shop)\b/i,
+    pattern: /\b(stationery|grocer(?:y|ies)|general\s+store|departmental\s+store|supermarket|provision\s+store|amenity\s+complex|toiletries|notebooks?|pens?|pencils?|soap|shampoo|toothpaste|toothbrush|comb|brush|towel|bucket|mug|padlock|umbrella|hanger|charger|cable|batter(?:y|ies)|water\s+bottle|mosquito|repellent|cream|lotion|powder|razor|deodorant|perfume|sanitary|pads?|tissues?|slippers?|chappal|detergent|daily\s+essentials|campus\s+store|campus\s+shop)\b|\bwhere\s+(?:can\s+i|do\s+i|to)\s+buy\b/i,
     label: "general store & amenity complex",
     query: "amenity complex",
   },

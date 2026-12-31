@@ -409,22 +409,18 @@ export default function CampusMapShell() {
 
   const isNight = lighting.isNight;
 
-  // Let the live 3D map bleed behind iOS Safari's translucent status bar once the loading screen clears.
-  const pageTone = !loadingRevealed ? PAGE_TONE.loading : lighting.skyTopColor;
+  // Keep Safari's status-bar theme-color aligned with the actual top-of-frame haze/scrim instead of bright zenith blue.
+  const pageTone = !loadingRevealed ? PAGE_TONE.loading : isNight ? PAGE_TONE.night : lighting.statusBarColor;
   useEffect(() => {
     document.documentElement.style.setProperty("--page-bg", pageTone);
-    if (!loadingRevealed) {
-      let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-      if (!meta) {
-        meta = document.createElement("meta");
-        meta.name = "theme-color";
-        document.head.appendChild(meta);
-      }
-      meta.setAttribute("content", PAGE_TONE.loading);
-    } else {
-      document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.remove());
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = "theme-color";
+      document.head.appendChild(meta);
     }
-  }, [loadingRevealed, pageTone]);
+    meta.setAttribute("content", pageTone);
+  }, [pageTone]);
 
   const buildings = useMemo(() => (meta ? [...meta.buildings, ...OUTDOOR_PLACES] : []), [meta]);
   const inspectables = useMemo(() => meta?.inspectables ?? [], [meta]);
@@ -942,8 +938,8 @@ export default function CampusMapShell() {
 
   return (
     <main
-      className="map-scrim fixed inset-0 h-lvh w-screen overflow-hidden transition-colors duration-500"
-      style={{ backgroundColor: lighting.skyTopColor }}
+      className="map-scrim relative h-lvh w-screen overflow-hidden transition-colors duration-500"
+      style={{ backgroundColor: pageTone }}
       data-theme={isNight ? "night" : "day"}
     >
       <h1 className="sr-only">Amrita Vishwa Vidyapeetham Coimbatore, interactive 3D campus map</h1>

@@ -259,7 +259,7 @@
 
 html,
 body {
-  height: 100%;
+  height: 100lvh;
   /* the tallest the phone screen can get, so the map runs under the browser toolbar */
   min-height: 100lvh;
   margin: 0;
