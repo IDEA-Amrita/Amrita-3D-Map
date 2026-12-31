@@ -1,16 +1,17 @@
-// Match the whole cue so an updated route never plays stale directions.
-const recordings = new Map([
-  ["Main Canteen is the closest. It’s 479 meters from Main Gate. Shall we go?", "offer"],
-  ["From Main Gate, head east for 350 meters. You’ll pass the tennis courts on your left.", "east"],
-  ["Turn left and walk 97 meters.", "left"],
-  ["Turn right at Amriteshwari Hall and walk 30 meters.", "hall"],
-  ["You’ve reached Main Canteen.", "arrival"],
-]);
+import { formatForSpeech } from "./speechText";
 
-const MAX_CLIENT_CACHE = 40;
-const TTS_TIMEOUT_MS = 6000;
+const MAX_CLIENT_CACHE = 60;
+const TTS_TIMEOUT_MS = 11500;
+const VOICES_WAIT_MS = 250;
 const ttsAudioCache = new Map<string, string>();
+const ttsInflight = new Map<string, Promise<string | null>>();
 let activeGuideAudioCount = 0;
+let activeStop: (() => void) | null = null;
+
+export interface PlayGuideOptions {
+  /** Called if Gemini TTS is unavailable and no high-quality Apple/Edge male local voice exists. */
+  onUnavailable?: () => void;
+}
 
 export function isGuideSpeaking(): boolean {
   if (activeGuideAudioCount > 0) return true;
@@ -20,34 +21,57 @@ export function isGuideSpeaking(): boolean {
   return false;
 }
 
-const ROBOTIC_VOICE_RE =
-  /\b(?:google|espeak|compact|eloquence|fred|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox)\b/i;
-
 export type VoiceLike = Pick<SpeechSynthesisVoice, "name" | "lang" | "default" | "voiceURI">;
 
-export function recordingFor(text: string): string | undefined {
-  return recordings.get(text);
+const BLOCKED_VOICE_RE =
+  /\b(?:google|espeak|compact|eloquence|desktop|fred|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|android)\b/i;
+
+const FEMALE_VOICE_RE =
+  /\b(?:female|ava|samantha|isha|aria|jenny|sonia|zoe|allison|nicky|neerja|victoria|karen|moira|tessa|veena|serena|martha|sangeeta|zira|hazel|susan|catherine|emma|michelle|ana|libby|natasha|clara|heera|kate|fiona|sara|stephanie|amy|joanna|kendra|kimberly|salli|ivy|rachel|bella|elli|linda|helen|nancy|monica|melissa|emily|ashley|cora|elizabeth|jane)\b/i;
+
+const EDGE_NATURAL_MALE_RE =
+  /\b(?:prabhat|guy|andrew|brian|christopher|eric|ryan|steffan|william|liam|connor|mitchell|davis|tony|jason|brandon|jacob|roger|thomas|wayne|sam|luke|abeo|elim|chilemba)\b/i;
+
+const APPLE_MALE_RE =
+  /\b(?:rishi|daniel|evan|aaron|oliver|arthur|malcolm|gordon|jamie|lee|tom|alex|nathan|reed)\b/i;
+
+const HIGH_QUALITY_RE = /\b(?:natural|neural|premium|enhanced|siri)\b/i;
+const WARM_FLAGSHIP_RE = /\b(?:rishi|prabhat|daniel|guy|andrew|brian|evan|alex)\b/i;
+
+function isAllowedMaleVoice(voice: VoiceLike): boolean {
+  if (!/^en([-_]|$)/i.test(voice.lang)) return false;
+  const name = voice.name ?? "";
+  const uri = voice.voiceURI ?? "";
+  if (BLOCKED_VOICE_RE.test(name) || BLOCKED_VOICE_RE.test(uri)) return false;
+  if (FEMALE_VOICE_RE.test(name)) return false;
+
+  const isNatural = HIGH_QUALITY_RE.test(name);
+  // Verified Microsoft Edge Online Natural male voices
+  if (isNatural && EDGE_NATURAL_MALE_RE.test(name)) return true;
+  // Verified Apple (macOS / iOS) high-quality male voices
+  const isAppleUri = /com\.apple\./i.test(uri) && !/compact|eloquence/i.test(uri);
+  if (APPLE_MALE_RE.test(name) && (isNatural || isAppleUri)) return true;
+
+  return false;
 }
 
-function scoreLocalVoice(voice: VoiceLike): number {
+function scoreMaleVoice(voice: VoiceLike): number {
   let score = 0;
-  if (/natural|neural|premium|enhanced/i.test(voice.name)) score += 12;
-  if (/\b(?:ava|samantha|isha|rishi|aria|jenny|sonia|siri|zoe|allison|nicky|evan)\b/i.test(voice.name)) score += 6;
-  if (/^en[-_]IN$/i.test(voice.lang)) score += 3;
+  if (HIGH_QUALITY_RE.test(voice.name)) score += 20;
+  if (/^en[-_]IN$/i.test(voice.lang)) score += 8;
+  if (WARM_FLAGSHIP_RE.test(voice.name)) score += 4;
   if (voice.default) score += 1;
   return score;
 }
 
 /**
- * Pick the single most natural English OS voice, strictly skipping robotic
- * Google Translate / eSpeak / novelty voices whenever any better voice exists.
+ * Pick ONLY a verified high-quality Apple or Microsoft Edge Natural male English voice.
+ * Returns null if none is installed — never falls back to female or robotic SAPI/Google/eSpeak voices.
  */
 export function pickNaturalLocalVoice(voices: ReadonlyArray<VoiceLike>): VoiceLike | null {
-  const english = voices.filter((v) => /^en([-_]|$)/i.test(v.lang));
-  if (english.length === 0) return null;
-  const nonRobotic = english.filter((v) => !ROBOTIC_VOICE_RE.test(v.name));
-  const pool = nonRobotic.length > 0 ? nonRobotic : english;
-  return [...pool].sort((a, b) => scoreLocalVoice(b) - scoreLocalVoice(a))[0] ?? null;
+  const allowed = voices.filter(isAllowedMaleVoice);
+  if (allowed.length === 0) return null;
+  return [...allowed].sort((a, b) => scoreMaleVoice(b) - scoreMaleVoice(a))[0] ?? null;
 }
 
 function getCachedTtsUrl(key: string): string | undefined {
@@ -73,20 +97,72 @@ function setCachedTtsUrl(key: string, url: string): void {
   }
 }
 
+function normalizeCue(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+function fetchTtsUrl(normalized: string): Promise<string | null> {
+  const cacheKey = `charon:${normalized.toLowerCase()}`;
+  const cached = getCachedTtsUrl(cacheKey);
+  if (cached) return Promise.resolve(cached);
+
+  const existing = ttsInflight.get(cacheKey);
+  if (existing) return existing;
+
+  const controller = new AbortController();
+  const timer =
+    typeof window !== "undefined"
+      ? window.setTimeout(() => controller.abort(), TTS_TIMEOUT_MS)
+      : undefined;
+
+  const url = `/api/tts?v=charon&t=${encodeURIComponent(normalized)}`;
+  const promise = fetch(url, { method: "GET", signal: controller.signal })
+    .then(async (res) => {
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      if (blob.size === 0 || typeof URL === "undefined") return null;
+      const objUrl = URL.createObjectURL(blob);
+      setCachedTtsUrl(cacheKey, objUrl);
+      return objUrl;
+    })
+    .catch(() => null)
+    .finally(() => {
+      if (timer !== undefined && typeof window !== "undefined") {
+        window.clearTimeout(timer);
+      }
+      ttsInflight.delete(cacheKey);
+    });
+
+  ttsInflight.set(cacheKey, promise);
+  return promise;
+}
+
 /**
- * Plays a single warm, natural campus-guide voice:
- *   1. Exact pre-recorded studio clip (/public/voice/*.mp3)
- *   2. Cached Gemini neural TTS (/api/tts, single locked voice "Aoede")
- *   3. Single best non-robotic OS fallback voice (never exposes a robotic picker)
+ * Quietly warm the CDN & browser cache for an upcoming direction step so "Next" plays instantly.
  */
-export function playGuide(text: string): () => void {
-  const normalized = text.replace(/\s+/g, " ").trim();
-  const clip = recordingFor(text);
+export function prefetchGuide(text: string): void {
+  const normalized = normalizeCue(text);
+  if (!normalized || process.env.NEXT_PUBLIC_TTS_ENABLED !== "true" || typeof fetch !== "function") {
+    return;
+  }
+  void fetchTtsUrl(normalized);
+}
+
+/**
+ * Plays one consistent, warm, natural male campus-guide voice:
+ *   1. Edge-cached Gemini 2.5 Flash TTS (/api/tts?v=charon, locked male voice "Charon")
+ *   2. High-quality Apple / Microsoft Edge Natural male-only local fallback
+ *   3. Quiet onUnavailable callback (never plays female or robotic Google/eSpeak/SAPI voices)
+ */
+export function playGuide(text: string, options?: PlayGuideOptions): () => void {
+  activeStop?.();
+
+  const normalized = normalizeCue(text);
   let stopped = false;
   let speaking = false;
   let activeAudio: HTMLAudioElement | null = null;
   let audioTracked = false;
-  let controller: AbortController | null = null;
+  let voicesTimer: number | undefined;
 
   function releaseAudioElement(audio: HTMLAudioElement | null) {
     if (!audio) return;
@@ -105,21 +181,54 @@ export function playGuide(text: string): () => void {
     }
   }
 
-  function synthesize() {
+  function speakWithMaleVoice(voices: SpeechSynthesisVoice[]) {
     if (stopped || typeof window === "undefined" || !window.speechSynthesis) return;
-    const utterance = new SpeechSynthesisUtterance(text);
-    const chosen = pickNaturalLocalVoice(window.speechSynthesis.getVoices());
-    if (chosen) {
-      const real = window.speechSynthesis.getVoices().find((v) => v.voiceURI === chosen.voiceURI);
-      if (real) utterance.voice = real;
+    const chosen = pickNaturalLocalVoice(voices);
+    if (!chosen) {
+      options?.onUnavailable?.();
+      return;
     }
-    utterance.lang = chosen?.lang ?? "en-IN";
+    const real = voices.find((v) => v.voiceURI === chosen.voiceURI);
+    if (!real) {
+      options?.onUnavailable?.();
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(formatForSpeech(normalized));
+    utterance.voice = real;
+    utterance.lang = real.lang;
     utterance.rate = 0.96;
     utterance.onend = utterance.onerror = () => {
       speaking = false;
     };
     speaking = true;
     window.speechSynthesis.speak(utterance);
+  }
+
+  function synthesizeFallback() {
+    if (stopped) return;
+    if (typeof window === "undefined" || !window.speechSynthesis) {
+      options?.onUnavailable?.();
+      return;
+    }
+    const synth = window.speechSynthesis;
+    const current = synth.getVoices();
+    if (current.length > 0) {
+      speakWithMaleVoice(current);
+      return;
+    }
+    let settled = false;
+    const finish = () => {
+      if (settled || stopped) return;
+      settled = true;
+      synth.removeEventListener?.("voiceschanged", finish);
+      if (voicesTimer !== undefined) {
+        window.clearTimeout(voicesTimer);
+        voicesTimer = undefined;
+      }
+      speakWithMaleVoice(synth.getVoices());
+    };
+    synth.addEventListener?.("voiceschanged", finish);
+    voicesTimer = window.setTimeout(finish, VOICES_WAIT_MS);
   }
 
   function playUrl(url: string, onFail: () => void) {
@@ -139,6 +248,7 @@ export function playGuide(text: string): () => void {
         releaseAudioElement(audio);
         activeAudio = null;
       }
+      onFail();
     };
     void audio.play().catch(() => {
       if (activeAudio === audio) {
@@ -149,48 +259,27 @@ export function playGuide(text: string): () => void {
     });
   }
 
-  if (clip) {
-    playUrl(`/voice/${clip}.mp3`, synthesize);
-  } else if (
-    normalized &&
-    process.env.NEXT_PUBLIC_TTS_ENABLED === "true" &&
-    typeof fetch === "function"
-  ) {
-    const cacheKey = normalized.toLowerCase();
-    const cachedUrl = getCachedTtsUrl(cacheKey);
-    if (cachedUrl) {
-      playUrl(cachedUrl, synthesize);
-    } else {
-      controller = new AbortController();
-      const timer = window.setTimeout(() => controller?.abort(), TTS_TIMEOUT_MS);
-      void fetch("/api/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: normalized }),
-        signal: controller.signal,
-      })
-        .then(async (res) => {
-          if (!res.ok) throw new Error("TTS unavailable");
-          const blob = await res.blob();
-          if (stopped || blob.size === 0) return;
-          const url = URL.createObjectURL(blob);
-          setCachedTtsUrl(cacheKey, url);
-          playUrl(url, synthesize);
-        })
-        .catch(() => {
-          if (!stopped) synthesize();
-        })
-        .finally(() => {
-          window.clearTimeout(timer);
-        });
-    }
+  if (normalized && process.env.NEXT_PUBLIC_TTS_ENABLED === "true" && typeof fetch === "function") {
+    void fetchTtsUrl(normalized).then((url) => {
+      if (stopped) return;
+      if (url) {
+        playUrl(url, synthesizeFallback);
+      } else {
+        synthesizeFallback();
+      }
+    });
   } else {
-    synthesize();
+    synthesizeFallback();
   }
 
-  return () => {
+  const stop = () => {
+    if (stopped) return;
     stopped = true;
-    controller?.abort();
+    if (activeStop === stop) activeStop = null;
+    if (voicesTimer !== undefined && typeof window !== "undefined") {
+      window.clearTimeout(voicesTimer);
+      voicesTimer = undefined;
+    }
     releaseAudioElement(activeAudio);
     activeAudio = null;
     if (typeof window !== "undefined" && window.speechSynthesis) {
@@ -200,4 +289,7 @@ export function playGuide(text: string): () => void {
       }
     }
   };
+
+  activeStop = stop;
+  return stop;
 }

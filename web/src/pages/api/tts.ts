@@ -1,21 +1,23 @@
 import type { NextApiRequest, NextApiResponse } from "next";
+import { formatForSpeech } from "../../lib/speechText";
 
 /**
- * POST /api/tts  { text }  ->  audio/wav
+ * GET /api/tts?v=charon&t=<text>  ->  audio/wav  (Vercel CDN edge-cached)
+ * POST /api/tts  { text }         ->  audio/wav
  *
- * Uses a single warm, natural Gemini TTS voice ("Aoede") for spoken campus directions
- * and caches audio in memory so repeated turns play instantaneously with zero robotic TTS.
- * Falls back cleanly via 503/502 when no GEMINI_API_KEY is configured or upstream fails.
+ * Uses one consistent, warm, natural male Gemini TTS voice ("Charon") for spoken campus directions.
+ * Strong CDN caching on GET ensures each phrase is synthesized once and served globally with zero rate limits.
  */
 
-export const TTS_VOICE_NAME = "Aoede";
+export const TTS_VOICE_NAME = "Charon";
 export const TTS_MODEL = "gemini-2.5-flash-preview-tts";
 
 const MAX_TEXT_LEN = 360;
-const MAX_CACHE_ENTRIES = 80;
-const RATE_LIMIT_MAX = 40;
+const MAX_CACHE_ENTRIES = 200;
+const RATE_LIMIT_MAX = 60;
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
-const UPSTREAM_TIMEOUT_MS = 8000;
+const UPSTREAM_TIMEOUT_MS = 12000;
+const RETRY_DELAY_MS = 450;
 
 interface CachedAudio {
   data: Buffer;
@@ -89,46 +91,40 @@ function cacheSet(key: string, value: CachedAudio): void {
   }
 }
 
-export default async function ttsHandler(req: NextApiRequest, res: NextApiResponse) {
-  if (req.method !== "POST") {
-    res.setHeader("Allow", "POST");
-    return res.status(405).end();
-  }
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) {
-    return res.status(503).end();
+function extractText(req: NextApiRequest): string {
+  let raw: unknown;
+  if (req.method === "GET") {
+    const q = req.query?.t;
+    raw = Array.isArray(q) ? q[0] : q;
+  } else {
+    raw =
+      typeof req.body === "object" && req.body !== null
+        ? (req.body as Record<string, unknown>).text
+        : undefined;
   }
+  return typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().slice(0, MAX_TEXT_LEN) : "";
+}
 
-  const rawText =
-    typeof req.body === "object" && req.body !== null
-      ? (req.body as Record<string, unknown>).text
-      : undefined;
-  const text = typeof rawText === "string" ? rawText.replace(/\s+/g, " ").trim().slice(0, MAX_TEXT_LEN) : "";
-  if (!text) {
-    return res.status(400).json({ error: "Missing text" });
-  }
+function setCacheHeaders(res: NextApiResponse, isGet: boolean, hit: boolean): void {
+  res.setHeader(
+    "Cache-Control",
+    isGet
+      ? "public, max-age=86400, s-maxage=2592000, stale-while-revalidate=86400"
+      : "public, max-age=86400",
+  );
+  res.setHeader("X-TTS-Voice", TTS_VOICE_NAME);
+  res.setHeader("X-TTS-Cache", hit ? "HIT" : "MISS");
+}
 
-  const cacheKey = text.toLowerCase();
-  const hit = cacheGet(cacheKey);
-  if (hit) {
-    res.setHeader("Content-Type", hit.contentType);
-    res.setHeader("Cache-Control", "public, max-age=86400");
-    res.setHeader("X-TTS-Cache", "HIT");
-    return res.status(200).send(hit.data);
-  }
-
-  const wait = checkRateLimit(clientIp(req));
-  if (wait > 0) {
-    res.setHeader("Retry-After", String(wait));
-    return res.status(429).end();
-  }
-
+async function callGeminiTts(key: string, spoken: string, timeoutMs: number): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
-
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const upstream = await fetch(
+    return await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODEL}:generateContent?key=${encodeURIComponent(key)}`,
       {
         method: "POST",
@@ -139,7 +135,7 @@ export default async function ttsHandler(req: NextApiRequest, res: NextApiRespon
             {
               parts: [
                 {
-                  text: `Speak warmly, naturally, and concisely like a friendly campus walking guide: ${text}`,
+                  text: `Read the following campus walking direction aloud in a warm, calm, natural male voice at a steady conversational pace. Speak only the direction text verbatim:\n\n${spoken}`,
                 },
               ],
             },
@@ -157,11 +153,69 @@ export default async function ttsHandler(req: NextApiRequest, res: NextApiRespon
         }),
       },
     );
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
-    if (!upstream.ok) {
-      return res.status(502).end();
+export default async function ttsHandler(req: NextApiRequest, res: NextApiResponse) {
+  const isGet = req.method === "GET";
+  if (!isGet && req.method !== "POST") {
+    res.setHeader("Allow", "GET, POST");
+    return res.status(405).end();
+  }
+
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) {
+    return res.status(503).end();
+  }
+
+  const text = extractText(req);
+  if (!text) {
+    return res.status(400).json({ error: "Missing text" });
+  }
+
+  const cacheKey = `${TTS_VOICE_NAME.toLowerCase()}:${text.toLowerCase()}`;
+  const hit = cacheGet(cacheKey);
+  if (hit) {
+    res.setHeader("Content-Type", hit.contentType);
+    setCacheHeaders(res, isGet, true);
+    return res.status(200).send(hit.data);
+  }
+
+  const wait = checkRateLimit(clientIp(req));
+  if (wait > 0) {
+    res.setHeader("Retry-After", String(wait));
+    return res.status(429).end();
+  }
+
+  const spoken = formatForSpeech(text);
+  const startedAt = Date.now();
+  let upstream: Response | null = null;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const remaining = UPSTREAM_TIMEOUT_MS - (Date.now() - startedAt);
+    if (remaining <= 500) break;
+    try {
+      upstream = await callGeminiTts(key, spoken, remaining);
+      if (upstream.ok) break;
+      const retryable = upstream.status === 429 || upstream.status >= 500;
+      if (!retryable || attempt === 1) break;
+    } catch {
+      if (attempt === 1) {
+        return res.status(502).end();
+      }
     }
+    const left = UPSTREAM_TIMEOUT_MS - (Date.now() - startedAt);
+    if (left <= RETRY_DELAY_MS + 500) break;
+    await sleep(RETRY_DELAY_MS);
+  }
 
+  if (!upstream || !upstream.ok) {
+    return res.status(upstream?.status === 429 ? 429 : 502).end();
+  }
+
+  try {
     const payload = (await upstream.json()) as {
       candidates?: Array<{
         content?: {
@@ -191,12 +245,9 @@ export default async function ttsHandler(req: NextApiRequest, res: NextApiRespon
 
     cacheSet(cacheKey, audio);
     res.setHeader("Content-Type", audio.contentType);
-    res.setHeader("Cache-Control", "public, max-age=86400");
-    res.setHeader("X-TTS-Cache", "MISS");
+    setCacheHeaders(res, isGet, false);
     return res.status(200).send(audio.data);
   } catch {
     return res.status(502).end();
-  } finally {
-    clearTimeout(timer);
   }
 }
