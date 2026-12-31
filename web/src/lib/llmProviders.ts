@@ -78,9 +78,12 @@ export const TRIP_SYSTEM_PROMPT = [
   '"eat before my exam in AB-1" -> [{"kind":"category_near","category":"food","subtype":"canteen","anchor":"ab1"},{"kind":"place","query":"ab1"}].',
   '"go to my hostel, but before that play tennis" -> [{"kind":"place","query":"tennis courts"},{"kind":"personal_slot","slot":"my_hostel"}].',
   '"stop at a canteen on the way from Main Gate to AB-2" -> originQuery "Main Gate", [{"kind":"on_the_way","category":"food","subtype":"canteen"},{"kind":"place","query":"ab2"}].',
+  'If the student states where they currently are ("I\'m in ASB right now...", "currently at Library", "from Main Gate"), ALWAYS set "originQuery" to that place, overriding "Current start point".',
+  '"I\'m in ASB right now and I need to go to AB-1 and eat lunch" -> originQuery "ASB", [{"kind":"place","query":"ab1"},{"kind":"category_near","category":"food","subtype":"canteen","anchor":"ab1"}].',
   "Canteens: Main Canteen = Sopanam, IT Canteen = Samudra (near AB-2), MBA Canteen = Prasada. Use the common name in queries.",
   "\"my hostel\", \"my block\", \"my favourite canteen\" are personal_slot stops. At most 5 stops.",
   "Never state distances, walking times, opening hours, menus or phone numbers. reply is one short friendly sentence about the plan.",
+  'Amrita is a strictly substance-free campus. If asked for alcohol, cigarettes, vapes, drugs, weapons, or inappropriate/illegal requests, return intent "unknown", stops [], and reply "I can\'t help with that request.".',
   "If the request is unclear, set needsClarification true, keep stops empty and ask one short question in reply.",
 ].join("\n");
 

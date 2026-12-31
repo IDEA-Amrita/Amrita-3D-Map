@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
+  ArrowUpDown,
   ArrowUpLeft,
   ArrowUpRight,
   ChevronDown,
@@ -24,6 +25,8 @@ import {
 } from "lucide-react";
 import type { StepKind } from "@/lib/directions";
 import { formatMeters, formatWalkMinutes } from "@/lib/geo";
+import { playGuide } from "@/lib/guideSpeech";
+import { buildLegTransitionCue } from "@/lib/multiStopUrlState";
 import { searchBuildings } from "@/lib/search";
 import {
   FOCUS_RING,
@@ -34,9 +37,15 @@ import {
   outlineBtn,
   panelCls,
   subtleBorder,
+  useIsMobile,
 } from "@/lib/ui";
 import type { MultiStopRouteResult } from "@/types/aiTrip";
 import { CATEGORY_META, type BuildingMeta } from "@/types/campus";
+import type { SheetSnap } from "./BottomSheet";
+import type { UserLocation3D } from "./UserLocationMarker";
+import VoiceGuide from "./VoiceGuide";
+
+const MAX_STOPS = 5;
 
 export interface MultiStopDirectionsCardProps {
   route: MultiStopRouteResult;
@@ -45,6 +54,11 @@ export interface MultiStopDirectionsCardProps {
   isNight: boolean;
   /** True when rendered inside BottomSheet (drops outer card border/shadow). */
   embedded?: boolean;
+  sheetSnap?: SheetSnap;
+  voiceEnabled?: boolean;
+  location?: UserLocation3D | null;
+  onToggleVoice?: () => void;
+  onRequestExpand?: (snap?: SheetSnap) => void;
   onSelectLeg?: (legIndex: number) => void;
   onUpdateStops: (nextStopIds: string[]) => void;
   onFrameRoute: () => void;
@@ -73,6 +87,11 @@ export default function MultiStopDirectionsCard({
   activeLegIndex = 0,
   isNight,
   embedded = false,
+  sheetSnap,
+  voiceEnabled = false,
+  location = null,
+  onToggleVoice,
+  onRequestExpand,
   onSelectLeg,
   onUpdateStops,
   onFrameRoute,
@@ -80,6 +99,7 @@ export default function MultiStopDirectionsCard({
   onClearRoute,
   onClose,
 }: MultiStopDirectionsCardProps) {
+  const isMobile = useIsMobile();
   const [expandedLeg, setExpandedLeg] = useState<number | null>(activeLegIndex);
   const [addingStop, setAddingStop] = useState(false);
   const [stopQuery, setStopQuery] = useState("");
@@ -89,6 +109,20 @@ export default function MultiStopDirectionsCard({
   const border = subtleBorder(isNight);
   const stopIds = route.stops.map((s) => s.id);
   const canModifyStops = route.stops.length > 2;
+  const canAddStop = route.stops.length < MAX_STOPS;
+  const mobilePeek = isMobile && embedded && sheetSnap === "peek";
+  const safeLegIndex = Math.max(0, Math.min(activeLegIndex, route.legs.length - 1));
+  const activeLeg = route.legs[safeLegIndex] ?? null;
+
+  function switchLeg(nextIdx: number) {
+    if (nextIdx < 0 || nextIdx >= route.legs.length) return;
+    if (voiceEnabled && activeLeg && nextIdx === safeLegIndex + 1) {
+      const nextLeg = route.legs[nextIdx] ?? null;
+      playGuide(buildLegTransitionCue(activeLeg, nextLeg));
+    }
+    onSelectLeg?.(nextIdx);
+    setExpandedLeg(nextIdx);
+  }
 
   const pickerResults = useMemo(() => {
     if (!addingStop) {
@@ -119,6 +153,9 @@ export default function MultiStopDirectionsCard({
   }
 
   function insertStop(building: BuildingMeta) {
+    if (!canAddStop) {
+      return;
+    }
     // Insert new stop right before the final destination so the trip stays intuitive.
     const insertAt = Math.max(1, stopIds.length - 1);
     const next = [...stopIds];
@@ -147,6 +184,100 @@ export default function MultiStopDirectionsCard({
 
   const iconBtn = `inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${outlineBtn(isNight)} ${FOCUS_RING}`;
   const miniCtrl = `inline-flex h-7 w-7 items-center justify-center rounded-lg border disabled:opacity-35 ${outlineBtn(isNight)} ${FOCUS_RING}`;
+
+  if (mobilePeek) {
+    const startName = route.stops[0]?.name ?? "Start";
+    const endName = route.stops[route.stops.length - 1]?.name ?? "Destination";
+    return (
+      <section aria-label="Multi-stop walking directions" className="flex flex-col">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 text-sm font-semibold">
+              <Route className="h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+              <span className="truncate">
+                {route.stops.length}-stop trip: {startName} → {endName}
+              </span>
+            </div>
+            <div className={`mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-sm font-semibold tabular-nums`}>
+              <span className="text-[#0f9f8f]">{formatWalkMinutes(route.totalSeconds)}</span>
+              <span className={muted}>{formatMeters(route.totalDistanceM)}</span>
+              {route.totalElevationGainM > 2 && (
+                <span className="text-xs font-medium text-[#D97706]">+{route.totalElevationGainM} m</span>
+              )}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {onToggleVoice && activeLeg && activeLeg.steps.length > 0 && !voiceEnabled && (
+              <VoiceGuide
+                key={`ms-peek-btn-${activeLeg.index}`}
+                compact
+                enabled={false}
+                toggle={onToggleVoice}
+                steps={activeLeg.steps}
+                route={activeLeg.route}
+                location={location}
+              />
+            )}
+            <button
+              type="button"
+              aria-label="Frame whole trip"
+              onClick={onFrameRoute}
+              className={iconBtn}
+            >
+              <Maximize2 className="h-4 w-4" />
+            </button>
+            {onClose && (
+              <button
+                type="button"
+                aria-label="Close directions"
+                onClick={onClose}
+                className={iconBtn}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </div>
+        {onToggleVoice && activeLeg && activeLeg.steps.length > 0 && voiceEnabled && (
+          <VoiceGuide
+            key={`ms-peek-${activeLeg.index}`}
+            compact
+            enabled={voiceEnabled}
+            toggle={onToggleVoice}
+            steps={activeLeg.steps}
+            route={activeLeg.route}
+            location={location}
+          />
+        )}
+        <div className="mt-3 flex items-center gap-2">
+          {canAddStop && (
+            <button
+              type="button"
+              onClick={() => {
+                setAddingStop(true);
+                setStopQuery("");
+                setHighlightedIdx(0);
+                onRequestExpand?.("full");
+              }}
+              className={`inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-xl border border-dashed px-3 text-xs font-semibold ${border} ${FOCUS_RING} ${
+                isNight ? "text-slate-100 hover:bg-white/5" : "text-slate-800 hover:bg-slate-900/5"
+              }`}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Add stop
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onRequestExpand?.("half")}
+            className={`flex min-h-9 flex-1 items-center justify-center rounded-xl border text-xs font-medium ${border} ${muted} ${FOCUS_RING}`}
+          >
+            Swipe up to edit stops &amp; steps
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -177,6 +308,15 @@ export default function MultiStopDirectionsCard({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
+            aria-label="Reverse trip order"
+            title="Reverse trip order"
+            onClick={() => onUpdateStops([...stopIds].reverse())}
+            className={iconBtn}
+          >
+            <ArrowUpDown className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
             aria-label="Share trip link"
             title="Share trip link"
             onClick={onShareRoute}
@@ -197,6 +337,28 @@ export default function MultiStopDirectionsCard({
           )}
         </div>
       </div>
+
+      {onToggleVoice && activeLeg && activeLeg.steps.length > 0 && (
+        <div className="mt-2">
+          <VoiceGuide
+            key={`ms-leg-${activeLeg.index}`}
+            enabled={voiceEnabled}
+            toggle={onToggleVoice}
+            steps={activeLeg.steps}
+            route={activeLeg.route}
+            location={location}
+          />
+          {route.legs.length > 1 && safeLegIndex < route.legs.length - 1 && (
+            <button
+              type="button"
+              onClick={() => switchLeg(safeLegIndex + 1)}
+              className={`mt-1.5 inline-flex h-8 w-full items-center justify-center rounded-xl border text-xs font-semibold ${outlineBtn(isNight)} ${FOCUS_RING}`}
+            >
+              Next leg: {route.legs[safeLegIndex + 1].from.name} → {route.legs[safeLegIndex + 1].to.name}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Ordered Stop List */}
       <ol className={`mt-3 space-y-1.5 border-t pt-3 ${border}`}>
@@ -279,23 +441,32 @@ export default function MultiStopDirectionsCard({
 
       {/* Add Stop Inline Picker */}
       <div className="mt-2.5">
-        {!addingStop ? (
-          <button
-            type="button"
-            onClick={() => {
-              setAddingStop(true);
-              setStopQuery("");
-              setHighlightedIdx(0);
-            }}
-            className={`inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed text-xs font-semibold ${FOCUS_RING} ${
-              isNight
-                ? "border-white/20 text-slate-200 hover:bg-white/5"
-                : "border-slate-900/20 text-slate-700 hover:bg-slate-900/5"
-            }`}
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            Add stop
-          </button>
+        {!canAddStop ? (
+          <p className={`rounded-xl border border-dashed px-3 py-2 text-center text-xs ${border} ${muted}`}>
+            Up to {MAX_STOPS} stops. Remove a stop to add another.
+          </p>
+        ) : !addingStop ? (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setAddingStop(true);
+                setStopQuery("");
+                setHighlightedIdx(0);
+              }}
+              className={`inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed text-xs font-semibold ${FOCUS_RING} ${
+                isNight
+                  ? "border-white/20 text-slate-200 hover:bg-white/5"
+                  : "border-slate-900/20 text-slate-700 hover:bg-slate-900/5"
+              }`}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Add stop
+            </button>
+            <p className={`mt-1.5 text-center text-[11px] ${muted}`}>
+              Or tap a building on the 3D map to add a stop
+            </p>
+          </>
         ) : (
           <div className={`rounded-xl border p-2 ${border} ${isNight ? "bg-slate-900/70" : "bg-white/90"}`}>
             <div className="flex items-center gap-1.5">

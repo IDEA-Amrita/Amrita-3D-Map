@@ -41,6 +41,7 @@ registerHooks({
 const { buildAdjacency } = await import("../src/lib/pathfinding.ts");
 const { findMultiStopRoute } = await import("../src/lib/multiStopRoute.ts");
 const { resolveAbstractTripPlan, resolvePlaceQuery } = await import("../src/lib/tripPlanner.ts");
+const { parseLocalTripPlan } = await import("../src/lib/localTripParser.ts");
 const { OUTDOOR_PLACES } = await import("../src/data/places.ts");
 const { default: meta } = await import("../public/data/campus_meta.json", { with: { type: "json" } });
 const { default: graph } = await import("../public/data/walk_graph.json", { with: { type: "json" } });
@@ -201,4 +202,45 @@ test("findMultiStopRoute collapses consecutive duplicate stops", () => {
   assert.equal(route.legs.length, 1);
   assert.equal(route.stops[0].reason, "Start here");
   assert.equal(route.stops[1].reason, "Destination");
+});
+
+test("spoken origin ASB overrides Main Gate and GPS in full resolution", () => {
+  const plan = parseLocalTripPlan("im in asb right now and i need to go to ab1 and eat lunch");
+  assert.ok(plan);
+
+  const asb = buildings.find((b) => b.id === "way/380829759");
+  const library = buildings.find((b) => b.id === "way/380702790");
+  assert.ok(asb);
+  assert.ok(library);
+
+  for (const fallbackOrigin of [mainGate, library]) {
+    const resolved = resolveAbstractTripPlan(plan, {
+      buildings,
+      origin: fallbackOrigin,
+      graph,
+      adj,
+      source: "local-parser",
+    });
+    assert.ok(resolved.route);
+    assert.equal(resolved.route.stops.length, 3);
+    assert.equal(resolved.route.stops[0].id, asb.id);
+    assert.equal(resolved.route.stops[1].id, ab1.id);
+    assert.equal(resolved.route.stops[2].id, "way/546394562"); // Main Canteen (Sopanam)
+  }
+});
+
+test("spoken single-destination route starts at Library instead of Main Gate", () => {
+  const plan = parseLocalTripPlan("I'm in Library and need to go to AB-3");
+  assert.ok(plan);
+  const resolved = resolveAbstractTripPlan(plan, {
+    buildings,
+    origin: mainGate,
+    graph,
+    adj,
+    source: "local-parser",
+  });
+  assert.ok(resolved.route);
+  assert.equal(resolved.route.stops.length, 2);
+  assert.equal(resolved.route.stops[0].id, "way/380702790"); // Central Library
+  assert.equal(resolved.route.stops[1].id, ab3.id);
 });

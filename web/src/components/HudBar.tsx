@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import type { Tour } from "@/data/tourStops";
+import BottomSheet from "./BottomSheet";
 import FeedbackLink from "./FeedbackLink";
 import Presence from "./Presence";
 import {
@@ -22,8 +23,10 @@ import {
   PANEL_CAP,
   PANEL_SHADOW,
   mutedText,
+  outlineBtn,
   panelCls,
   subtleBorder,
+  useIsMobile,
 } from "@/lib/ui";
 
 export type LocateStatus = "idle" | "locating" | "active" | "outside" | "denied" | "unavailable";
@@ -63,6 +66,7 @@ export default function HudBar({
   onExitTour,
 }: HudBarProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const isMobile = useIsMobile();
   const muted = mutedText(isNight);
 
   useEffect(() => {
@@ -97,7 +101,6 @@ export default function HudBar({
         : LocateFixed;
 
   const menuPanelDesktop = `glass-tilt absolute top-full right-0 mt-2 w-[min(340px,calc(100vw-1.5rem))] max-h-[calc(100dvh-9rem)] overflow-y-auto rounded-2xl border ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`;
-  const menuPanelMobile = `glass-tilt absolute bottom-full inset-x-0 mb-3 max-h-[calc(100dvh-8.5rem)] overflow-y-auto rounded-2xl border ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`;
 
   const renderToursList = () => (
     <>
@@ -246,47 +249,12 @@ export default function HudBar({
                 <Settings className="h-4 w-4" />
               </button>
             </nav>
-            <Presence show={openMenu === "settings"}>
-              {(leaving) => (
-                <div
-                  role="dialog"
-                  aria-label="Map settings"
-                  className={`${leaving ? "animate-panel-out" : "animate-panel-in"} ${menuPanelDesktop} p-3`}
-                >
-                  {settingsContent}
-                </div>
-              )}
-            </Presence>
           </div>
         ) : (
-          <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.7rem)] z-30 mx-auto max-w-[420px] md:hidden">
-            <Presence show={openMenu === "tours"}>
-              {(leaving) => (
-                <div
-                  role="menu"
-                  aria-label="Choose a guided tour"
-                  className={`${leaving ? "animate-panel-out" : "animate-panel-in"} ${menuPanelMobile} p-2`}
-                >
-                  {renderToursList()}
-                </div>
-              )}
-            </Presence>
-
-            <Presence show={openMenu === "settings"}>
-              {(leaving) => (
-                <div
-                  role="dialog"
-                  aria-label="Map settings"
-                  className={`${leaving ? "animate-panel-out" : "animate-panel-in"} ${menuPanelMobile} p-3`}
-                >
-                  {settingsContent}
-                </div>
-              )}
-            </Presence>
-
+          <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-30 mx-auto max-w-[420px] md:hidden">
             <nav
               aria-label="Map navigation"
-              className={`grid grid-cols-5 items-end rounded-[1.4rem] border px-1.5 pb-1.5 pt-1 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP} ${
+              className={`grid grid-cols-5 items-end rounded-[1.4rem] border px-1.5 pb-2 pt-1.5 ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP} ${
                 isNight ? "border-white/15" : "border-brand/15"
               }`}
             >
@@ -360,6 +328,99 @@ export default function HudBar({
             </nav>
           </div>
         )
+      )}
+
+      {/* Mobile Settings & Tours BottomSheet (z-40/45 sits cleanly above SearchBar z-30) */}
+      {isMobile && !hideOnMobile && (
+        <>
+          <Presence show={openMenu === "tours" || openMenu === "settings"} exitMs={220}>
+            {(leaving) => (
+              <div
+                aria-hidden="true"
+                onClick={() => onSetMenu(null)}
+                className={`${leaving ? "animate-fade-out" : "animate-fade-in"} fixed inset-0 z-40 bg-black/25 backdrop-blur-[2px] md:hidden`}
+              />
+            )}
+          </Presence>
+
+          <Presence show={openMenu === "tours"} exitMs={360}>
+            {(leaving) => (
+              <BottomSheet
+                label="Choose a guided tour"
+                isNight={isNight}
+                desktopClassName=""
+                initialSnap="half"
+                resetKey="mobile-tours"
+                topClearance={84}
+                zIndexClass="z-[45]"
+                leaving={leaving}
+              >
+                <div role="menu" aria-label="Choose a guided tour" className="pb-2">
+                  <div className={`mb-2 flex items-center justify-between border-b pb-2 ${subtleBorder(isNight)}`}>
+                    <h2 className="text-base font-semibold tracking-tight">Guided tours</h2>
+                    <button
+                      type="button"
+                      aria-label="Close tours"
+                      onClick={() => onSetMenu(null)}
+                      className={`flex h-9 w-9 items-center justify-center rounded-xl border ${outlineBtn(isNight)} ${FOCUS_RING}`}
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  {tours.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => onStartTour(t.id)}
+                      className={`hover-glow-soft flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left ${FOCUS_RING}`}
+                    >
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-2 text-sm font-semibold">
+                          {t.title}
+                          <span className={`rounded-md border px-1.5 text-xs font-normal ${subtleBorder(isNight)} ${muted}`}>
+                            {t.stops.length} stops
+                          </span>
+                        </span>
+                        <span className={`mt-0.5 block text-[0.8125rem] leading-snug ${muted}`}>{t.description}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </BottomSheet>
+            )}
+          </Presence>
+
+          <Presence show={openMenu === "settings"} exitMs={360}>
+            {(leaving) => (
+              <BottomSheet
+                label="Map settings"
+                isNight={isNight}
+                desktopClassName=""
+                initialSnap="full"
+                resetKey="mobile-settings"
+                topClearance={84}
+                zIndexClass="z-[45]"
+                leaving={leaving}
+              >
+                <div role="dialog" aria-label="Map settings" className="pb-2">
+                  <div className={`mb-3 flex items-center justify-between border-b pb-2 ${subtleBorder(isNight)}`}>
+                    <h2 className="text-base font-semibold tracking-tight">Map settings</h2>
+                    <button
+                      type="button"
+                      aria-label="Close settings"
+                      onClick={() => onSetMenu(null)}
+                      className={`flex h-9 w-9 items-center justify-center rounded-xl border ${outlineBtn(isNight)} ${FOCUS_RING}`}
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  {settingsContent}
+                </div>
+              </BottomSheet>
+            )}
+          </Presence>
+        </>
       )}
     </div>
   );

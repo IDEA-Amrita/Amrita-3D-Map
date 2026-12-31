@@ -20,7 +20,7 @@ const CONTROL_TIPS = [
 ] as const;
 
 /** Time since page load before the art may leave. */
-const MIN_SHOWN_MS = 2200;
+const MIN_SHOWN_MS = 900;
 
 function getMilestoneLabel(pct: number, ready: boolean): string {
   if (ready) {

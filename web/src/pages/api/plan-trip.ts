@@ -7,6 +7,7 @@ import {
   normalizeTripCacheKey,
   planTripWithWaterfall,
 } from "@/lib/llmProviders";
+import { checkQuerySafety } from "@/lib/safetyGuard";
 
 /**
  * POST /api/plan-trip  { query, originName?, profileHints? }  ->  { plan, source, cached }
@@ -58,6 +59,16 @@ export default async function planTrip(req: NextApiRequest, res: NextApiResponse
 
   const request = readRequest(req.body);
   if (!request) return res.status(400).json({ error: "Missing query" });
+
+  const refusal = checkQuerySafety(request.query);
+  if (refusal) {
+    const body: PlanTripResponse = {
+      plan: { intent: "unknown", stops: [], originQuery: null, reply: refusal.reply },
+      source: "guard",
+      cached: false,
+    };
+    return res.status(200).json(body);
+  }
 
   const wait = limiter.check(clientIp(req));
   if (wait > 0) {

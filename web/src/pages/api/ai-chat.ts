@@ -1,8 +1,17 @@
 import type { NextApiRequest, NextApiResponse } from "next";
+import { createRateLimiter } from "@/lib/llmProviders";
+import { checkQuerySafety } from "@/lib/safetyGuard";
 
 export const config = { api: { bodyParser: { sizeLimit: "4kb" } } };
 
-let nextRequest = 0;
+const limiter = createRateLimiter(20, 10 * 60 * 1000);
+
+function clientIp(req: NextApiRequest): string {
+  const forwarded = req.headers["x-forwarded-for"];
+  const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(",")[0]?.trim();
+  const real = req.headers["x-real-ip"];
+  return first || (Array.isArray(real) ? real[0] : real) || req.socket?.remoteAddress || "unknown";
+}
 
 export default async function aiChat(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader("Cache-Control", "no-store");
@@ -10,14 +19,19 @@ export default async function aiChat(req: NextApiRequest, res: NextApiResponse) 
   const key = process.env.GEMINI_API_KEY;
   if (!key) return res.status(503).end();
 
-  const now = Date.now();
-  if (now < nextRequest) return res.status(429).end();
-  nextRequest = now + 1500;
-
   const body = req.body as { question?: unknown; context?: unknown } | undefined;
   const question = typeof body?.question === "string" ? body.question.trim().slice(0, 300) : "";
   const context = typeof body?.context === "string" ? body.context.trim().slice(0, 2200) : "";
   if (!question) return res.status(400).json({ error: "Missing question" });
+
+  const refusal = checkQuerySafety(question);
+  if (refusal) return res.status(200).json({ reply: refusal.reply });
+
+  const wait = limiter.check(clientIp(req));
+  if (wait > 0) {
+    res.setHeader("Retry-After", String(wait));
+    return res.status(429).end();
+  }
 
   try {
     const response = await fetch(
@@ -31,7 +45,7 @@ export default async function aiChat(req: NextApiRequest, res: NextApiResponse) 
         body: JSON.stringify({
           systemInstruction: {
             parts: [{
-              text: "You are the Amrita Vishwa Vidyapeetham Coimbatore (Ettimadai) 3D Campus Guide. Answer in 1-3 crisp, warm, helpful sentences strictly using the provided campus context. Never invent opening hours, phone numbers, menus, or accessibility facts.",
+              text: "You are the Amrita Vishwa Vidyapeetham Coimbatore (Ettimadai) 3D Campus Guide. Answer in 1-3 crisp, warm, helpful sentences strictly using the provided campus context. Never invent opening hours, phone numbers, menus, or accessibility facts. Amrita is a strictly substance-free campus: if asked about alcohol, cigarettes, vapes, drugs, weapons, or inappropriate/illegal topics, politely refuse and say you can only help with mapped campus places and walking routes.",
             }],
           },
           contents: [{

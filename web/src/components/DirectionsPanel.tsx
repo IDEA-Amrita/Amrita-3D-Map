@@ -14,6 +14,7 @@ import {
   Flag,
   LocateFixed,
   Maximize2,
+  Plus,
   Route,
   Share2,
   TrendingUp,
@@ -50,10 +51,11 @@ interface DirectionsPanelProps {
   onFrameRoute: () => void;
   onShareRoute: () => void;
   onClearRoute: () => void;
+  onAddStop?: (building: BuildingMeta) => void;
   onClose: () => void;
 }
 
-type ActiveField = "from" | "to" | null;
+type ActiveField = "from" | "to" | "add" | null;
 
 const STEP_ICONS: Record<StepKind, typeof ArrowUp> = {
   start: CircleDot,
@@ -83,6 +85,7 @@ export default function DirectionsPanel({
   onFrameRoute,
   onShareRoute,
   onClearRoute,
+  onAddStop,
   voiceEnabled,
   toggleVoice,
   location,
@@ -132,6 +135,12 @@ export default function DirectionsPanel({
   };
 
   const commitPick = (building: BuildingMeta) => {
+    if (activeField === "add") {
+      onAddStop?.(building);
+      setActiveField(null);
+      setFieldQuery("");
+      return;
+    }
     const completingRoute =
       (activeField === "from" && toBuilding && building.id !== toBuilding.id) ||
       (activeField === "to" && fromBuilding && building.id !== fromBuilding.id);
@@ -249,7 +258,13 @@ export default function DirectionsPanel({
     <div
       id="directions-picker"
       role="listbox"
-      aria-label={activeField === "from" ? "Starting point options" : "Destination options"}
+      aria-label={
+        activeField === "from"
+          ? "Starting point options"
+          : activeField === "add"
+            ? "Stop options"
+            : "Destination options"
+      }
       className={`mt-2 max-h-[min(320px,42dvh)] overflow-y-auto overscroll-contain rounded-2xl border p-1.5 ${border} ${panelCls(isNight)}`}
     >
       {showMyLocation && (
@@ -392,13 +407,32 @@ export default function DirectionsPanel({
             )}
 
             {!voiceEnabled && (
-              <button
-                type="button"
-                onClick={() => requestSnap("half")}
-                className={`mt-3 flex min-h-9 w-full items-center justify-center rounded-xl border text-xs font-medium ${border} ${muted} ${FOCUS_RING}`}
-              >
-                Swipe up for stops, steps & share
-              </button>
+              <div className="mt-3 flex items-center gap-2">
+                {onAddStop && fromBuilding && toBuilding && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveField("add");
+                      setFieldQuery("");
+                      setHighlightedIdx(0);
+                      requestSnap("full");
+                    }}
+                    className={`inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-xl border border-dashed px-3 text-xs font-semibold ${border} ${FOCUS_RING} ${
+                      isNight ? "text-slate-100 hover:bg-white/5" : "text-slate-800 hover:bg-slate-900/5"
+                    }`}
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Add stop
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => requestSnap("half")}
+                  className={`flex min-h-9 flex-1 items-center justify-center rounded-xl border text-xs font-medium ${border} ${muted} ${FOCUS_RING}`}
+                >
+                  Swipe up for stops, steps &amp; share
+                </button>
+              </div>
             )}
           </>
         ) : (
@@ -418,6 +452,61 @@ export default function DirectionsPanel({
             <div className="mt-2.5 flex flex-col gap-2">
               {renderField("from")}
               {renderField("to")}
+              {onAddStop && activeField !== "add" && (
+                <button
+                  type="button"
+                  disabled={!fromBuilding || !toBuilding || fromBuilding.id === toBuilding.id}
+                  onClick={() => {
+                    setActiveField("add");
+                    setFieldQuery("");
+                    setHighlightedIdx(0);
+                    requestSnap("full");
+                  }}
+                  className={`inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${FOCUS_RING} ${
+                    isNight
+                      ? "border-white/20 text-slate-200 hover:bg-white/5"
+                      : "border-slate-900/20 text-slate-700 hover:bg-slate-900/5"
+                  }`}
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Add stop
+                </button>
+              )}
+              {onAddStop && activeField === "add" && (
+                <div className={fieldShell}>
+                  <Plus className={`ml-3 h-4 w-4 shrink-0 ${muted}`} aria-hidden="true" />
+                  <input
+                    type="text"
+                    autoFocus
+                    role="combobox"
+                    aria-expanded
+                    aria-controls="directions-picker"
+                    aria-label="Add a stop"
+                    value={fieldQuery}
+                    placeholder="Add a stop (e.g. Anokha Hub, Samudra)…"
+                    autoComplete="off"
+                    onChange={(e) => {
+                      setFieldQuery(e.target.value);
+                      setHighlightedIdx(0);
+                    }}
+                    onKeyDown={handleFieldKeyDown}
+                    className={inputCls}
+                  />
+                  <button
+                    type="button"
+                    aria-label="Cancel add stop"
+                    onClick={() => {
+                      setActiveField(null);
+                      setFieldQuery("");
+                    }}
+                    className={`mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${FOCUS_RING} ${
+                      isNight ? "text-slate-300 hover:bg-slate-700" : "text-slate-600 hover:bg-slate-900/8"
+                    }`}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
             </div>
 
             {activeField && renderPickerList()}

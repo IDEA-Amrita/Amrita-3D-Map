@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, X } from "lucide-react";
+import { ArrowUpRight, Search, X } from "lucide-react";
 import { IDEA_CLUB } from "@/data/makers";
+import { searchBuildings } from "@/lib/search";
 import { FOCUS_RING, PANEL_CAP, PANEL_SHADOW, mutedText, outlineBtn, panelCls, subtleBorder } from "@/lib/ui";
 import { CATEGORY_META, type BuildingCategory, type BuildingMeta, type FilterCategory } from "@/types/campus";
 
@@ -29,23 +30,27 @@ export function CampusListPanel({
   onClose,
 }: CampusListPanelProps) {
   const listRef = useRef<HTMLDivElement | null>(null);
+  const [filterQuery, setFilterQuery] = useState("");
   const muted = mutedText(isNight);
 
   const groups = useMemo(() => {
-    const named = buildings
-      .filter((b) => b.isNamed && (activeCategory === "all" || b.category === activeCategory))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const trimmed = filterQuery.trim();
+    const matched = trimmed
+      ? searchBuildings(buildings, trimmed, activeCategory, 100)
+      : buildings
+          .filter((b) => b.isNamed && (activeCategory === "all" || b.category === activeCategory))
+          .sort((a, b) => a.name.localeCompare(b.name));
     const out: Array<{ category: BuildingCategory; label: string; items: BuildingMeta[]; start: number }> = [];
     let start = 0;
     for (const category of GROUP_ORDER) {
-      const items = named.filter((b) => b.category === category);
+      const items = matched.filter((b) => b.category === category);
       if (items.length > 0) {
         out.push({ category, label: CATEGORY_META[category].label, items, start });
         start += items.length;
       }
     }
     return out;
-  }, [buildings, activeCategory]);
+  }, [buildings, activeCategory, filterQuery]);
 
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
   const total = flat.length;
@@ -110,6 +115,53 @@ export function CampusListPanel({
         </button>
       </div>
 
+      <div className={`border-b px-3 py-2 ${subtleBorder(isNight)}`}>
+        <div
+          className={`flex items-center gap-2 rounded-xl border px-2.5 ${subtleBorder(isNight)} ${
+            isNight ? "bg-slate-800/75" : "bg-white/85"
+          }`}
+        >
+          <Search className={`h-4 w-4 shrink-0 ${muted}`} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Filter places"
+            placeholder="Filter places…"
+            value={filterQuery}
+            onChange={(e) => {
+              setFilterQuery(e.target.value);
+              setFocusIdx(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.stopPropagation();
+                if (filterQuery) {
+                  setFilterQuery("");
+                  setFocusIdx(0);
+                } else {
+                  onClose();
+                }
+              }
+            }}
+            className={`h-9 min-w-0 flex-1 bg-transparent text-sm focus:outline-none [&::-webkit-search-cancel-button]:hidden ${
+              isNight ? "text-slate-100 placeholder:text-slate-400" : "text-slate-900 placeholder:text-slate-500"
+            }`}
+          />
+          {filterQuery && (
+            <button
+              type="button"
+              aria-label="Clear filter"
+              onClick={() => {
+                setFilterQuery("");
+                setFocusIdx(0);
+              }}
+              className={`flex h-7 w-7 items-center justify-center rounded-lg ${muted} hover:bg-black/5 ${FOCUS_RING}`}
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+
       <div ref={listRef} role="list" onKeyDown={onKeyDown} className="overflow-y-auto overscroll-contain p-1.5">
         {groups.map((g) => (
           <div key={g.category} role="presentation">
@@ -153,7 +205,11 @@ export function CampusListPanel({
             })}
           </div>
         ))}
-        {total === 0 && <p className={`px-3 py-6 text-center text-sm ${muted}`}>No named places in this category.</p>}
+        {total === 0 && (
+          <p className={`px-3 py-6 text-center text-sm ${muted}`}>
+            {filterQuery.trim() ? `No places match “${filterQuery.trim()}”.` : "No named places in this category."}
+          </p>
+        )}
       </div>
     </aside>
   );

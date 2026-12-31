@@ -10,6 +10,15 @@ const recordings = new Map([
 const MAX_CLIENT_CACHE = 40;
 const TTS_TIMEOUT_MS = 6000;
 const ttsAudioCache = new Map<string, string>();
+let activeGuideAudioCount = 0;
+
+export function isGuideSpeaking(): boolean {
+  if (activeGuideAudioCount > 0) return true;
+  if (typeof window !== "undefined" && window.speechSynthesis) {
+    return window.speechSynthesis.speaking || window.speechSynthesis.pending;
+  }
+  return false;
+}
 
 const ROBOTIC_VOICE_RE =
   /\b(?:google|espeak|compact|eloquence|fred|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox)\b/i;
@@ -76,7 +85,26 @@ export function playGuide(text: string): () => void {
   let stopped = false;
   let speaking = false;
   let activeAudio: HTMLAudioElement | null = null;
+  let audioTracked = false;
   let controller: AbortController | null = null;
+
+  function releaseAudioElement(audio: HTMLAudioElement | null) {
+    if (!audio) return;
+    if (audioTracked) {
+      audioTracked = false;
+      activeGuideAudioCount = Math.max(0, activeGuideAudioCount - 1);
+    }
+    audio.onended = null;
+    audio.onerror = null;
+    try {
+      audio.pause();
+      audio.currentTime = 0;
+      audio.removeAttribute("src");
+      audio.load();
+    } catch {
+      // Ignore cleanup errors on detached audio elements.
+    }
+  }
 
   function synthesize() {
     if (stopped || typeof window === "undefined" || !window.speechSynthesis) return;
@@ -99,7 +127,27 @@ export function playGuide(text: string): () => void {
     if (stopped) return;
     const audio = new Audio(url);
     activeAudio = audio;
-    void audio.play().catch(onFail);
+    audioTracked = true;
+    activeGuideAudioCount += 1;
+    audio.onended = () => {
+      if (activeAudio === audio) {
+        releaseAudioElement(audio);
+        activeAudio = null;
+      }
+    };
+    audio.onerror = () => {
+      if (activeAudio === audio) {
+        releaseAudioElement(audio);
+        activeAudio = null;
+      }
+    };
+    void audio.play().catch(() => {
+      if (activeAudio === audio) {
+        releaseAudioElement(audio);
+        activeAudio = null;
+      }
+      onFail();
+    });
   }
 
   if (clip) {
@@ -144,9 +192,13 @@ export function playGuide(text: string): () => void {
   return () => {
     stopped = true;
     controller?.abort();
-    activeAudio?.pause();
-    if (speaking && typeof window !== "undefined" && window.speechSynthesis) {
-      window.speechSynthesis.cancel();
+    releaseAudioElement(activeAudio);
+    activeAudio = null;
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      if (speaking || window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        speaking = false;
+        window.speechSynthesis.cancel();
+      }
     }
   };
 }

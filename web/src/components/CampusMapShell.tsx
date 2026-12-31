@@ -24,6 +24,10 @@ import {
   SHADOWS_ENABLED_KEY,
   TEXT_SCALE_KEY,
   TIME_PRESET_KEY,
+  isBoolean,
+  isFiniteNumber,
+  isOneOf,
+  isStringArray,
   pushRecent,
   toggleSaved,
   useStoredValue,
@@ -31,7 +35,7 @@ import {
 import { useRenderProfile, type QualityPreference } from "@/lib/deviceProfile";
 import { useIsMobile, useReducedMotion } from "@/lib/ui";
 import { MY_LOCATION_TOKEN, buildSearch, buildSlugIndex, parseUrlState, shareLink } from "@/lib/urlState";
-import BottomSheet from "./BottomSheet";
+import BottomSheet, { type SheetSnap } from "./BottomSheet";
 import BuildingInfoCard, { type WalkInfo } from "./BuildingInfoCard";
 import { AboutModal, CampusListPanel } from "./CampusHudPanels";
 import DebugInspectorOverlay from "./DebugInspectorOverlay";
@@ -73,6 +77,10 @@ const FALLBACK_BBOX: [number, number, number, number] = [10.8965, 76.8935, 10.90
 const ON_CAMPUS_MARGIN_DEG = 0.0012;
 const EMPTY_IDS: string[] = [];
 const GOLDEN_HOUR_MINUTES = 17 * 60 + 35;
+const isTimePreset = isOneOf(["sunrise", "midday", "golden", "night", "live", "custom"] as const);
+const isTextScale = isOneOf(["normal", "large"] as const);
+const isQualityPreference = isOneOf(["auto", "low", "medium", "high"] as const);
+const isIstMinutes = (v: unknown): v is number => isFiniteNumber(v) && v >= 0 && v <= 1439;
 
 function subscribeLocation(callback: () => void) {
   window.addEventListener("popstate", callback);
@@ -134,16 +142,18 @@ export default function CampusMapShell() {
   const [multiStopIds, setMultiStopIds] = useState<string[] | null>(null);
   const [multiStopOverride, setMultiStopOverride] = useState<MultiStopRouteResult | null>(null);
   const [activeLegIndex, setActiveLegIndex] = useState(0);
+  const [multiStopSnap, setMultiStopSnap] = useState<SheetSnap>("peek");
+  const [multiStopSnapReq, setMultiStopSnapReq] = useState<{ snap: SheetSnap; nonce: number } | null>(null);
 
   const [activeTourId, setActiveTourId] = useState<string | null>(null);
   const [tourIndex, setTourIndex] = useState<number | null>(null);
 
   // Default to Golden Hour (5:35 PM IST) and remember every setting in localStorage.
-  const [timePreset, setTimePreset] = useStoredValue<TimePreset>(TIME_PRESET_KEY, "golden");
-  const [istMinutes, setIstMinutes] = useStoredValue<number>(IST_MINUTES_KEY, GOLDEN_HOUR_MINUTES);
-  const [fogEnabled, setFogEnabled] = useStoredValue<boolean>(FOG_ENABLED_KEY, true);
-  const [performanceMode, setPerformanceMode] = useStoredValue(PERFORMANCE_MODE_KEY, false);
-  const [shadowPreference, setShadowsEnabled] = useStoredValue<boolean>(SHADOWS_ENABLED_KEY, true);
+  const [timePreset, setTimePreset] = useStoredValue<TimePreset>(TIME_PRESET_KEY, "golden", isTimePreset);
+  const [istMinutes, setIstMinutes] = useStoredValue<number>(IST_MINUTES_KEY, GOLDEN_HOUR_MINUTES, isIstMinutes);
+  const [fogEnabled, setFogEnabled] = useStoredValue<boolean>(FOG_ENABLED_KEY, true, isBoolean);
+  const [performanceMode, setPerformanceMode] = useStoredValue(PERFORMANCE_MODE_KEY, false, isBoolean);
+  const [shadowPreference, setShadowsEnabled] = useStoredValue<boolean>(SHADOWS_ENABLED_KEY, true, isBoolean);
   const shadowsEnabled = shadowPreference && !performanceMode;
 
   const [dataProgress, setDataProgress] = useState(0);
@@ -152,11 +162,11 @@ export default function CampusMapShell() {
   const [loadingRevealed, setLoadingRevealed] = useState(false);
 
   // Persisted per-device preferences
-  const [recentIds, setRecentIds] = useStoredValue<string[]>(RECENT_KEY, EMPTY_IDS);
-  const [savedIds, setSavedIds] = useStoredValue<string[]>(SAVED_KEY, EMPTY_IDS);
-  const [onboardingSeen, setOnboardingSeen] = useStoredValue<boolean>(ONBOARDING_KEY, false);
-  const [textScale, setTextScale] = useStoredValue<TextScale>(TEXT_SCALE_KEY, "normal");
-  const [savedQuality, setQualityPreference] = useStoredValue<QualityPreference>(GRAPHICS_QUALITY_KEY, "auto");
+  const [recentIds, setRecentIds] = useStoredValue<string[]>(RECENT_KEY, EMPTY_IDS, isStringArray);
+  const [savedIds, setSavedIds] = useStoredValue<string[]>(SAVED_KEY, EMPTY_IDS, isStringArray);
+  const [onboardingSeen, setOnboardingSeen] = useStoredValue<boolean>(ONBOARDING_KEY, false, isBoolean);
+  const [textScale, setTextScale] = useStoredValue<TextScale>(TEXT_SCALE_KEY, "normal", isTextScale);
+  const [savedQuality, setQualityPreference] = useStoredValue<QualityPreference>(GRAPHICS_QUALITY_KEY, "auto", isQualityPreference);
   const qualityPreference = performanceMode ? "low" : savedQuality;
   const { profile: renderProfile } = useRenderProfile(qualityPreference);
 
@@ -399,12 +409,22 @@ export default function CampusMapShell() {
 
   const isNight = lighting.isNight;
 
-  // Colour the browser's bars to match the scene, so phones show no pale strips above and below the map
-  const pageTone = !loadingRevealed ? PAGE_TONE.loading : isNight ? PAGE_TONE.night : PAGE_TONE.day;
+  // Let the live 3D map bleed behind iOS Safari's translucent status bar once the loading screen clears.
+  const pageTone = !loadingRevealed ? PAGE_TONE.loading : lighting.skyTopColor;
   useEffect(() => {
     document.documentElement.style.setProperty("--page-bg", pageTone);
-    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute("content", pageTone));
-  }, [pageTone]);
+    if (!loadingRevealed) {
+      let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+      if (!meta) {
+        meta = document.createElement("meta");
+        meta.name = "theme-color";
+        document.head.appendChild(meta);
+      }
+      meta.setAttribute("content", PAGE_TONE.loading);
+    } else {
+      document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.remove());
+    }
+  }, [loadingRevealed, pageTone]);
 
   const buildings = useMemo(() => (meta ? [...meta.buildings, ...OUTDOOR_PLACES] : []), [meta]);
   const inspectables = useMemo(() => meta?.inspectables ?? [], [meta]);
@@ -593,7 +613,29 @@ export default function CampusMapShell() {
         return;
       }
       if (directionsOpen) {
-        if (activeMultiStopRoute || !id) {
+        if (!id) {
+          return;
+        }
+        if (activeMultiStopRoute) {
+          const stopIds = activeMultiStopRoute.stops.map((s) => s.id);
+          if (stopIds.length >= 5) {
+            showToast("Maximum 5 stops reached. Remove a stop to add another.", "info");
+            return;
+          }
+          if (id === stopIds[stopIds.length - 1] || id === stopIds[stopIds.length - 2]) {
+            showToast("Already in your route.", "info");
+            return;
+          }
+          const picked = byId.get(id);
+          const next = [...stopIds];
+          next.splice(Math.max(1, next.length - 1), 0, id);
+          setMultiStopOverride(null);
+          setMultiStopIds(next);
+          setActiveLegIndex(0);
+          setRouteFocusNonce((n) => n + 1);
+          if (picked) {
+            showToast(`Added ${picked.name} to your trip`);
+          }
           return;
         }
         if (!fromId) {
@@ -612,7 +654,7 @@ export default function CampusMapShell() {
         rememberRecent(id);
       }
     },
-    [activeTourStop, activeMultiStopRoute, directionsOpen, fromId, rememberRecent],
+    [activeTourStop, activeMultiStopRoute, directionsOpen, fromId, byId, showToast, rememberRecent],
   );
 
   const handleCategoryChange = useCallback(
@@ -724,6 +766,25 @@ export default function CampusMapShell() {
       setActiveLegIndex(0);
     }
   }, []);
+
+  const handlePromoteToMultiStop = useCallback(
+    (extraBuilding: BuildingMeta) => {
+      if (!fromId || !toId || fromId === toId) {
+        return;
+      }
+      if (extraBuilding.id === toId || extraBuilding.id === fromId) {
+        showToast("Choose a different intermediate stop.", "info");
+        return;
+      }
+      setMultiStopOverride(null);
+      setMultiStopIds([fromId, extraBuilding.id, toId]);
+      setActiveLegIndex(0);
+      setMultiStopSnap("peek");
+      setRouteFocusNonce((n) => n + 1);
+      showToast(`Added ${extraBuilding.name} to your trip`);
+    },
+    [fromId, toId, showToast],
+  );
 
   const handleSelectMultiStopStop = useCallback((stop: ResolvedTripStop) => {
     setCustomFocusTarget({ center: stop.center, nonce: Date.now() });
@@ -881,8 +942,8 @@ export default function CampusMapShell() {
 
   return (
     <main
-      className="map-scrim relative h-lvh w-screen overflow-hidden transition-colors duration-500"
-      style={{ backgroundColor: lighting.skyColor }}
+      className="map-scrim fixed inset-0 h-lvh w-screen overflow-hidden transition-colors duration-500"
+      style={{ backgroundColor: lighting.skyTopColor }}
       data-theme={isNight ? "night" : "day"}
     >
       <h1 className="sr-only">Amrita Vishwa Vidyapeetham Coimbatore, interactive 3D campus map</h1>
@@ -978,14 +1039,23 @@ export default function CampusMapShell() {
                 desktopClassName="top-[calc(env(safe-area-inset-top)+0.75rem)] left-3 w-[400px]"
                 initialSnap="peek"
                 resetKey={activeMultiStopRoute.stops.map((s) => s.id).join("->")}
-                peekHeight={232}
-                topClearance={68}
+                snapRequest={multiStopSnapReq}
+                onSnapChange={setMultiStopSnap}
+                peekHeight={172}
+                topClearance={76}
                 zIndexClass="z-30"
                 desktopPaddingClass="p-3.5"
                 leaving={leaving}
               >
                 <MultiStopDirectionsCard
                   embedded
+                  sheetSnap={multiStopSnap}
+                  voiceEnabled={voiceEnabled}
+                  location={activeMultiStopRoute.stops[0]?.id === MY_LOCATION_TOKEN ? userLocation : null}
+                  onToggleVoice={() => setVoiceEnabled((v) => !v)}
+                  onRequestExpand={(snap = "half") =>
+                    setMultiStopSnapReq((prev) => ({ snap, nonce: (prev?.nonce ?? 0) + 1 }))
+                  }
                   route={activeMultiStopRoute}
                   buildings={buildings}
                   activeLegIndex={activeLegIndex}
@@ -1045,6 +1115,7 @@ export default function CampusMapShell() {
                   setFromId(null);
                   setToId(null);
                 }}
+                onAddStop={handlePromoteToMultiStop}
                 onClose={() => setDirectionsOpen(false)}
               />
             )

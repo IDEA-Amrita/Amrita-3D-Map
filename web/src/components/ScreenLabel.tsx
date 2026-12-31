@@ -16,6 +16,7 @@ interface ScreenLabelProps {
 const objectPos = new THREE.Vector3();
 const cameraPos = new THREE.Vector3();
 const cameraDir = new THREE.Vector3();
+const toObject = new THREE.Vector3();
 const ndc = new THREE.Vector3();
 
 /**
@@ -85,7 +86,7 @@ export default function ScreenLabel({
     objectPos.setFromMatrixPosition(group.matrixWorld);
     cameraPos.setFromMatrixPosition(camera.matrixWorld);
     camera.getWorldDirection(cameraDir);
-    const hidden = objectPos.clone().sub(cameraPos).angleTo(cameraDir) > Math.PI / 2;
+    const hidden = toObject.subVectors(objectPos, cameraPos).angleTo(cameraDir) > Math.PI / 2;
     const last = lastRef.current;
 
     if (hidden !== last.hidden) {

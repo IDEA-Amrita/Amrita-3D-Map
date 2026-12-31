@@ -91,12 +91,16 @@ export default function BuildingInfoCard({
       </div>
 
       {/* Primary actions first: what people came to do */}
-      <div className="mt-3 grid grid-cols-4 gap-1.5">
+      <div className="mt-3 grid grid-cols-5 gap-1.5">
         <button type="button" onClick={onRouteHere} className={`${actionBtn} col-span-2 border-transparent ${PRIMARY_BTN}`}>
           <Navigation className="h-4 w-4" />
           Directions
         </button>
-        <button type="button" onClick={onShare} aria-label={`Share a link to ${building.name}`} className={`${actionBtn} ${outlineBtn(isNight)}`}>
+        <button type="button" onClick={onFocus} aria-label={`Focus camera on ${building.name}`} title="Focus" className={`${actionBtn} ${outlineBtn(isNight)}`}>
+          <Crosshair className="h-4 w-4" />
+          <span className="sr-only sm:not-sr-only">Focus</span>
+        </button>
+        <button type="button" onClick={onShare} aria-label={`Share a link to ${building.name}`} title="Share" className={`${actionBtn} ${outlineBtn(isNight)}`}>
           <Share2 className="h-4 w-4" />
           <span className="sr-only sm:not-sr-only">Share</span>
         </button>
@@ -105,6 +109,7 @@ export default function BuildingInfoCard({
           onClick={onToggleSave}
           aria-pressed={isSaved}
           aria-label={isSaved ? `Remove ${building.name} from saved places` : `Save ${building.name}`}
+          title={isSaved ? "Saved" : "Save"}
           className={`${actionBtn} ${outlineBtn(isNight)}`}
         >
           <Star key={String(isSaved)} className={`h-4 w-4 ${isSaved ? "animate-pop-in fill-amber-400 text-amber-500" : ""}`} />
@@ -198,17 +203,6 @@ export default function BuildingInfoCard({
           </dl>
         </section>
       )}
-
-      <div className={`mt-4 flex items-center justify-end border-t pt-3 ${border}`}>
-        <button
-          type="button"
-          onClick={onFocus}
-          className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[0.8125rem] font-medium sm:h-9 ${outlineBtn(isNight)} ${FOCUS_RING}`}
-        >
-          <Crosshair className="h-4 w-4" />
-          Focus
-        </button>
-      </div>
     </BottomSheet>
   );
 }
