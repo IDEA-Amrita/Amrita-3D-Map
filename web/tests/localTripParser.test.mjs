@@ -38,7 +38,7 @@ registerHooks({
 });
 
 const { CANTEEN_BRANDING, formatCanteenLabel, resolveCanteenIdByAlias } = await import("../src/lib/canteenAliases.ts");
-const { parseLocalTripPlan } = await import("../src/lib/localTripParser.ts");
+const { parseLocalTripPlan, extractSpokenOrigin } = await import("../src/lib/localTripParser.ts");
 const { DEFAULT_STUDENT_PROFILE, readStudentProfile } = await import("../src/lib/studentProfile.ts");
 
 test("official Ettimadai canteen aliases and labels map accurately", () => {
@@ -139,4 +139,34 @@ test("single personal-slot query emits single_route", () => {
   assert.ok(plan);
   assert.equal(plan.intent, "single_route");
   assert.deepEqual(plan.stops, [{ kind: "personal_slot", slot: "my_hostel" }]);
+});
+
+test("spoken origin + natural 'and' splits ASB -> AB-1 -> eat lunch", () => {
+  const plan = parseLocalTripPlan("im in asb right now and i need to go to ab1 and eat lunch");
+  assert.ok(plan);
+  assert.equal(plan.intent, "multi_stop_trip");
+  assert.equal(plan.originQuery, "asb");
+  assert.deepEqual(plan.stops, [
+    { kind: "place", query: "ab1" },
+    { kind: "category_near", category: "food", subtype: "canteen", anchor: "ab1" },
+  ]);
+});
+
+test("spoken origin handles single destination (Library -> AB-3)", () => {
+  const plan = parseLocalTripPlan("I'm in Library and need to go to AB-3");
+  assert.ok(plan);
+  assert.equal(plan.intent, "single_route");
+  assert.equal(plan.originQuery, "Library");
+  assert.deepEqual(plan.stops, [{ kind: "place", query: "AB-3" }]);
+});
+
+test("exam context does not falsely extract spoken origin", () => {
+  assert.equal(extractSpokenOrigin("I have an exam in AB1 and I want to eat before my exam"), null);
+  const plan = parseLocalTripPlan("I have an exam in AB1 and I want to eat before my exam");
+  assert.ok(plan);
+  assert.equal(plan.originQuery, undefined);
+});
+
+test("compound place name 'bank and post office' is not split on 'and'", () => {
+  assert.equal(parseLocalTripPlan("take me to bank and post office"), null);
 });

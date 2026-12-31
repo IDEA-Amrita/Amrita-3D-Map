@@ -20,6 +20,7 @@ const SOURCE_LABELS: Record<ResolvedTripPlan["source"], string> = {
   "cerebras-free": "Cerebras Free",
   cache: "Cached",
   "local-parser": "Offline",
+  guard: "Campus Guide",
 };
 
 const LEG_COLORS = ["#941342", "#0EA5E9", "#D97706", "#059669"];

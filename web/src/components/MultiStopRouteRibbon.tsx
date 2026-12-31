@@ -1,8 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { useFrame, type RootState } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import {
+  AXIS_Z,
+  FLAT,
+  ROUTE_Y_OFFSET,
+  SAMPLE_M,
+  arrowShape,
+  liftArrows,
+  lineMaterial,
+  metresPerPixel,
+  pinShape,
+  stripGeometry,
+} from "@/lib/routeRibbonGeometry";
 import ScreenLabel from "./ScreenLabel";
 import type { MultiStopRouteResult, ResolvedTripStop, RouteLeg } from "@/types/aiTrip";
 
@@ -18,9 +30,7 @@ const START_COLOUR = "#059669";
 const FINAL_COLOUR = "#941342";
 const OFFICIAL_CANTEEN_NAMES = ["Sopanam", "Samudra", "Prasada"];
 
-const ROUTE_Y_OFFSET = 0.6;
 const DRAW_IN_SECONDS = 1.2;
-const SAMPLE_M = 2;
 
 // sizes in screen pixels
 const CORE_HALF_PX = 5;
@@ -33,142 +43,6 @@ const START_PX = 10;
 const WAYPOINT_PX = 9;
 const PIN_UNIT_PX = 11;
 const MAX_ARROWS_PER_LEG = 250;
-const AXIS_Z = new THREE.Vector3(0, 0, 1);
-
-const PULL_FORWARD = /* glsl */ `
-  #include <logdepthbuf_vertex>
-  #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
-    vFragDepth = max(1.0, vFragDepth - (3.0 + 0.015 * gl_Position.w));
-  #endif
-`;
-
-const LINE_VERTEX = /* glsl */ `
-  #include <common>
-  #include <logdepthbuf_pars_vertex>
-  attribute vec3 aPrev;
-  attribute vec3 aNext;
-  attribute float aSide;
-  uniform vec2 uResolution;
-  uniform float uHalfWidth;
-  varying float vBehind;
-
-  vec4 inFront(vec3 p) {
-    vec4 v = modelViewMatrix * vec4(p, 1.0);
-    v.z = min(v.z, -2.0);
-    return projectionMatrix * v;
-  }
-
-  void main() {
-    vBehind = step(-2.0, (modelViewMatrix * vec4(position, 1.0)).z);
-    vec4 clip = inFront(position);
-    vec4 before = inFront(aPrev);
-    vec4 after = inFront(aNext);
-    vec2 here = clip.xy / clip.w * uResolution;
-    vec2 inDir = here - before.xy / before.w * uResolution;
-    vec2 outDir = after.xy / after.w * uResolution - here;
-    if (length(inDir) < 1e-4) inDir = outDir;
-    if (length(outDir) < 1e-4) outDir = inDir;
-    inDir = length(inDir) < 1e-4 ? vec2(1.0, 0.0) : normalize(inDir);
-    outDir = length(outDir) < 1e-4 ? inDir : normalize(outDir);
-    vec2 tangent = inDir + outDir;
-    tangent = length(tangent) < 1e-3 ? inDir : normalize(tangent);
-    vec2 normal = vec2(-tangent.y, tangent.x);
-    float miter = 1.0 / max(dot(normal, vec2(-inDir.y, inDir.x)), 0.5);
-    clip.xy += normal * aSide * uHalfWidth * miter * 2.0 / uResolution * clip.w;
-    gl_Position = clip;
-    ${PULL_FORWARD}
-  }
-`;
-
-const LINE_FRAGMENT = /* glsl */ `
-  #include <logdepthbuf_pars_fragment>
-  uniform vec3 uColor;
-  uniform float uOpacity;
-  varying float vBehind;
-  void main() {
-    if (vBehind > 0.001) discard;
-    #include <logdepthbuf_fragment>
-    gl_FragColor = vec4(uColor, uOpacity);
-    #include <colorspace_fragment>
-  }
-`;
-
-function lineMaterial(colour: string, halfWidth: number, opacity: number, depthTest: boolean) {
-  return new THREE.ShaderMaterial({
-    vertexShader: LINE_VERTEX,
-    fragmentShader: LINE_FRAGMENT,
-    uniforms: {
-      uColor: { value: new THREE.Color(colour) },
-      uOpacity: { value: opacity },
-      uHalfWidth: { value: halfWidth },
-      uResolution: { value: new THREE.Vector2(1, 1) },
-    },
-    side: THREE.DoubleSide,
-    transparent: true,
-    depthWrite: false,
-    depthTest,
-  });
-}
-
-function stripGeometry(samples: THREE.Vector3[]): THREE.BufferGeometry {
-  const n = samples.length;
-  const position = new Float32Array(n * 6);
-  const prev = new Float32Array(n * 6);
-  const next = new Float32Array(n * 6);
-  const side = new Float32Array(n * 2);
-  const index: number[] = [];
-  for (let i = 0; i < n; i++) {
-    for (let k = 0; k < 2; k++) {
-      const at = i * 2 + k;
-      samples[i].toArray(position, at * 3);
-      samples[Math.max(0, i - 1)].toArray(prev, at * 3);
-      samples[Math.min(n - 1, i + 1)].toArray(next, at * 3);
-      side[at] = k === 0 ? 1 : -1;
-    }
-    if (i < n - 1) {
-      const a = i * 2;
-      index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.BufferAttribute(position, 3));
-  geometry.setAttribute("aPrev", new THREE.BufferAttribute(prev, 3));
-  geometry.setAttribute("aNext", new THREE.BufferAttribute(next, 3));
-  geometry.setAttribute("aSide", new THREE.BufferAttribute(side, 1));
-  geometry.setIndex(index);
-  return geometry;
-}
-
-function arrowShape(): THREE.Shape {
-  const shape = new THREE.Shape();
-  shape.moveTo(-0.38, 0.5);
-  shape.lineTo(0.02, 0.5);
-  shape.lineTo(0.48, 0);
-  shape.lineTo(0.02, -0.5);
-  shape.lineTo(-0.38, -0.5);
-  shape.lineTo(0.08, 0);
-  shape.closePath();
-  return shape;
-}
-
-function pinShape(): THREE.Shape {
-  const shape = new THREE.Shape();
-  shape.moveTo(0, 0);
-  shape.bezierCurveTo(-0.15, 0.8, -1, 1.45, -1, 2.2);
-  shape.absarc(0, 2.2, 1, Math.PI, 0, true);
-  shape.bezierCurveTo(1, 1.45, 0.15, 0.8, 0, 0);
-  return shape;
-}
-
-function liftArrows(shader: { vertexShader: string }) {
-  shader.vertexShader = shader.vertexShader.replace("#include <logdepthbuf_vertex>", PULL_FORWARD);
-}
-
-function metresPerPixel(state: RootState, point: THREE.Vector3): number {
-  const camera = state.camera as THREE.PerspectiveCamera;
-  const half = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-  return (2 * half * camera.position.distanceTo(point)) / state.size.height;
-}
 
 function displayStopText(stop: ResolvedTripStop): string {
   const sub = stop.subtitle?.trim();
@@ -182,8 +56,6 @@ function displayStopText(stop: ResolvedTripStop): string {
   );
   return official ? `${stop.name} (${official})` : stop.name;
 }
-
-const FLAT = { transparent: true, depthTest: false, depthWrite: false, toneMapped: false } as const;
 
 interface LegRibbonProps {
   animate: boolean;

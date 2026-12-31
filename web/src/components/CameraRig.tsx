@@ -94,8 +94,136 @@ export default function CameraRig({
   const controlsRef = useRef<OrbitControlsHandle | null>(null);
   const isPhone = useIsMobile();
   const invalidate = useThree((state) => state.invalidate);
+  const getThree = useThree((state) => state.get);
+  const prevTourActiveRef = useRef(false);
   useEffect(() => navInputRef?.current.connect(invalidate), [invalidate, navInputRef]);
   const maxDistance = isPhone ? MAX_DISTANCE_PHONE : MAX_DISTANCE;
+
+  // iOS Safari / WebKit pointer hygiene:
+  // three-stdlib OrbitControls calls releasePointerCapture() on pointerup without calling
+  // setPointerCapture(), which throws NotFoundError on iOS Safari and aborts cleanup before
+  // pointers[] is cleared — leaving 1-finger drag stuck in 2-finger zoom mode.
+  useEffect(() => {
+    const domElement = getThree().gl.domElement;
+    if (!domElement) {
+      return;
+    }
+
+    const origRelease = domElement.releasePointerCapture?.bind(domElement);
+    if (origRelease) {
+      domElement.releasePointerCapture = (pointerId: number) => {
+        try {
+          if (typeof domElement.hasPointerCapture === "function" && !domElement.hasPointerCapture(pointerId)) {
+            return;
+          }
+          origRelease(pointerId);
+        } catch {
+          // Ignore NotFoundError when OrbitControls releases an uncaptured pointer.
+        }
+      };
+    }
+
+    const activeTouchIds = new Set<number>();
+    let touchendTimer: number | null = null;
+
+    const resetStuckPointers = () => {
+      const controls = controlsRef.current;
+      activeTouchIds.clear();
+      if (!controls) {
+        return;
+      }
+      const savedPos = controls.object.position.clone();
+      const savedTarget = controls.target.clone();
+      controls.dispose();
+      controls.connect(domElement);
+      controls.object.position.copy(savedPos);
+      controls.target.copy(savedTarget);
+      controls.update();
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === "touch") {
+        activeTouchIds.add(e.pointerId);
+      }
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (e.pointerType === "touch") {
+        activeTouchIds.delete(e.pointerId);
+      }
+    };
+    const onPointerCancel = (e: PointerEvent) => {
+      if (e.pointerType === "touch") {
+        activeTouchIds.delete(e.pointerId);
+        resetStuckPointers();
+      }
+    };
+    const onTouchCancel = () => {
+      if (activeTouchIds.size > 0) {
+        resetStuckPointers();
+      }
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length === 0 && activeTouchIds.size > 0) {
+        if (touchendTimer !== null) {
+          window.clearTimeout(touchendTimer);
+        }
+        touchendTimer = window.setTimeout(() => {
+          touchendTimer = null;
+          if (activeTouchIds.size > 0) {
+            resetStuckPointers();
+          }
+        }, 50);
+      }
+    };
+    const onInterrupt = () => {
+      if (activeTouchIds.size > 0) {
+        resetStuckPointers();
+      }
+    };
+
+    domElement.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("pointerup", onPointerUp, true);
+    window.addEventListener("pointercancel", onPointerCancel, true);
+    window.addEventListener("touchcancel", onTouchCancel, { passive: true });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    window.addEventListener("blur", onInterrupt);
+    document.addEventListener("visibilitychange", onInterrupt);
+
+    return () => {
+      if (touchendTimer !== null) {
+        window.clearTimeout(touchendTimer);
+      }
+      domElement.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("pointerup", onPointerUp, true);
+      window.removeEventListener("pointercancel", onPointerCancel, true);
+      window.removeEventListener("touchcancel", onTouchCancel);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("blur", onInterrupt);
+      document.removeEventListener("visibilitychange", onInterrupt);
+      if (origRelease) {
+        domElement.releasePointerCapture = origRelease;
+      }
+    };
+  }, [getThree]);
+
+  // Flush any lingering pointer state when entering or exiting a guided tour.
+  useEffect(() => {
+    const isTourActive = Boolean(activeTourStop);
+    if (isTourActive !== prevTourActiveRef.current) {
+      prevTourActiveRef.current = isTourActive;
+      const controls = controlsRef.current;
+      const domElement = getThree().gl.domElement;
+      if (controls && domElement) {
+        const savedPos = controls.object.position.clone();
+        const savedTarget = controls.target.clone();
+        controls.dispose();
+        controls.connect(domElement);
+        controls.object.position.copy(savedPos);
+        controls.target.copy(savedTarget);
+        controls.update();
+      }
+    }
+  }, [activeTourStop, getThree]);
 
   const goalPosRef = useRef<THREE.Vector3 | null>(null);
   const goalTargetRef = useRef<THREE.Vector3 | null>(null);
@@ -195,9 +323,9 @@ export default function CameraRig({
       activeTourStop.targetOverride ?? tourBuilding?.center ?? [0, 5, 0];
     const [tcx, cy, tcz] = baseCenter;
     const offset = activeTourStop.cameraOffset ?? [120, 108, 128];
-    // The tour card covers the lower half on phones; frame the stop in the upper band instead.
+    // With the compact collapsible tour peek bar on phones, nudge the stop slightly upward (~11%).
     const [cx, cz] = isPhoneViewport()
-      ? shiftForPanel(tcx, tcz, offset, 0.2, controlsRef.current?.object)
+      ? shiftForPanel(tcx, tcz, offset, 0.11, controlsRef.current?.object)
       : [tcx, tcz];
     const target = new THREE.Vector3(cx, cy, cz);
     const pos = new THREE.Vector3(
@@ -673,7 +801,7 @@ export default function CameraRig({
       rotateSpeed={0.62}
       zoomSpeed={1.05}
       panSpeed={1.0}
-      zoomToCursor
+      zoomToCursor={!isPhone}
       mouseButtons={{
         LEFT: THREE.MOUSE.PAN,
         MIDDLE: THREE.MOUSE.DOLLY,

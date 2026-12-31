@@ -16,6 +16,7 @@ Use focus_place to fly the 3D camera to a place without starting a walking route
 Use start_tour to begin a guided campus tour (freshers, parents, sports, or food).
 Use only returned map facts. Mention the starting point and walking distance when proposing a route, and state clearly if it is a Main Gate preview.
 Do not invent opening hours, menus, or accessibility details.
+Amrita is a strictly substance-free campus. If asked about alcohol, cigarettes, tobacco, vapes, drugs, weapons, or inappropriate/illegal topics, do not call any map tools and politely reply that you cannot help with that request.
 Only after an explicit affirmative reply to your route proposal, call start_route for that exact result ID. The map then takes over walking directions and ends the voice call.` }] },
   tools: [{ functionDeclarations: [
     {

@@ -185,7 +185,7 @@ export default function SettingsMenu({
           })}
         </div>
         <label className="mt-2.5 flex items-center gap-3 text-sm">
-          <span className="flex w-20 shrink-0 items-center gap-1.5 tabular-nums tabular-nums">
+          <span className="flex w-20 shrink-0 items-center gap-1.5 tabular-nums">
             <SolarIcon className={`h-4 w-4 ${lighting.isNight ? "text-amber-300" : "text-amber-500"}`} aria-hidden="true" />
             {formatIstMinutes(minutesIst)}
           </span>

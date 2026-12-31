@@ -27,6 +27,8 @@ test("looksLikeMultiStopQuery separates multi-stop / personal requests from simp
   assert.ok(looksLikeMultiStopQuery("ATM then Anokha Hub then AB-3"));
   assert.ok(looksLikeMultiStopQuery("Stop at a canteen on the way to AB-2"));
   assert.ok(looksLikeMultiStopQuery("Take me back to my block"));
+  assert.ok(looksLikeMultiStopQuery("im in asb right now and i need to go to ab1 and eat lunch"));
+  assert.ok(looksLikeMultiStopQuery("I'm in Library, take me to AB-3"));
 
   assert.ok(!looksLikeMultiStopQuery("Central Library"));
   assert.ok(!looksLikeMultiStopQuery("I'm hungry"));

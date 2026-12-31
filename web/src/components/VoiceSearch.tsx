@@ -15,14 +15,14 @@ import {
   type AssistantPlaceCard,
   type AssistantReply,
 } from "@/lib/campusAssistant";
-import { playGuide } from "@/lib/guideSpeech";
-import { parseLocalTripPlan } from "@/lib/localTripParser";
+import { isGuideSpeaking, playGuide } from "@/lib/guideSpeech";
+import { extractSpokenOrigin, parseLocalTripPlan } from "@/lib/localTripParser";
 import type { AdjacencyList } from "@/lib/pathfinding";
 import { startConversation } from "@/lib/realtime";
+import { checkQuerySafety } from "@/lib/safetyGuard";
 import type { TimePreset } from "@/lib/solar";
 import { useStudentProfile } from "@/lib/studentProfile";
 import { resolveAbstractTripPlan } from "@/lib/tripPlanner";
-import { interpretDestination } from "@/lib/voice";
 import type {
   AbstractTripPlan,
   MultiStopRouteResult,
@@ -44,10 +44,15 @@ interface Recognition {
   continuous?: boolean;
   interimResults: boolean;
   maxAlternatives?: number;
-  onresult: (e: { results: ArrayLike<SpeechResultListItem> }) => void;
+  onstart?: () => void;
+  onaudiostart?: () => void;
+  onsoundstart?: () => void;
+  onspeechstart?: () => void;
+  onresult: ((e: { results: ArrayLike<SpeechResultListItem> }) => void) | null;
   onspeechend?: () => void;
-  onerror: (e: { error: string }) => void;
-  onend: () => void;
+  onaudioend?: () => void;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
   start(): void;
   stop(): void;
   abort(): void;
@@ -116,16 +121,22 @@ export default function VoiceSearch({
   const conversation = useRef<ReturnType<typeof startConversation> | null>(null);
   const memoryRef = useRef<AssistantMemory>(createInitialMemory());
   const turnIdRef = useRef(0);
+  const micSessionIdRef = useRef(0);
+  const endingMicPromiseRef = useRef<Promise<void>>(Promise.resolve());
+  const micTeardownPendingRef = useRef(false);
   const heardRef = useRef("");
   const submittedRef = useRef(false);
   const silenceTimerRef = useRef<number | null>(null);
   const noSpeechTimerRef = useRef<number | null>(null);
   const stopFallbackTimerRef = useRef<number | null>(null);
+  const micStartTimerRef = useRef<number | null>(null);
+  const audioWatchdogTimerRef = useRef<number | null>(null);
 
   const [ready, setReady] = useState(false);
   const [muted, setMuted] = useState(false);
   const [heard, setHeard] = useState("");
   const [listening, setListening] = useState(false);
+  const [micReady, setMicReady] = useState(false);
   const [message, setMessage] = useState("");
   const [input, setInput] = useState("");
   const [gps, setGps] = useState(false);
@@ -139,7 +150,6 @@ export default function VoiceSearch({
 
   const origin = gps ? position : gate;
   const byId = new Map(buildings.map((b) => [b.id, b]));
-  const named = buildings.filter((b) => b.isNamed);
 
   const clearMicTimers = useCallback(() => {
     if (silenceTimerRef.current !== null) {
@@ -154,27 +164,79 @@ export default function VoiceSearch({
       window.clearTimeout(stopFallbackTimerRef.current);
       stopFallbackTimerRef.current = null;
     }
+    if (micStartTimerRef.current !== null) {
+      window.clearTimeout(micStartTimerRef.current);
+      micStartTimerRef.current = null;
+    }
+    if (audioWatchdogTimerRef.current !== null) {
+      window.clearTimeout(audioWatchdogTimerRef.current);
+      audioWatchdogTimerRef.current = null;
+    }
+  }, []);
+
+  const teardownRecognition = useCallback((mic: Recognition | null) => {
+    if (!mic) return;
+    mic.onstart = undefined;
+    mic.onaudiostart = undefined;
+    mic.onsoundstart = undefined;
+    mic.onspeechstart = undefined;
+    mic.onresult = null;
+    mic.onspeechend = undefined;
+    mic.onaudioend = undefined;
+    mic.onerror = null;
+    micTeardownPendingRef.current = true;
+    const ended = new Promise<void>((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        mic.onend = null;
+        micTeardownPendingRef.current = false;
+        resolve();
+      };
+      mic.onend = finish;
+      window.setTimeout(finish, 320);
+    });
+    endingMicPromiseRef.current = ended;
+    try {
+      mic.abort();
+    } catch {
+      try {
+        mic.stop();
+      } catch {
+        // Already stopped.
+      }
+    }
   }, []);
 
   useEffect(() => () => {
+    micSessionIdRef.current += 1;
     clearMicTimers();
-    recognition.current?.abort();
+    teardownRecognition(recognition.current);
+    recognition.current = null;
     conversation.current?.stop();
     stopReply.current?.();
-  }, [clearMicTimers]);
+  }, [clearMicTimers, teardownRecognition]);
 
   const stopAudio = useCallback(() => {
+    micSessionIdRef.current += 1;
     clearMicTimers();
     const mic = recognition.current;
     recognition.current = null;
     heardRef.current = "";
     submittedRef.current = false;
-    mic?.abort();
+    teardownRecognition(mic);
     setListening(false);
+    setMicReady(false);
     setHeard("");
     stopReply.current?.();
     stopReply.current = null;
-  }, [clearMicTimers]);
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
+    }
+  }, [clearMicTimers, teardownRecognition]);
 
   const stopLive = useCallback(() => {
     conversation.current?.stop();
@@ -219,6 +281,7 @@ export default function VoiceSearch({
   }, []);
 
   function lookupForLive(text: string) {
+    if (checkQuerySafety(text)) return [];
     const start = origin ?? gate;
     if (!start) return [];
     const results = askCampusAssistant(text, { buildings, origin: start, originIsGps: gps && Boolean(position), walk }).places ?? [];
@@ -253,7 +316,9 @@ export default function VoiceSearch({
     if (!walkGraph || !adjacency) return false;
     const live = gps && Boolean(position);
     const startOrigin = live ? position : (gate ?? null);
-    const resolved = resolveAbstractTripPlan(plan, {
+    const fallbackOrigin = !plan.originQuery ? extractSpokenOrigin(question)?.originQuery : undefined;
+    const effectivePlan = fallbackOrigin ? { ...plan, originQuery: fallbackOrigin } : plan;
+    const resolved = resolveAbstractTripPlan(effectivePlan, {
       buildings,
       origin: startOrigin,
       profile: profileOverride ?? studentProfile,
@@ -359,6 +424,11 @@ export default function VoiceSearch({
     setPendingHostelPlan(null);
 
     const myTurnId = ++turnIdRef.current;
+    if (checkQuerySafety(text)) {
+      setTripPlanning(false);
+      runSingleStop(text, fromVoice, myTurnId);
+      return;
+    }
     const canPlanMultiStop = Boolean(walkGraph && adjacency && onStartMultiStopRoute);
     const live = gps && Boolean(position);
     const startOrigin = live ? position : (gate ?? null);
@@ -415,6 +485,7 @@ export default function VoiceSearch({
   function submitHeard() {
     if (submittedRef.current) return;
     const text = heardRef.current.trim();
+    micSessionIdRef.current += 1;
     clearMicTimers();
     submittedRef.current = true;
     const mic = recognition.current;
@@ -422,14 +493,10 @@ export default function VoiceSearch({
     heardRef.current = "";
     setHeard("");
     setListening(false);
-    try {
-      mic?.stop();
-    } catch {
-      // Already stopped.
-    }
+    setMicReady(false);
+    teardownRecognition(mic);
     if (!text) return;
     ask(text, true);
-    void interpretDestination(text, named.map((b) => b.name)).catch(() => {});
   }
 
   function finishListening() {
@@ -441,6 +508,7 @@ export default function VoiceSearch({
     const mic = recognition.current;
     if (!mic) {
       setListening(false);
+      setMicReady(false);
       return;
     }
     try {
@@ -448,6 +516,7 @@ export default function VoiceSearch({
     } catch {
       recognition.current = null;
       setListening(false);
+      setMicReady(false);
       setHeard("");
       return;
     }
@@ -458,7 +527,9 @@ export default function VoiceSearch({
           submitHeard();
         } else {
           recognition.current = null;
+          teardownRecognition(mic);
           setListening(false);
+          setMicReady(false);
           setHeard("");
           setMessage("Didn’t catch that. Tap the mic to try again or type below.");
         }
@@ -467,121 +538,238 @@ export default function VoiceSearch({
   }
 
   function listen() {
+    const hadTts = isGuideSpeaking();
+    const hadMic = Boolean(recognition.current) || micTeardownPendingRef.current;
     stopAudio();
     setMessage("");
     const browser = window as Window & { SpeechRecognition?: Engine; webkitSpeechRecognition?: Engine };
     const Speech = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
     if (!Speech) return setMessage("Voice input unavailable. Type a destination below.");
-    const mic = new Speech();
-    recognition.current = mic;
-    heardRef.current = "";
-    submittedRef.current = false;
-    setHeard("");
-    // Use the device's English locale when available so iOS Safari never silently fails
-    // when the en-IN dictation pack isn't installed.
-    mic.lang = typeof navigator !== "undefined" && /^en/i.test(navigator.language) ? navigator.language : "en-IN";
-    mic.continuous = false;
-    mic.interimResults = true;
-    mic.maxAlternatives = 1;
 
-    noSpeechTimerRef.current = window.setTimeout(() => {
-      if (recognition.current === mic && !submittedRef.current && !heardRef.current.trim()) {
-        recognition.current = null;
-        try {
-          mic.abort();
-        } catch {}
-        setListening(false);
-        setHeard("");
-        setMessage("No speech detected. Check mic permission or type below.");
-      }
-    }, 9000);
+    const mySession = micSessionIdRef.current;
+    setListening(true);
+    setMicReady(false);
 
-    mic.onresult = (e) => {
-      if (recognition.current !== mic || submittedRef.current) return;
-      if (noSpeechTimerRef.current !== null) {
-        window.clearTimeout(noSpeechTimerRef.current);
-        noSpeechTimerRef.current = null;
-      }
-      const parts: string[] = [];
-      let allFinal = e.results.length > 0;
-      for (let i = 0; i < e.results.length; i++) {
-        const res = e.results[i];
-        const t = res?.[0]?.transcript?.trim();
-        if (t) parts.push(t);
-        if (!res?.isFinal) allFinal = false;
-      }
-      const text = parts.join(" ").trim();
-      if (!text) return;
-      heardRef.current = text;
-      setHeard(text);
-      if (allFinal) {
-        submitHeard();
-        return;
-      }
-      // Auto-submit after 1.6s of silence (iOS Safari often omits isFinal: true).
-      if (silenceTimerRef.current !== null) window.clearTimeout(silenceTimerRef.current);
-      silenceTimerRef.current = window.setTimeout(() => {
-        if (recognition.current === mic && !submittedRef.current && heardRef.current.trim()) {
-          submitHeard();
+    const startAttempt = (attempt: number) => {
+      if (micSessionIdRef.current !== mySession) return;
+      clearMicTimers();
+
+      const mic = new Speech();
+      recognition.current = mic;
+      heardRef.current = "";
+      submittedRef.current = false;
+      setHeard("");
+
+      let started = false;
+      let audioCaptured = false;
+      let sessionEnded = false;
+      const attemptStartedAt = Date.now();
+
+      // Use the device's English locale when available so iOS Safari never silently fails
+      // when the en-IN dictation pack isn't installed.
+      mic.lang = typeof navigator !== "undefined" && /^en/i.test(navigator.language) ? navigator.language : "en-IN";
+      mic.continuous = false;
+      mic.interimResults = true;
+      mic.maxAlternatives = 1;
+
+      const armNoSpeechTimer = () => {
+        if (noSpeechTimerRef.current !== null) window.clearTimeout(noSpeechTimerRef.current);
+        noSpeechTimerRef.current = window.setTimeout(() => {
+          if (micSessionIdRef.current === mySession && recognition.current === mic && !submittedRef.current && !heardRef.current.trim()) {
+            recognition.current = null;
+            teardownRecognition(mic);
+            setListening(false);
+            setMicReady(false);
+            setHeard("");
+            setMessage("No speech detected. Check mic permission or type below.");
+          }
+        }, 10000);
+      };
+
+      const markAudioLive = () => {
+        if (micSessionIdRef.current !== mySession || recognition.current !== mic) return;
+        started = true;
+        audioCaptured = true;
+        setMicReady(true);
+        if (audioWatchdogTimerRef.current !== null) {
+          window.clearTimeout(audioWatchdogTimerRef.current);
+          audioWatchdogTimerRef.current = null;
         }
-      }, 1600);
-    };
-    mic.onspeechend = () => {
-      if (recognition.current !== mic || submittedRef.current) return;
-      if (heardRef.current.trim()) {
+        armNoSpeechTimer();
+      };
+
+      const retryOnce = () => {
+        if (micSessionIdRef.current !== mySession || attempt >= 1) return false;
+        recognition.current = null;
+        teardownRecognition(mic);
+        setMicReady(false);
+        micStartTimerRef.current = window.setTimeout(() => {
+          if (micSessionIdRef.current === mySession) startAttempt(attempt + 1);
+        }, 260);
+        return true;
+      };
+
+      mic.onstart = () => {
+        if (micSessionIdRef.current !== mySession || recognition.current !== mic) return;
+        started = true;
+        setMicReady(true);
+        if (audioWatchdogTimerRef.current !== null) {
+          window.clearTimeout(audioWatchdogTimerRef.current);
+          audioWatchdogTimerRef.current = null;
+        }
+        armNoSpeechTimer();
+      };
+      mic.onaudiostart = markAudioLive;
+      mic.onsoundstart = markAudioLive;
+      mic.onspeechstart = markAudioLive;
+
+      // Detect Chromium/Safari wedged 2nd/3rd-turn SpeechRecognition (start() succeeds but onstart/audio never fires).
+      audioWatchdogTimerRef.current = window.setTimeout(() => {
+        if (
+          micSessionIdRef.current === mySession &&
+          recognition.current === mic &&
+          !started &&
+          !submittedRef.current &&
+          !heardRef.current.trim()
+        ) {
+          if (!retryOnce()) {
+            recognition.current = null;
+            teardownRecognition(mic);
+            setListening(false);
+            setMicReady(false);
+            setHeard("");
+            setMessage("Mic didn’t capture audio. Tap the mic to try again or type below.");
+          }
+        }
+      }, 2200);
+
+      mic.onresult = (e) => {
+        if (micSessionIdRef.current !== mySession || recognition.current !== mic || submittedRef.current) return;
+        markAudioLive();
+        if (noSpeechTimerRef.current !== null) {
+          window.clearTimeout(noSpeechTimerRef.current);
+          noSpeechTimerRef.current = null;
+        }
+        const parts: string[] = [];
+        let allFinal = e.results.length > 0;
+        for (let i = 0; i < e.results.length; i++) {
+          const res = e.results[i];
+          const t = res?.[0]?.transcript?.trim();
+          if (t) parts.push(t);
+          if (!res?.isFinal) allFinal = false;
+        }
+        const text = parts.join(" ").trim();
+        if (!text) return;
+        heardRef.current = text;
+        setHeard(text);
+        if (allFinal) {
+          submitHeard();
+          return;
+        }
+        // Auto-submit after 1.6s of silence (iOS Safari often omits isFinal: true).
         if (silenceTimerRef.current !== null) window.clearTimeout(silenceTimerRef.current);
         silenceTimerRef.current = window.setTimeout(() => {
-          if (recognition.current === mic && !submittedRef.current && heardRef.current.trim()) {
+          if (micSessionIdRef.current === mySession && recognition.current === mic && !submittedRef.current && heardRef.current.trim()) {
             submitHeard();
           }
-        }, 450);
-      }
-    };
-    mic.onerror = (e) => {
-      clearMicTimers();
-      if (recognition.current !== mic) return;
-      if (e.error === "aborted") {
+        }, 1600);
+      };
+
+      mic.onspeechend = () => {
+        if (micSessionIdRef.current !== mySession || recognition.current !== mic || submittedRef.current) return;
+        if (heardRef.current.trim()) {
+          if (silenceTimerRef.current !== null) window.clearTimeout(silenceTimerRef.current);
+          silenceTimerRef.current = window.setTimeout(() => {
+            if (micSessionIdRef.current === mySession && recognition.current === mic && !submittedRef.current && heardRef.current.trim()) {
+              submitHeard();
+            }
+          }, 450);
+        }
+      };
+
+      mic.onerror = (e) => {
+        clearMicTimers();
+        if (micSessionIdRef.current !== mySession || recognition.current !== mic) return;
+        if (!submittedRef.current && heardRef.current.trim() && (e.error === "no-speech" || e.error === "audio-capture")) {
+          submitHeard();
+          return;
+        }
+        if ((e.error === "aborted" || e.error === "audio-capture") && !audioCaptured && !heardRef.current.trim()) {
+          if (retryOnce()) return;
+        }
+        if (e.error === "aborted") {
+          recognition.current = null;
+          setListening(false);
+          setMicReady(false);
+          return;
+        }
         recognition.current = null;
+        heardRef.current = "";
         setListening(false);
-        return;
+        setMicReady(false);
+        setHeard("");
+        const errorMsg =
+          e.error === "not-allowed" || e.error === "service-not-allowed"
+            ? "Microphone blocked. Allow mic access in browser settings, or type below."
+            : e.error === "no-speech"
+              ? "Didn’t hear anything. Tap the mic to try again, or type below."
+              : e.error === "network"
+                ? "Voice recognition needs an internet connection, or type below."
+                : "Couldn’t hear that. Tap the mic to try again, or type below.";
+        setMessage(errorMsg);
+      };
+
+      mic.onend = () => {
+        if (sessionEnded) return;
+        sessionEnded = true;
+        clearMicTimers();
+        if (micSessionIdRef.current !== mySession || recognition.current !== mic) return;
+        if (!submittedRef.current && heardRef.current.trim()) {
+          submitHeard();
+          return;
+        }
+        // If the browser prematurely closed a fresh 2nd/3rd turn before capturing audio, retry once cleanly.
+        const closedPrematurely = !audioCaptured && Date.now() - attemptStartedAt < 1800;
+        if (closedPrematurely && !submittedRef.current && retryOnce()) {
+          return;
+        }
+        recognition.current = null;
+        heardRef.current = "";
+        setListening(false);
+        setMicReady(false);
+        setHeard("");
+      };
+
+      try {
+        mic.start();
+      } catch {
+        clearMicTimers();
+        if (!retryOnce()) {
+          recognition.current = null;
+          setListening(false);
+          setMicReady(false);
+          setMessage("Microphone unavailable. Type below.");
+        }
       }
-      if (!submittedRef.current && heardRef.current.trim() && (e.error === "no-speech" || e.error === "audio-capture")) {
-        submitHeard();
-        return;
-      }
-      recognition.current = null;
-      heardRef.current = "";
-      setListening(false);
-      setHeard("");
-      const errorMsg =
-        e.error === "not-allowed" || e.error === "service-not-allowed"
-          ? "Microphone blocked. Allow mic access in browser settings, or type below."
-          : e.error === "no-speech"
-            ? "Didn’t hear anything. Tap the mic to try again, or type below."
-            : e.error === "network"
-              ? "Voice recognition needs an internet connection, or type below."
-              : "Couldn’t hear that. Tap the mic to try again, or type below.";
-      setMessage(errorMsg);
     };
-    mic.onend = () => {
-      clearMicTimers();
-      if (recognition.current !== mic) return;
-      if (!submittedRef.current && heardRef.current.trim()) {
-        submitHeard();
-        return;
-      }
-      recognition.current = null;
-      heardRef.current = "";
-      setListening(false);
-      setHeard("");
-    };
-    try {
-      mic.start();
-      setListening(true);
-    } catch {
-      clearMicTimers();
-      recognition.current = null;
-      setMessage("Microphone unavailable. Type below.");
+
+    const isIos = typeof navigator !== "undefined" && /iPad|iPhone|iPod/i.test(navigator.userAgent);
+    if (isIos || (!hadMic && !hadTts)) {
+      // Preserve synchronous user-gesture activation on iOS Safari and when no teardown is pending.
+      startAttempt(0);
+    } else {
+      // Wait for prior SpeechRecognition teardown and TTS audio-route release before opening the mic again.
+      void Promise.race([
+        endingMicPromiseRef.current,
+        new Promise<void>((resolve) => {
+          window.setTimeout(resolve, 320);
+        }),
+      ]).then(() => {
+        if (micSessionIdRef.current !== mySession) return;
+        micStartTimerRef.current = window.setTimeout(() => {
+          if (micSessionIdRef.current === mySession) startAttempt(0);
+        }, hadTts ? 180 : 80);
+      });
     }
   }
 
@@ -812,7 +1000,7 @@ export default function VoiceSearch({
                 >
                   <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-rose-600" aria-hidden="true" />
                   <span className={`min-w-0 flex-1 font-medium ${isNight ? "text-slate-100" : "text-slate-900"}`}>
-                    {heard ? `“${heard}”` : "Listening… speak now"}
+                    {heard ? `“${heard}”` : micReady ? "Listening… speak now" : "Starting mic…"}
                   </span>
                   {heard && (
                     <button

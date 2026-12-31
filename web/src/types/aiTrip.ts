@@ -83,7 +83,7 @@ export interface ResolvedTripPlan {
   /** Set when a personal_slot like "my_hostel" isn't saved on device yet. */
   missingSlot?: "my_hostel" | "my_block" | "favorite_canteen";
   /** Human-readable source label for debugging/badges. */
-  source: "openrouter-free" | "gemini-free" | "groq-free" | "cerebras-free" | "cache" | "local-parser";
+  source: "openrouter-free" | "gemini-free" | "groq-free" | "cerebras-free" | "cache" | "local-parser" | "guard";
   warnings?: string[];
 }
 
@@ -105,6 +105,6 @@ export interface PlanTripRequest {
 
 export interface PlanTripResponse {
   plan: AbstractTripPlan;
-  source: "openrouter-free" | "gemini-free" | "groq-free" | "cerebras-free" | "cache";
+  source: "openrouter-free" | "gemini-free" | "groq-free" | "cerebras-free" | "cache" | "guard";
   cached?: boolean;
 }

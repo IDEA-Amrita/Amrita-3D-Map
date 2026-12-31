@@ -15,18 +15,41 @@ function notify() {
   listeners.forEach((l) => l());
 }
 
-export function readStored<T>(key: string, fallback: T): T {
+export function isBoolean(value: unknown): value is boolean {
+  return typeof value === "boolean";
+}
+
+export function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+export function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+export function isOneOf<const T extends readonly string[]>(allowed: T): (value: unknown) => value is T[number] {
+  return (value: unknown): value is T[number] =>
+    typeof value === "string" && (allowed as readonly string[]).includes(value);
+}
+
+export function readStored<T>(
+  key: string,
+  fallback: T,
+  validate?: (value: unknown) => value is T,
+): T {
   if (typeof window === "undefined") {
     return fallback;
   }
   if (cache.has(key)) {
-    return cache.get(key) as T;
+    const cached = cache.get(key);
+    return !validate || validate(cached) ? (cached as T) : fallback;
   }
   let value = fallback;
   try {
     const raw = window.localStorage.getItem(PREFIX + key);
     if (raw !== null) {
-      value = JSON.parse(raw) as T;
+      const parsed: unknown = JSON.parse(raw);
+      value = !validate || validate(parsed) ? (parsed as T) : fallback;
     }
   } catch {
     value = fallback;
@@ -66,10 +89,14 @@ function subscribe(listener: () => void) {
 }
 
 /** React hook: a persisted value with a setter; SSR-safe (server snapshot = fallback). */
-export function useStoredValue<T>(key: string, fallback: T): [T, (next: T) => void] {
+export function useStoredValue<T>(
+  key: string,
+  fallback: T,
+  validate?: (value: unknown) => value is T,
+): [T, (next: T) => void] {
   const value = useSyncExternalStore(
     subscribe,
-    () => readStored<T>(key, fallback),
+    () => readStored<T>(key, fallback, validate),
     () => fallback,
   );
   const set = useCallback((next: T) => writeStored(key, next), [key]);

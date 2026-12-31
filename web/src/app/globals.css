@@ -6,7 +6,7 @@
   --page-bg: #22101a;
   --foreground: #0f172a;
   /* Space for the mobile bottom dock (incl. raised AI Guide button), its margin and a gap above it. */
-  --map-dock-clearance: calc(env(safe-area-inset-bottom) + 5.75rem);
+  --map-dock-clearance: calc(env(safe-area-inset-bottom) + 6rem);
   /* Leave the search field and category filters visible above open panels. */
   --map-panel-space: calc(100dvh - env(safe-area-inset-top) - 7.25rem - var(--map-dock-clearance));
   /* UIKit's sheet/navigation curve: fast out, long soft settle. */
@@ -244,7 +244,7 @@
     }
   }
 
-  /* Soft top-to-transparent scrim so floating controls keep their contrast over bright terrain. */
+  /* Subtle scrim so floating controls stay legible without tinting the iOS status bar gray. */
   .map-scrim::before {
     content: "";
     position: absolute;
@@ -252,8 +252,8 @@
     z-index: 5;
     pointer-events: none;
     background:
-      linear-gradient(to bottom, rgb(20 4 10 / 0.26) 0%, rgb(20 4 10 / 0.08) 9rem, transparent 14rem),
-      radial-gradient(120% 90% at 50% 45%, transparent 62%, rgb(14 3 8 / 0.28) 100%);
+      linear-gradient(to bottom, rgb(20 4 10 / 0.14) 0%, rgb(20 4 10 / 0.04) 7rem, transparent 12rem),
+      radial-gradient(125% 95% at 50% 45%, transparent 66%, rgb(14 3 8 / 0.18) 100%);
   }
 }
 

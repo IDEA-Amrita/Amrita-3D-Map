@@ -310,7 +310,7 @@ export default function BottomSheet({
     <aside
       ref={sheetRef}
       aria-label={label}
-      className={`${leaving ? "animate-sheet-down" : ""} fixed inset-x-0 bottom-0 ${zIndexClass} flex flex-col rounded-t-[1.75rem] border-x border-t pb-[env(safe-area-inset-bottom)] will-change-transform ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
+      className={`${leaving ? "animate-sheet-down" : ""} fixed inset-x-0 bottom-0 ${zIndexClass} flex max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] flex-col rounded-t-[1.75rem] border-x border-t pb-[max(0.75rem,env(safe-area-inset-bottom))] will-change-transform ${PANEL_SHADOW} ${panelCls(isNight)} ${PANEL_CAP}`}
     >
       <button
         type="button"

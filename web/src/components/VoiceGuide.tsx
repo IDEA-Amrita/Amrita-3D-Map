@@ -8,6 +8,25 @@ import { playGuide } from "@/lib/guideSpeech";
 import { liveCue } from "@/lib/voice";
 import type { UserLocation3D } from "./UserLocationMarker";
 
+function minDistanceToRouteXZ(loc: UserLocation3D, points: Array<[number, number, number]>): number {
+  if (points.length === 0) return Infinity;
+  if (points.length === 1) {
+    return Math.hypot(loc.x - points[0][0], loc.z - points[0][2]);
+  }
+  let best = Infinity;
+  for (let i = 0; i < points.length - 1; i++) {
+    const [ax, , az] = points[i];
+    const [bx, , bz] = points[i + 1];
+    const abx = bx - ax;
+    const abz = bz - az;
+    const lenSq = abx * abx + abz * abz;
+    const t = lenSq > 1e-6 ? Math.max(0, Math.min(1, ((loc.x - ax) * abx + (loc.z - az) * abz) / lenSq)) : 0;
+    const d = Math.hypot(loc.x - (ax + t * abx), loc.z - (az + t * abz));
+    if (d < best) best = d;
+  }
+  return best;
+}
+
 export default function VoiceGuide({
   enabled,
   toggle,
@@ -35,12 +54,11 @@ export default function VoiceGuide({
   }, [routeKey]);
 
   const safeIndex = Math.min(index, Math.max(0, steps.length - 1));
-  const start = route.points[0];
   const weak =
     location &&
     (location.accuracyM > 25 ||
-      !start ||
-      Math.hypot(location.x - start[0], location.z - start[2]) > 40);
+      route.points.length === 0 ||
+      minDistanceToRouteXZ(location, route.points) > 40);
   const cue = weak
     ? "Waiting for a better GPS fix. Check the map."
     : location

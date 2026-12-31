@@ -1,6 +1,7 @@
 import { getBuildingDetails } from "../data/buildingDetails";
 import { TOURS } from "../data/tourStops";
 import { getCategoryPlaces } from "./categories";
+import { checkQuerySafety } from "./safetyGuard";
 import { destinationQuery, searchBuildings, suggestBuildings, wantsFood } from "./search";
 import { confirmsWalk } from "./voice";
 import type { TimePreset } from "./solar";
@@ -103,7 +104,11 @@ const NEED_RULES: Array<{
   { pattern: /\b(parcel|delivery|amazon|flipkart|courier|anokha)\b/i, label: "parcel pickup & Anokha Hub", query: "anokha hub" },
   { pattern: /\b(atm|bank|cash|withdraw|post office|postal|mail|stamps?)\b/i, label: "bank, ATM & post office", query: "dhanlaxmi" },
   { pattern: /\b(clinic|doctor|medical|hospital|sick|first aid|medicine|pharmacy)\b/i, label: "campus clinic & general store", query: "amenity complex" },
-  { pattern: /\b(stationery|grocery|general store|buy|shop)\b/i, label: "general store & amenity complex", query: "amenity complex" },
+  {
+    pattern: /\b(stationery|grocer(?:y|ies)|general\s+store|departmental\s+store|supermarket|provision\s+store|amenity\s+complex|toiletries|notebooks?|pens?|pencils?|soap|shampoo|toothpaste|detergent|daily\s+essentials|campus\s+store|campus\s+shop)\b/i,
+    label: "general store & amenity complex",
+    query: "amenity complex",
+  },
   { pattern: /\b(temple|ashram|pray|prayer|meditation)\b/i, label: "temple & ashram", query: "ashram" },
   { pattern: /\b(first[\s-]?year|fresher)\b.*\b(hostel|bhavan|stay|room)\b|\b(hostel|bhavan)\b.*\b(first[\s-]?year|fresher)\b/i, label: "first-year hostel", query: "kashyapa" },
   { pattern: /\b(girls?|women|female)\b.*\b(hostel|bhavan|stay|room)\b/i, label: "girls' hostels", query: "girls hostel" },
@@ -332,6 +337,18 @@ export function askCampusAssistant(
       intent: "empty",
       followUps: ["I'm hungry", "Highlight sports", "About Central Library", "Freshers tour"],
       memory,
+    };
+  }
+
+  // 0. Safety & substance-free campus guardrail (never route prohibited/inappropriate requests to a building)
+  const refusal = checkQuerySafety(text);
+  if (refusal) {
+    return {
+      reply: refusal.reply,
+      spokenReply: refusal.spokenReply,
+      intent: "refusal",
+      followUps: ["I'm hungry", "Highlight sports", "Central Library", "Freshers tour"],
+      memory: { ...memory, pendingRoute: null },
     };
   }
 
