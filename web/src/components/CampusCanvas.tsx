@@ -356,7 +356,7 @@ function SunShadowLight({
     }
 
     light.shadow.normalBias = Math.max(0.12, texelSize * 0.95);
-    light.shadow.bias = -0.0001;
+    light.shadow.bias = -0.00025;
     light.shadow.radius = 2.0;
 
     state.gl.shadowMap.autoUpdate = false;
@@ -378,7 +378,7 @@ function SunShadowLight({
         castShadow={shadowsEnabled}
         key={`${shadowMapSize}-${shadowsEnabled}`}
         shadow-mapSize={[shadowMapSize, shadowMapSize]}
-        shadow-bias={-0.0001}
+        shadow-bias={-0.00025}
         shadow-normalBias={0.35}
         shadow-radius={2.0}
         shadow-camera-left={-760}

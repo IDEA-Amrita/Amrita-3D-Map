@@ -31,11 +31,11 @@ export interface RenderProfile {
 
 const PROFILES: Record<QualityTier, RenderProfile> = {
   high: {
-    tier: "high", dpr: [1, 1.5], movingDpr: 0.95, shadowMapSize: 2048, staticShadows: false,
+    tier: "high", dpr: [1, 1.85], movingDpr: 0.95, shadowMapSize: 2048, staticShadows: false,
     treeShadows: true, simpleTrees: true, lushTrees: true, ambientMotion: true, postEffects: true,
   },
   medium: {
-    tier: "medium", dpr: [1, 1.35], movingDpr: 0.85, shadowMapSize: 1536, staticShadows: true,
+    tier: "medium", dpr: [1, 1.6], movingDpr: 0.85, shadowMapSize: 1536, staticShadows: true,
     treeShadows: false, simpleTrees: true, lushTrees: false, ambientMotion: true, postEffects: false,
   },
   low: {

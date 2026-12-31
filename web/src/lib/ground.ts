@@ -95,7 +95,7 @@ export function paintContactShadows(
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.flipY = false;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   groundUniforms.uContact.value = texture;
   groundUniforms.uContactArea.value.set(minX, minZ, maxX - minX, maxZ - minZ);
   return texture;
