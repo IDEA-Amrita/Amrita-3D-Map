@@ -23,9 +23,13 @@ from typing import Any
 
 import bmesh
 import bpy
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import unary_union
 
+from hero_models.garden_kit import PALM, TREE, Garden, asphalt_uv
 from hero_models.geom_helpers import srgb_hex_to_linear_rgba
 from hero_models.saraswati_statue import Vec3, _Builder
+from hero_models.site_kit import seen
 
 STATUE_XY: tuple[float, float] = (-81.0, 131.0)
 STATUE_YAW: float = 0.138  # E-W road heading here (rad, CCW from +X)
@@ -365,3 +369,121 @@ def build_hero(context: dict[str, Any]) -> None:
     bm.free()
     mesh.materials.append(context["mat_hero_accents"])
     bpy.context.scene.collection.objects.link(bpy.data.objects.new("GROUND_ArjunaStatue", mesh))
+    _build_surroundings(context)
+
+
+# Campus-frame (u east, v north) layout matching the owner's markup and IRL roadside photos.
+SHORTCUT_UV: list[tuple[float, float]] = [
+    (103.8, -21.02),
+    (115.0, -23.5),
+    (126.0, -29.0),
+    (135.0, -37.5),
+    (139.5, -49.0),
+    (140.5, -64.08),
+]
+STATUE_UV: tuple[float, float] = (126.0, -50.4)
+
+# Existing buildings east/north-east of the shortcut (exact UV bounds from raw_osm.json).
+_RED_NORTH_BOX = (147.8, -9.8, 170.9, 1.4)    # way/380829430
+_RED_SOUTH_BOX = (150.9, -24.1, 174.1, -11.3) # way/380829431
+_EAST_HOSTEL_BOX = (188.6, -22.1, 225.7, 15.3) # way/380829429
+
+# Organic tree-grove zones (never lined up along the shortcut path).
+_GROVE_W1 = [  # Behind / NW & N of Arjuna statue, inside corner SW of shortcut
+    (107.5, -55.0), (114.0, -55.0), (116.0, -47.5), (136.5, -47.5),
+    (135.0, -39.0), (125.0, -30.5), (114.0, -25.0), (107.0, -24.0),
+]
+_GROVE_W2 = [  # Large wooded sweep north of shortcut & NW/N of the two red buildings
+    (106.5, -18.5), (128.0, -24.5), (144.0, -14.0), (148.0, 4.0),
+    (176.0, 12.0), (174.0, 48.0), (120.0, 42.0), (105.0, 15.0),
+]
+_GROVE_W3 = [  # Small pocket east of shortcut bend, SW of south red building
+    (138.0, -43.0), (150.5, -41.0), (151.5, -24.0), (135.0, -26.0),
+]
+_GROVE_W4 = [  # Southeast pocket, east of shortcut south leg down to E-W road
+    (142.5, -61.5), (175.0, -60.5), (175.0, -25.5), (143.0, -27.5),
+]
+# Replaces default lattice trees cleanly inside the site (kept clear of library_forecourt & road centerlines).
+_SITE_ZONE_RING: list[tuple[float, float]] = [
+    (106.5, -62.5), (175.5, -62.5), (176.5, 48.5), (105.0, 48.5),
+]
+
+
+def _build_surroundings(context: dict[str, Any]) -> None:
+    """Shortcut footpath (routable via overrides.json), Arjuna front garden, and 4 organic tree groves."""
+    road = asphalt_uv(context["config"])
+    shortcut_poly = LineString(SHORTCUT_UV).buffer(1.35, cap_style="flat", join_style="round").difference(road)
+    buildings_uv = unary_union([box(*_RED_NORTH_BOX), box(*_RED_SOUTH_BOX), box(*_EAST_HOSTEL_BOX)])
+    front_lawn_clear = box(113.0, -61.0, 136.5, -49.0)
+
+    keep_off = unary_union([
+        road.buffer(2.6),
+        shortcut_poly.buffer(2.4),
+        buildings_uv.buffer(3.2),
+        front_lawn_clear,
+        Point(*STATUE_UV).buffer(4.5),
+    ])
+    garden = Garden(context, "arjuna-surroundings", keep_off)
+
+    # 1. Black shortcut walkway in warm campus concrete/stone pavers.
+    garden.chequer(shortcut_poly, 0.26, seen("#B4ACA0"), seen("#A29A8E"), cell=1.5)
+
+    # 2. Blue front garden (matching arjuna_statue_irl_road.jpg & arjuna_statue_irl_close.jpg).
+    # Keep the footpath clear of the E-W road's painted black-and-white curb strip.
+    footpath_poly = box(108.0, -61.5, 140.0, -59.1).difference(
+        road.buffer(0.65).union(shortcut_poly.buffer(0.05))
+    )
+    garden.chequer(footpath_poly, 0.24, seen("#BDB8AE"), seen("#ABA69C"), cell=1.3)
+
+    lawn_poly = Polygon([(109.0, -59.1), (138.2, -59.1), (137.5, -45.5), (110.0, -45.5)])
+    lawn_poly = lawn_poly.difference(road.buffer(0.65).union(shortcut_poly.buffer(0.3)))
+    garden.sheet(lawn_poly, 0.18, seen("#4E8834"))
+
+    # Lush irregular flowering ixora & green hedge backdrop behind the plinth (front sightline stays open).
+    hedge_rng = garden.rng
+    for i in range(14):
+        t = i / 13.0
+        ang = math.pi * (0.08 + 0.84 * t) + hedge_rng.uniform(-0.04, 0.04)
+        ru = 6.2 + hedge_rng.uniform(-0.45, 0.50)
+        rv = 4.1 + hedge_rng.uniform(-0.40, 0.45)
+        su = STATUE_UV[0] + ru * math.cos(ang)
+        sv = STATUE_UV[1] + rv * math.sin(ang) + 0.7
+        if not shortcut_poly.buffer(1.4).contains(Point(su, sv)):
+            shade = hedge_rng.choice((0, 0, 1, 1, 4, 4, 6))
+            garden.bush(su, sv, scale=hedge_rng.uniform(0.76, 0.98), shade=shade, clear=-1.0)
+    # Soft corner accent shrubs tucked beside the footpath edge.
+    garden.bush(112.2, -57.2, scale=0.68, shade=4, clear=-1.0)
+    garden.bush(113.5, -57.6, scale=0.58, shade=1, clear=-1.0)
+    garden.bush(135.4, -56.9, scale=0.68, shade=4, clear=-1.0)
+    garden.bush(134.1, -57.4, scale=0.56, shade=6, clear=-1.0)
+
+    # Two slender bright lime-green young saplings flanking the front lawn (IRL roadside photo).
+    for su, sv in ((117.5, -55.0), (132.5, -55.5)):
+        garden.trees.append((su, sv, TREE, 0.46, 2))
+
+    # 3. Four organic white tree groves (scattered naturally; never lined up along the shortcut).
+    placed = 0
+    placed += garden.scatter(Polygon(_GROVE_W1), 12, TREE, (0.82, 1.18), (0, 1, 3), spacing=4.5, clear=0.5)
+    placed += garden.scatter(Polygon(_GROVE_W2), 38, TREE, (0.85, 1.25), (0, 1, 2, 3), spacing=5.2, clear=0.5)
+    # Extra infill in the NW pocket between the shortcut and the north red building.
+    nw_infill = Polygon([(131.0, -18.5), (146.5, -16.5), (146.5, 8.0), (131.0, 8.0)])
+    placed += garden.scatter(nw_infill, 6, TREE, (0.82, 1.15), (0, 1, 3), spacing=4.5, clear=0.5)
+    placed += garden.scatter(Polygon(_GROVE_W2), 8, PALM, (0.90, 1.15), (0, 2), spacing=7.0, clear=0.5)
+    placed += garden.scatter(Polygon(_GROVE_W3), 5, TREE, (0.80, 1.12), (0, 1, 3), spacing=4.3, clear=0.5)
+    placed += garden.scatter(Polygon(_GROVE_W4), 16, TREE, (0.82, 1.18), (0, 1, 2, 3), spacing=5.0, clear=0.5)
+    placed += garden.scatter(Polygon(_GROVE_W4), 3, PALM, (0.90, 1.12), (0, 2), spacing=6.5, clear=0.5)
+
+    for poly, count in ((Polygon(_GROVE_W1), 6), (Polygon(_GROVE_W2), 12), (Polygon(_GROVE_W4), 6)):
+        u0, v0, u1, v1 = poly.bounds
+        added = 0
+        for _ in range(count * 35):
+            if added >= count:
+                break
+            bu, bv = garden.rng.uniform(u0, u1), garden.rng.uniform(v0, v1)
+            if poly.contains(Point(bu, bv)) and garden.free(bu, bv, 0.8):
+                garden.bush(bu, bv, garden.rng.uniform(0.75, 1.05), garden.rng.choice((0, 1, 3)), clear=0.8)
+                added += 1
+
+    garden.zone(_SITE_ZONE_RING)
+    faces = garden.finish("GROUND_ArjunaGarden", context["mat_hero_accents"])
+    print(f"  Arjuna garden & groves: {faces} faces, {placed} grove trees")

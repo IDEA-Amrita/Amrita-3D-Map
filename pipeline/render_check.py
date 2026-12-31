@@ -247,6 +247,12 @@ def _resolve_target(target: str) -> tuple[str, tuple[float, float, float, float,
             (-45.0, 165.0, -125.0, 140.0, -4.0, 16.0),
         )
 
+    if q_norm in {"arjuna", "arjunastatue"}:
+        return (
+            "Arjuna Statue, Shortcut & Garden",
+            (-116.0, -32.0, 108.0, 228.0, 4.0, 22.0),
+        )
+
     if q_norm in {"anokhacarpark", "westcarpark", "anokhahub"}:
         return (
             "West Car Park, Delivery/Cycle Area, Gazebo & Anokha Hub",
@@ -449,6 +455,11 @@ def main() -> None:
         front_loc = (-138.0, -184.0, 12.0)
         front_target = (-190.0, -134.0, -1.5)
         front_lens = 32.0
+    elif _norm(args.target) in {"arjuna", "arjunastatue"}:
+        # Low 3/4 roadside view matching arjuna_statue_irl_road.jpg looking north across the blue garden
+        front_loc = (-80.0, 88.0, 26.0)
+        front_target = (-76.0, 145.0, 11.0)
+        front_lens = 30.0
     else:
         d = max(48.0, radius * 2.15)
         front_loc = (cx + d * 0.16, cy - d * 1.05, max_z + d * 0.44)
