@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, AudioLines, ChevronLeft, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import type { DirectionStep } from "@/lib/directions";
 import type { RouteResult } from "@/types/campus";
-import { playGuide } from "@/lib/guideSpeech";
+import { playGuide, prefetchGuide } from "@/lib/guideSpeech";
 import { liveCue } from "@/lib/voice";
 import type { UserLocation3D } from "./UserLocationMarker";
 
@@ -48,6 +48,7 @@ export default function VoiceGuide({
   const setIndex = (next: number) => setStepState({ routeKey, index: next });
   const previous = useRef("");
   const stopPlayback = useRef<(() => void) | null>(null);
+  const [unavailableCue, setUnavailableCue] = useState<string | null>(null);
 
   useEffect(() => {
     previous.current = "";
@@ -67,6 +68,8 @@ export default function VoiceGuide({
 
   // The route is rebuilt on every fix. Announce turns once, ignoring small distance changes.
   const key = location ? cue.replace(/[0-9.]+\s*(?:kilo)?meters?\b/g, "#") : String(safeIndex);
+  const nextCue = !location ? (steps[safeIndex + 1]?.text ?? "") : "";
+  const voiceUnavailable = enabled && unavailableCue === cue;
 
   useEffect(() => {
     if (!enabled) return;
@@ -80,12 +83,22 @@ export default function VoiceGuide({
     if (!enabled || previous.current === key) return;
     previous.current = key;
     stopPlayback.current?.();
-    stopPlayback.current = playGuide(cue);
+    stopPlayback.current = playGuide(cue, {
+      onUnavailable: () => setUnavailableCue(cue),
+    });
   }, [enabled, cue, key]);
 
+  useEffect(() => {
+    if (!enabled || !nextCue) return;
+    prefetchGuide(nextCue);
+  }, [enabled, nextCue]);
+
   function replay() {
+    setUnavailableCue(null);
     stopPlayback.current?.();
-    stopPlayback.current = playGuide(cue);
+    stopPlayback.current = playGuide(cue, {
+      onUnavailable: () => setUnavailableCue(cue),
+    });
   }
 
   const mode = location ? "guide" : "preview";
@@ -193,6 +206,11 @@ export default function VoiceGuide({
         </div>
       )}
       <p className="text-[0.97rem] leading-snug font-medium">{cue}</p>
+      {voiceUnavailable && (
+        <p className="mt-1 text-xs text-rose-100/85" role="status">
+          Cloud voice temporarily unavailable
+        </p>
+      )}
       <div className="mt-2.5 flex items-center gap-1.5 text-sm font-semibold">
         <button
           type="button"
