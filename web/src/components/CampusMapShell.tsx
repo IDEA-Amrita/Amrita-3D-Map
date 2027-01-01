@@ -1186,7 +1186,6 @@ export default function CampusMapShell() {
           onSelectBuilding={handleSelectBuilding}
           onSelectCategory={handleCategoryChange}
           onStartTour={handleStartTour}
-          onSetTimePreset={handleSelectPreset}
         />
 
         <Presence show={listOpen && !activeTourStop}>

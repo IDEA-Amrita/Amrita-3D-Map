@@ -42,6 +42,8 @@ const KNOWN_ALIAS_RULES: Array<[RegExp, string[]]> = [
   [/mess/i, ["mess", "dining"]],
 ];
 
+export const CAMPUS_ALIASES = KNOWN_ALIAS_RULES.flatMap(([, names]) => names);
+
 /** Known stale/erroneous raw OSM tags in campus_meta.json that must never pollute search aliases. */
 const STALE_OSM_TAGS_BY_ID: Record<string, RegExp[]> = {
   "way/380925364": [/amrita\s+school\s+of\s+business/i], // AB-1 is NOT ASB

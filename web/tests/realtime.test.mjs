@@ -13,30 +13,12 @@ function request(authorization, method = "POST") {
   return realtime(req, res);
 }
 
-test("Gemini issues one constrained session per authorized request", async t => {
-  // This test file runs in its own Node test process. No network requests.
+test("no access code can mint a direct model session", async t => {
   process.env.GEMINI_API_KEY = "test-key";
   process.env.VOICE_ACCESS_CODE = "test-code";
-  const model = "models/gemini-3.1-flash-live-preview";
-  const upstream = t.mock.method(globalThis, "fetch", async () =>
-    Response.json({ name: "auth_tokens/mock", extra: "never forward" }));
+  const upstream = t.mock.method(globalThis, "fetch", async () => assert.fail("unexpected model call"));
   assert.equal(await request(undefined, "GET"), 405);
-  assert.equal(await request(), 403);
-  assert.equal(await request("Bearer fake-code"), 403);
+  assert.equal(await request(), 410);
+  assert.equal(await request("Bearer test-code"), 410);
   assert.equal(upstream.mock.callCount(), 0);
-  assert.deepEqual(await request("Bearer test-code"), [200, { token: "auth_tokens/mock", model }]);
-  const [url, options] = upstream.mock.calls[0].arguments;
-  assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/auth_tokens");
-  assert.equal(options.headers["x-goog-api-key"], "test-key");
-  const session = JSON.parse(options.body);
-  assert.equal(session.uses, 1);
-  assert.ok(Date.parse(session.expireTime) <= Date.now() + 120000);
-  assert.ok(Date.parse(session.newSessionExpireTime) < Date.parse(session.expireTime));
-  assert.equal(session.bidiGenerateContentSetup.model, model);
-  assert.deepEqual(session.bidiGenerateContentSetup.tools[0].functionDeclarations.map(tool => tool.name),
-    ["find_places", "start_route", "get_place_details", "focus_place", "filter_category", "start_tour"]);
-  assert.equal(await request("Bearer test-code"), 429);
-  delete process.env.GEMINI_API_KEY;
-  assert.equal(await request("Bearer test-code"), 503);
-  assert.equal(upstream.mock.callCount(), 1);
 });

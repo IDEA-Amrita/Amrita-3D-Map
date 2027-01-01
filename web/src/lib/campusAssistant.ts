@@ -1,10 +1,9 @@
 import { getBuildingDetails } from "../data/buildingDetails";
 import { TOURS } from "../data/tourStops";
 import { getCategoryPlaces } from "./categories";
-import { checkQuerySafety } from "./safetyGuard";
-import { destinationQuery, searchBuildings, suggestBuildings, wantsFood } from "./search";
+import { checkQuerySafety, normalizeCampusQuery, requiresConversation, STORE_ITEM } from "./safetyGuard";
+import { destinationQuery, searchBuildings, wantsFood } from "./search";
 import { confirmsWalk } from "./voice";
-import type { TimePreset } from "./solar";
 import type { BuildingCategory, BuildingMeta, FilterCategory, RouteResult } from "../types/campus";
 
 export interface AssistantPlaceCard {
@@ -34,8 +33,7 @@ export type AssistantMapEffect =
   | { type: "start_route"; toId: string; fromId?: string | null; useGps: boolean }
   | { type: "focus_place"; id: string }
   | { type: "filter_category"; category: FilterCategory }
-  | { type: "start_tour"; tourId: string }
-  | { type: "set_time"; preset: Exclude<TimePreset, "custom"> };
+  | { type: "start_tour"; tourId: string };
 
 export interface AssistantTourCard {
   id: string;
@@ -105,7 +103,7 @@ const NEED_RULES: Array<{
   { pattern: /\b(atm|bank|cash|withdraw|post office|postal|mail|stamps?)\b/i, label: "bank, ATM & post office", query: "dhanlaxmi" },
   { pattern: /\b(clinic|doctor|medical|hospital|sick|first aid|medicine|pharmacy)\b/i, label: "campus clinic & general store", query: "amenity complex" },
   {
-    pattern: /\b(stationery|grocer(?:y|ies)|general\s+store|departmental\s+store|supermarket|provision\s+store|amenity\s+complex|toiletries|notebooks?|pens?|pencils?|soap|shampoo|toothpaste|toothbrush|comb|brush|towel|bucket|mug|padlock|umbrella|hanger|charger|cable|batter(?:y|ies)|water\s+bottle|mosquito|repellent|cream|lotion|powder|razor|deodorant|perfume|sanitary|pads?|tissues?|slippers?|chappal|detergent|daily\s+essentials|campus\s+store|campus\s+shop)\b|\bwhere\s+(?:can\s+i|do\s+i|to)\s+buy\b/i,
+    pattern: STORE_ITEM,
     label: "general store & amenity complex",
     query: "amenity complex",
   },
@@ -122,21 +120,9 @@ const NEED_RULES: Array<{
   { pattern: /\b(gym|workout|fitness)\b/i, label: "gyms", query: "gym" },
 ];
 
-const TIME_RULES: Array<{ pattern: RegExp; preset: Exclude<TimePreset, "custom">; label: string }> = [
-  { pattern: /\b(golden\s*hour|sunset|dusk|evening\s*light)\b/i, preset: "golden", label: "Golden Hour" },
-  { pattern: /\b(night\s*mode|night\s*time|at\s*night|dark\s*mode|turn\s*(?:on\s*)?night|lights?\s*on)\b/i, preset: "night", label: "Night" },
-  { pattern: /\b(sunrise|morning\s*light|dawn|early\s*morning)\b/i, preset: "sunrise", label: "Sunrise" },
-  { pattern: /\b(midday|noon|afternoon|day\s*time|daylight|bright\s*day)\b/i, preset: "midday", label: "Midday" },
-  { pattern: /\b(live\s*time|real\s*time|current\s*time|sync\s*time)\b/i, preset: "live", label: "Live IST time" },
-];
-
 function unitMeters(m: number): string {
   const rounded = Math.round(m);
   return `${rounded} ${rounded === 1 ? "meter" : "meters"}`;
-}
-
-function cleanText(raw: string): string {
-  return raw.trim().replace(/\s+/g, " ").replace(/’/g, "'");
 }
 
 function originLabel(origin: BuildingMeta | null, originIsGps: boolean): string {
@@ -312,7 +298,7 @@ function isWalkRequest(text: string): boolean {
 }
 
 function isFollowUpOnLast(text: string): boolean {
-  return /\b(there|it|that place|that building|this place)\b/i.test(text);
+  return /\b(there|it|inside|floors)\b/i.test(text);
 }
 
 /**
@@ -324,7 +310,7 @@ export function askCampusAssistant(
   ctx: AssistantContext,
   memory: AssistantMemory = createInitialMemory(),
 ): AssistantReply {
-  const text = cleanText(rawText);
+  const text = normalizeCampusQuery(rawText);
   const lower = text.toLowerCase();
   const named = ctx.buildings.filter((b) => b.isNamed);
   const startLabel = originLabel(ctx.origin, ctx.originIsGps);
@@ -336,19 +322,19 @@ export function askCampusAssistant(
       spokenReply: "Ask me about any campus building, route, food spot, or sports court.",
       intent: "empty",
       followUps: ["I'm hungry", "Highlight sports", "About Central Library", "Freshers tour"],
-      memory,
+      memory: createInitialMemory(),
     };
   }
 
   // 0. Safety & substance-free campus guardrail (never route prohibited/inappropriate requests to a building)
-  const refusal = checkQuerySafety(text);
+  const refusal = checkQuerySafety(rawText);
   if (refusal) {
     return {
       reply: refusal.reply,
       spokenReply: refusal.spokenReply,
       intent: "refusal",
-      followUps: ["I'm hungry", "Highlight sports", "Central Library", "Freshers tour"],
-      memory: { ...memory, pendingRoute: null },
+      followUps: [],
+      memory: createInitialMemory(),
     };
   }
 
@@ -385,31 +371,17 @@ export function askCampusAssistant(
   if (/^(?:hi|hello|hey|yo|sup|good\s*(?:morning|afternoon|evening)|help|what can you do|commands?)[.!?]*$/i.test(lower)) {
     return {
       reply:
-        "I'm your Amrita Coimbatore AI Campus Guide. I can find the nearest canteen or sports court, calculate walking routes (e.g. \"AB-1 to AB-3\"), highlight whole categories on the 3D map, answer building & department questions, launch guided tours, or change the lighting to Golden Hour or Night.",
+        "I'm your Amrita Coimbatore AI Campus Guide. I can find the nearest canteen or sports court, calculate walking routes (e.g. \"AB-1 to AB-3\"), highlight whole categories on the 3D map, answer building & department questions, or launch guided campus tours.",
       spokenReply:
         "I'm your Amrita campus guide. Ask for directions, nearest canteens or sports courts, building facts, category highlights, or guided tours.",
       intent: "greeting",
-      followUps: ["I'm hungry", "Highlight sports", "About Central Library", "AB-1 to AB-3", "Freshers tour", "Golden hour"],
-      memory,
+      followUps: ["I'm hungry", "Highlight sports", "About Central Library", "AB-1 to AB-3", "Freshers tour"],
+      memory: createInitialMemory(),
     };
   }
 
-  // 3. 3D lighting / time presets
-  for (const rule of TIME_RULES) {
-    if (rule.pattern.test(text)) {
-      return {
-        reply: `Switching the 3D campus lighting to ${rule.label}.`,
-        spokenReply: `Switching the map to ${rule.label}.`,
-        intent: "set_time",
-        mapEffect: { type: "set_time", preset: rule.preset },
-        followUps: ["Highlight sports", "About AB-1", rule.preset === "night" ? "Midday" : "Night"],
-        memory,
-      };
-    }
-  }
-
   // 4. Guided tours
-  if (/\b(tours?|show me around|orientation)\b/i.test(text)) {
+  if (/\b(tours?|food trail|show me around|orientation)\b/i.test(text)) {
     const specific =
       /fresher|orientation/i.test(text) ? TOURS.find((t) => t.id === "freshers")
         : /parent|visitor|family/i.test(text) ? TOURS.find((t) => t.id === "parents")
@@ -443,7 +415,7 @@ export function askCampusAssistant(
   }
 
   // 5. Ordinal selection from last choices ("first one", "second one", "#2")
-  const ordinal = parseOrdinal(text);
+  const ordinal = requiresConversation(text) ? parseOrdinal(text) : null;
   if (ordinal !== null && memory.lastChoices[ordinal]) {
     const chosen = byId.get(memory.lastChoices[ordinal].id);
     if (chosen) {
@@ -468,7 +440,7 @@ export function askCampusAssistant(
 
   // 6. Follow-up referencing last discussed place ("take me there", "how many floors", "what's near it")
   const lastPlace = memory.lastPlaceId ? byId.get(memory.lastPlaceId) ?? null : null;
-  if (lastPlace && isFollowUpOnLast(text)) {
+  if (lastPlace && requiresConversation(text) && isFollowUpOnLast(text)) {
     if (/\b(near|around|close to)\b/i.test(text)) {
       const nearby = named
         .filter((b) => b.id !== lastPlace.id)
@@ -490,17 +462,16 @@ export function askCampusAssistant(
       if (route) {
         const offer = buildRouteOffer(ctx.origin, lastPlace, route, ctx.originIsGps);
         return {
-          reply: `${lastPlace.name} is ${offer.minutes} min (${unitMeters(offer.distanceM)}) from ${startLabel}. Starting walking directions!`,
-          spokenReply: `Starting directions to ${lastPlace.name}.`,
-          intent: "start_route_followup",
+          reply: `${lastPlace.name} is ${offer.minutes} min (${unitMeters(offer.distanceM)}) from ${startLabel}. Shall we walk there?`,
+          spokenReply: "Shall we start walking?",
+          intent: "navigate_offer",
           routeOffer: offer,
-          mapEffect: { type: "start_route", toId: lastPlace.id, fromId: offer.fromId, useGps: ctx.originIsGps },
-          followUps: [`What's near ${lastPlace.name}?`],
-          memory: { ...memory, lastPlaceId: lastPlace.id, pendingRoute: null },
+          followUps: ["Yes, let's go", "No thanks"],
+          memory: { ...memory, lastPlaceId: lastPlace.id, pendingRoute: offer },
         };
       }
     }
-    if (/\b(floor|floors|detail|more|info|about|show)\b/i.test(text)) {
+    if (/\b(floor|floors|detail|more|info|about|show|inside)\b/i.test(text)) {
       const facts = summarizeFacts(lastPlace);
       return {
         reply: facts ? `${lastPlace.name}: ${facts}` : `${lastPlace.name} is on the campus map.`,
@@ -512,6 +483,13 @@ export function askCampusAssistant(
         memory: { ...memory, lastPlaceId: lastPlace.id },
       };
     }
+  }
+
+  // A confirmation or pronoun without a corresponding offer must not be
+  // interpreted as a fuzzy building name.
+  if (requiresConversation(text)) {
+    const reply = "Please name a campus destination first.";
+    return { reply, spokenReply: reply, intent: "no_match", followUps: [], memory: createInitialMemory() };
   }
 
   // 7. Point-to-point routes & distance queries ("from AB-1 to AB-3", "how far is Library from Main Gate")
@@ -663,21 +641,8 @@ export function askCampusAssistant(
   const results = searchBuildings(named, lookupQuery, "all", 4);
 
   if (results.length === 0) {
-    const didYouMean = suggestBuildings(named, lookupQuery, 3);
-    const cards = didYouMean.map((b) => toCard(b, ctx));
-    const reply = didYouMean.length > 0
-      ? `I couldn't find an exact match for "${text}". Did you mean one of these?`
-      : `I couldn't find "${text}" on the campus map yet. Try a building name like AB-3, Central Library, Main Canteen, or ask to highlight Sports or Hostels.`;
-    return {
-      reply,
-      spokenReply: didYouMean.length > 0
-        ? `I didn't find that exact name. Did you mean ${didYouMean[0].name}?`
-        : "I couldn't find that place. Try another campus name.",
-      intent: "no_match",
-      places: cards.length > 0 ? cards : undefined,
-      followUps: ["Highlight academic", "Highlight sports", "I'm hungry"],
-      memory: { ...memory, lastChoices: cards, pendingRoute: null },
-    };
+    const reply = "I couldn't identify a campus destination. Please name a mapped building or facility.";
+    return { reply, spokenReply: reply, intent: "no_match", followUps: [], memory: createInitialMemory() };
   }
 
   const primary = results[0];

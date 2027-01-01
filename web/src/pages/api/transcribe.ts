@@ -1,3 +1,4 @@
+import { checkQuerySafety } from "@/lib/safetyGuard";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { TRANSCRIPTION_HINTS } from "@/data/campusContext";
 import { createRateLimiter } from "@/lib/llmProviders";
@@ -114,13 +115,18 @@ export default async function transcribeHandler(req: NextApiRequest, res: NextAp
     }
 
     const data = (await upstream.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string }> } }>;
     };
-    const transcript = (data.candidates?.[0]?.content?.parts?.[0]?.text ?? "")
+    const candidate = data.candidates?.[0];
+    const transcript = (candidate?.content?.parts ?? []).map(part => part.text ?? "").join(" ")
       .replace(/^["'“”]+|["'“”]+$/g, "")
       .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 300);
+      .trim();
+    // Never return untrusted model prose or a truncated, apparently safe prefix.
+    const refusal = checkQuerySafety(transcript);
+    if ((candidate?.finishReason && candidate.finishReason !== "STOP") || (transcript && refusal)) {
+      return res.status(200).json({ transcript: "", blocked: true, support: refusal?.category === "support" || undefined });
+    }
     return res.status(200).json({ transcript });
   } catch {
     return res.status(502).end();

@@ -2,12 +2,10 @@
 
 import {
   ArrowRight, ArrowUp, AudioLines, BookOpen, Check, Compass, Footprints,
-  Keyboard, Landmark, LoaderCircle, LocateFixed, MapPin, Mic, MicOff, Navigation,
-  PhoneOff, RotateCcw, Square, Trophy, Utensils, Volume2, VolumeX, X,
+  Keyboard, Landmark, LoaderCircle, LocateFixed, MapPin, Mic, Navigation,
+  RotateCcw, Square, Trophy, Utensils, Volume2, VolumeX, X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getBuildingDetails } from "@/data/buildingDetails";
-import { looksLikeMultiStopQuery, requestAbstractTripPlan } from "@/lib/aiTripClient";
 import {
   askCampusAssistant,
   createInitialMemory,
@@ -18,9 +16,7 @@ import {
 import { isGuideSpeaking, playGuide } from "@/lib/guideSpeech";
 import { extractSpokenOrigin, parseLocalTripPlan } from "@/lib/localTripParser";
 import type { AdjacencyList } from "@/lib/pathfinding";
-import { startConversation } from "@/lib/realtime";
-import { checkQuerySafety } from "@/lib/safetyGuard";
-import type { TimePreset } from "@/lib/solar";
+import { SUPPORT_REPLY } from "@/lib/safetyGuard";
 import { useStudentProfile } from "@/lib/studentProfile";
 import { resolveAbstractTripPlan } from "@/lib/tripPlanner";
 import type {
@@ -77,14 +73,11 @@ type Props = {
   onSelectBuilding: (building: BuildingMeta) => void;
   onSelectCategory: (category: FilterCategory) => void;
   onStartTour: (tourId: string) => void;
-  onSetTimePreset: (preset: Exclude<TimePreset, "custom">) => void;
 };
 
 interface ActiveTurn {
   question: string;
   reply: AssistantReply;
-  text: string;
-  aiEnhanced?: boolean;
 }
 
 interface PendingHostelPlan {
@@ -112,15 +105,12 @@ export default function VoiceSearch({
   onSelectBuilding,
   onSelectCategory,
   onStartTour,
-  onSetTimePreset,
 }: Props) {
   const { profile: studentProfile, updateProfile } = useStudentProfile();
   const dialog = useRef<HTMLDialogElement>(null);
   const recognition = useRef<Recognition | null>(null);
   const stopReply = useRef<(() => void) | null>(null);
-  const conversation = useRef<ReturnType<typeof startConversation> | null>(null);
   const memoryRef = useRef<AssistantMemory>(createInitialMemory());
-  const turnIdRef = useRef(0);
   const micSessionIdRef = useRef(0);
   const endingMicPromiseRef = useRef<Promise<void>>(Promise.resolve());
   const micTeardownPendingRef = useRef(false);
@@ -139,8 +129,6 @@ export default function VoiceSearch({
   const maxRecTimerRef = useRef<number | null>(null);
   const transcribeAbortRef = useRef<AbortController | null>(null);
 
-  const [ready, setReady] = useState(false);
-  const [muted, setMuted] = useState(false);
   const [heard, setHeard] = useState("");
   const [listening, setListening] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -150,13 +138,9 @@ export default function VoiceSearch({
   const [gps, setGps] = useState(false);
   const [speakReplies, setSpeakReplies] = useState(true);
   const [turn, setTurn] = useState<ActiveTurn | null>(null);
-  const [tripPlanning, setTripPlanning] = useState(false);
   const [resolvedTrip, setResolvedTrip] = useState<ResolvedTripPlan | null>(null);
   const [pendingHostelPlan, setPendingHostelPlan] = useState<PendingHostelPlan | null>(null);
-  const [chat, setChat] = useState(false);
-  const [code, setCode] = useState("");
 
-  const origin = gps ? position : gate;
   const byId = new Map(buildings.map((b) => [b.id, b]));
 
   const clearMicTimers = useCallback(() => {
@@ -264,7 +248,6 @@ export default function VoiceSearch({
     stopRecordingCleanup();
     teardownRecognition(recognition.current, "abort");
     recognition.current = null;
-    conversation.current?.stop();
     stopReply.current?.();
   }, [clearMicTimers, stopRecordingCleanup, teardownRecognition]);
 
@@ -304,72 +287,45 @@ export default function VoiceSearch({
     }
   }, [clearMicTimers, stopRecordingCleanup, teardownRecognition]);
 
-  const stopLive = useCallback(() => {
-    conversation.current?.stop();
-    conversation.current = null;
-    setChat(false);
-    setReady(false);
-    setMuted(false);
-  }, []);
-
-  const stopAll = useCallback(() => {
-    stopAudio();
-    stopLive();
-  }, [stopAudio, stopLive]);
 
   const navigate = useCallback((id: string, live = gps, fromId?: string | null) => {
-    stopAll();
+    stopAudio();
     dialog.current?.close();
     onRoute(id, live, fromId);
-  }, [gps, onRoute, stopAll]);
+  }, [gps, onRoute, stopAudio]);
 
   const focusBuilding = useCallback((building: BuildingMeta) => {
-    stopAll();
+    stopAudio();
     dialog.current?.close();
     onSelectBuilding(building);
-  }, [onSelectBuilding, stopAll]);
+  }, [onSelectBuilding, stopAudio]);
 
   const filterCategory = useCallback((category: FilterCategory) => {
-    stopAll();
+    stopAudio();
     dialog.current?.close();
     onSelectCategory(category);
-  }, [onSelectCategory, stopAll]);
+  }, [onSelectCategory, stopAudio]);
 
   const launchTour = useCallback((tourId: string) => {
-    stopAll();
+    stopAudio();
     dialog.current?.close();
     onStartTour(tourId);
-  }, [onStartTour, stopAll]);
+  }, [onStartTour, stopAudio]);
 
   const speak = useCallback((text: string) => {
     stopReply.current?.();
     stopReply.current = playGuide(text);
   }, []);
 
-  function lookupForLive(text: string) {
-    if (checkQuerySafety(text)) return [];
-    const start = origin ?? gate;
-    if (!start) return [];
-    const results = askCampusAssistant(text, { buildings, origin: start, originIsGps: gps && Boolean(position), walk }).places ?? [];
-    return results.flatMap((card) => {
-      const target = byId.get(card.id);
-      if (!target) return [];
-      const route = walk(start, target);
-      return route ? [{ id: target.id, name: target.name, metres: Math.round(route.distanceM), minutes: route.estimatedMinutes }] : [];
-    });
-  }
 
   function reset() {
-    stopAll();
-    turnIdRef.current += 1;
+    stopAudio();
     memoryRef.current = createInitialMemory();
     setTurn(null);
-    setTripPlanning(false);
     setResolvedTrip(null);
     setPendingHostelPlan(null);
     setInput("");
     setMessage("");
-    setCode("");
   }
 
   function presentResolvedTrip(
@@ -416,7 +372,7 @@ export default function VoiceSearch({
     return false;
   }
 
-  function runSingleStop(text: string, fromVoice: boolean, myTurnId: number): AssistantReply {
+  function runSingleStop(text: string, fromVoice: boolean) {
     const live = gps && Boolean(position);
     const result = askCampusAssistant(
       text,
@@ -432,7 +388,7 @@ export default function VoiceSearch({
 
     setResolvedTrip(null);
     setPendingHostelPlan(null);
-    setTurn({ question: text, reply: result, text: result.reply });
+    setTurn({ question: text, reply: result });
 
     if (fromVoice || speakReplies) {
       speak(result.spokenReply);
@@ -442,43 +398,15 @@ export default function VoiceSearch({
     if (fx) {
       if (fx.type === "filter_category") {
         onSelectCategory(fx.category);
-      } else if (fx.type === "set_time") {
-        onSetTimePreset(fx.preset);
       } else if (fx.type === "focus_place") {
         const target = byId.get(fx.id);
         if (target) onSelectBuilding(target);
       } else if (fx.type === "start_route") {
         navigate(fx.toId, fx.useGps, fx.fromId);
-        return result;
       } else if (fx.type === "start_tour") {
         launchTour(fx.tourId);
-        return result;
       }
     }
-
-    if (
-      process.env.NEXT_PUBLIC_AI_CHAT_ENABLED === "true" &&
-      (result.intent === "place_info" || result.intent === "no_match" || result.intent === "need_match" || result.intent === "greeting")
-    ) {
-      const ctxLines = (result.places ?? []).slice(0, 4).map((p) =>
-        `${p.name}${p.subtitle ? ` (${p.subtitle})` : ""}${p.distanceM !== undefined ? `, ${p.distanceM}m walk` : ""}${p.highlights?.length ? ` — ${p.highlights[0]}` : ""}`,
-      );
-      void fetch("/api/ai-chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          question: text,
-          context: ctxLines.length > 0 ? ctxLines.join("\n") : result.reply,
-        }),
-      })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data: { reply?: string } | null) => {
-          if (!data?.reply || turnIdRef.current !== myTurnId) return;
-          setTurn((prev) => (prev ? { ...prev, text: data.reply!, aiEnhanced: true } : prev));
-        })
-        .catch(() => {});
-    }
-    return result;
   }
 
   function ask(raw: string, fromVoice = false) {
@@ -489,64 +417,16 @@ export default function VoiceSearch({
     setMessage("");
     setPendingHostelPlan(null);
 
-    const myTurnId = ++turnIdRef.current;
-    if (checkQuerySafety(text)) {
-      setTripPlanning(false);
-      runSingleStop(text, fromVoice, myTurnId);
+    // Parse on device. A remote model must never select stops, rewrite a reply,
+    // or trigger map effects. Both parsers validate the complete request.
+    const plan = walkGraph && adjacency && onStartMultiStopRoute ? parseLocalTripPlan(text) : null;
+    if (plan && presentResolvedTrip(plan, "local-parser", text, fromVoice)) {
+      memoryRef.current = createInitialMemory();
       return;
     }
-    const canPlanMultiStop = Boolean(walkGraph && adjacency && onStartMultiStopRoute);
-    const live = gps && Boolean(position);
-    const startOrigin = live ? position : (gate ?? null);
-    const planReq = {
-      query: text,
-      originName: startOrigin?.name,
-      profileHints: {
-        hasHostel: Boolean(studentProfile.myHostelId),
-        hasBlock: Boolean(studentProfile.myBlockId),
-        hasFavoriteCanteen: Boolean(studentProfile.favoriteCanteenId),
-      },
-    };
-    const tripApiEnabled = process.env.NEXT_PUBLIC_AI_TRIP_ENABLED === "true";
-
-    if (canPlanMultiStop && (looksLikeMultiStopQuery(text) || Boolean(parseLocalTripPlan(text)))) {
-      setTurn(null);
-      setResolvedTrip(null);
-      setTripPlanning(true);
-      void requestAbstractTripPlan(planReq, {
-        apiEnabled: tripApiEnabled,
-        localParse: parseLocalTripPlan,
-      })
-        .then((res) => {
-          if (turnIdRef.current !== myTurnId) return;
-          setTripPlanning(false);
-          if (res.plan && presentResolvedTrip(res.plan, res.source, text, fromVoice)) {
-            return;
-          }
-          runSingleStop(text, fromVoice, myTurnId);
-        })
-        .catch(() => {
-          if (turnIdRef.current !== myTurnId) return;
-          setTripPlanning(false);
-          runSingleStop(text, fromVoice, myTurnId);
-        });
-      return;
-    }
-
-    setTripPlanning(false);
-    const result = runSingleStop(text, fromVoice, myTurnId);
-    if (canPlanMultiStop && tripApiEnabled && result.intent === "no_match" && text.split(/\s+/).length >= 4) {
-      void requestAbstractTripPlan(planReq, {
-        apiEnabled: true,
-        localParse: parseLocalTripPlan,
-      })
-        .then((res) => {
-          if (turnIdRef.current !== myTurnId || !res.plan) return;
-          presentResolvedTrip(res.plan, res.source, text, fromVoice);
-        })
-        .catch(() => {});
-    }
+    runSingleStop(text, fromVoice);
   }
+
 
   function submitHeard() {
     if (submittedRef.current) return;
@@ -702,12 +582,17 @@ export default function VoiceSearch({
             )
             .then(async (res) => {
               if (!res.ok) throw new Error(`HTTP ${res.status}`);
-              return (await res.json()) as { transcript?: string };
+              return (await res.json()) as { transcript?: string; blocked?: boolean; support?: boolean };
             })
             .then((data) => {
               if (micSessionIdRef.current !== mySession) return;
               transcribeAbortRef.current = null;
               setTranscribing(false);
+              if (data.blocked) {
+                reset();
+                setMessage(data.support ? SUPPORT_REPLY : "I can only help with campus directions. Please name a campus destination.");
+                return;
+              }
               const text = (data.transcript ?? "").trim();
               if (!text) {
                 setMessage("Didn’t hear anything. Tap the mic to try again, or type below.");
@@ -1044,45 +929,6 @@ export default function VoiceSearch({
     }
   }
 
-  function connectLive() {
-    if (!origin || !code.trim()) return;
-    stopAll();
-    setTurn(null);
-    setChat(true);
-    setMessage("");
-    conversation.current = startConversation({
-      ready: () => setReady(true),
-      code: code.trim(),
-      origin: gps && position ? "Your location" : "Main Gate preview",
-      lookup: lookupForLive,
-      navigate: (id) => navigate(id, gps && Boolean(position)),
-      getDetails: (id) => {
-        const b = byId.get(id);
-        const d = getBuildingDetails(id);
-        if (!b) return null;
-        return {
-          name: b.name,
-          subtitle: b.subtitle,
-          floors: b.floors,
-          departments: b.departments,
-          highlights: d?.highlights,
-          floorDirectory: d?.floorDirectory,
-        };
-      },
-      focusPlace: (id) => {
-        const b = byId.get(id);
-        if (b) onSelectBuilding(b);
-      },
-      filterCategory: (cat) => onSelectCategory(cat),
-      startTour: (tourId) => launchTour(tourId),
-      status: setMessage,
-      ended: (reason) => {
-        stopLive();
-        setMessage(reason);
-      },
-    });
-    setCode("");
-  }
 
   function selectStart(live: boolean) {
     stopAudio();
@@ -1092,41 +938,18 @@ export default function VoiceSearch({
   }
 
   const offer = turn?.reply.routeOffer;
-  const activeMic = chat ? ready && !muted : listening;
-  const title = chat
-    ? (!ready ? "Connecting…" : muted ? "Microphone muted" : "Gemini Live")
-    : transcribing
-      ? "Transcribing…"
-      : listening
-        ? "Listening…"
-        : tripPlanning
-          ? "Planning route…"
-          : pendingHostelPlan
-            ? "Quick setup"
-            : resolvedTrip
-              ? "Trip plan ready"
-              : offer
-                ? "Ready to go?"
-                : turn
-                  ? "Campus guide"
-                  : "Where to?";
-  const hint = chat
-    ? (ready ? "Ask about a place or say “I’m hungry”" : "Setting up your voice chat")
-    : transcribing
-      ? "Turning your speech into a route"
-      : listening
-        ? (offer ? "Say “Yes, let’s go” to start" : "Try “Eat before my exam in AB-1”")
-        : tripPlanning
-          ? "Finding the best stops across campus"
-          : pendingHostelPlan
-            ? "Pick your hostel once to finish your route"
-            : resolvedTrip
-              ? "Review stops below or ask another question"
-              : offer
-                ? "Tap the mic to answer, or choose below"
-                : turn
-                  ? "Tap the mic to ask a follow-up"
-                  : "Tap the mic or type a place below";
+  const title = transcribing ? "Transcribing…"
+    : listening ? "Listening…"
+    : pendingHostelPlan ? "Quick setup"
+    : resolvedTrip ? "Trip plan ready"
+    : offer ? "Ready to go?"
+    : turn ? "Campus guide" : "Where to?";
+  const hint = transcribing ? "Turning your speech into a route"
+    : listening ? (offer ? "Say “Yes, let’s go” to start" : "Try “Eat before my exam in AB-1”")
+    : pendingHostelPlan ? "Pick your hostel once to finish your route"
+    : resolvedTrip ? "Review stops below or ask for another route"
+    : offer ? "Tap the mic to answer, or choose below"
+    : turn ? "Tap the mic to ask a follow-up" : "Tap the mic or type a place below";
   const gpsLabel =
     locateStatus === "locating" ? "Finding you…"
       : position ? "Live guidance"
@@ -1175,7 +998,7 @@ export default function VoiceSearch({
 
       <dialog
         ref={dialog}
-        onClose={stopAll}
+        onClose={reset}
         onKeyDown={(e) => e.stopPropagation()}
         aria-label="Campus guide"
         className={styles.dialog}
@@ -1187,7 +1010,6 @@ export default function VoiceSearch({
         <div className={styles.hero}>
           <div className={styles.top}>
             <AudioLines size={20} /> Campus guide
-            {chat && ready && <TimeLeft />}
             <div className={styles.topActions}>
               <button
                 type="button"
@@ -1200,7 +1022,7 @@ export default function VoiceSearch({
               >
                 {speakReplies ? <Volume2 size={16} /> : <VolumeX size={16} />}
               </button>
-              {(turn || resolvedTrip || pendingHostelPlan) && !chat && (
+              {(turn || resolvedTrip || pendingHostelPlan) && (
                 <button
                   type="button"
                   aria-label="Start over"
@@ -1220,26 +1042,18 @@ export default function VoiceSearch({
             </div>
           </div>
 
-          <div className={styles.stage} data-active={activeMic}>
+          <div className={styles.stage} data-active={listening}>
             <Wave />
             <button
               type="button"
               className={styles.mic}
-              disabled={chat && !ready}
-              aria-label={chat ? (muted ? "Unmute microphone" : "Mute microphone") : listening ? "Stop listening" : "Listen"}
+              aria-label={listening ? "Stop listening" : "Listen"}
               onClick={() => {
-                if (chat) {
-                  conversation.current?.setMuted(!muted);
-                  setMuted(!muted);
-                } else if (listening) finishListening();
+                if (listening) finishListening();
                 else listen();
               }}
             >
-              {chat && !ready ? (
-                <LoaderCircle className="animate-spin" />
-              ) : muted ? (
-                <MicOff />
-              ) : listening ? (
+              {listening ? (
                 <Square size={22} fill="currentColor" />
               ) : (
                 <Mic size={30} />
@@ -1253,18 +1067,6 @@ export default function VoiceSearch({
         </div>
 
         <div className={styles.body}>
-          {chat ? (
-            <>
-              <p className={styles.origin}>
-                <MapPin size={16} /> From {gps && position ? "your location" : "Main Gate · Preview"}
-              </p>
-              {message && <p role="status" className={styles.response}>{message}</p>}
-              <button type="button" className={styles.primary} onClick={reset}>
-                <PhoneOff size={17} /> End voice chat
-              </button>
-            </>
-          ) : (
-            <>
               {message && <p className={styles.notice} role="status">{message}</p>}
 
               {transcribing && (
@@ -1300,7 +1102,7 @@ export default function VoiceSearch({
                 </div>
               )}
 
-              {!turn && !resolvedTrip && !pendingHostelPlan && !tripPlanning && (
+              {!turn && !resolvedTrip && !pendingHostelPlan && (
                 <>
                   <fieldset>
                     <legend>Start from</legend>
@@ -1331,13 +1133,6 @@ export default function VoiceSearch({
                 </>
               )}
 
-              {tripPlanning && (
-                <div className="flex items-center justify-center gap-2 rounded-2xl border border-brand/20 bg-brand/5 px-4 py-3 text-sm font-medium text-brand" role="status">
-                  <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Planning your multi-stop route…
-                </div>
-              )}
-
               {pendingHostelPlan && (
                 <HostelPickerCard
                   buildings={buildings}
@@ -1347,7 +1142,7 @@ export default function VoiceSearch({
                     const p = pendingHostelPlan;
                     setPendingHostelPlan(null);
                     if (!presentResolvedTrip(p.plan, p.source, p.question, p.fromVoice, nextProfile)) {
-                      runSingleStop(p.question, p.fromVoice, ++turnIdRef.current);
+                      runSingleStop(p.question, p.fromVoice);
                     }
                   }}
                   onCancel={() => setPendingHostelPlan(null)}
@@ -1359,12 +1154,12 @@ export default function VoiceSearch({
                   resolved={resolvedTrip}
                   isNight={isNight}
                   onStartRoute={(route) => {
-                    stopAll();
+                    stopAudio();
                     dialog.current?.close();
                     onStartMultiStopRoute?.(route);
                   }}
                   onEditStops={(route) => {
-                    stopAll();
+                    stopAudio();
                     dialog.current?.close();
                     onStartMultiStopRoute?.(route);
                   }}
@@ -1391,28 +1186,8 @@ export default function VoiceSearch({
                 />
               )}
 
-              {process.env.NEXT_PUBLIC_VOICE_ENABLED === "true" && !turn && (
-                <details onToggle={(e) => { if (e.currentTarget.open) stopAudio(); }}>
-                  <summary>Talk to Gemini Live</summary>
-                  <p>Google processes your audio and place results and may use free-tier data to improve its products. Avoid personal details. Chat ends after 90 seconds or when guidance starts.</p>
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    aria-label="Pilot access code"
-                    placeholder="Pilot access code"
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                  />
-                  <button type="button" className={styles.primary} disabled={!origin || !code.trim()} onClick={connectLive}>
-                    Start AI voice chat
-                  </button>
-                </details>
-              )}
-            </>
-          )}
         </div>
 
-        {!chat && (
           <div className={styles.footer}>
             <form
               className={styles.composer}
@@ -1424,7 +1199,7 @@ export default function VoiceSearch({
               <Keyboard size={20} />
               <input
                 aria-label="Destination"
-                placeholder={offer ? "Type a reply…" : "Type a destination or question…"}
+                placeholder={offer ? "Type a reply…" : "Type a campus destination…"}
                 value={input}
                 onChange={(e) => {
                   setMessage("");
@@ -1437,7 +1212,6 @@ export default function VoiceSearch({
             </form>
             <p className={styles.privacy}>Your browser may process speech online.</p>
           </div>
-        )}
       </dialog>
     </>
   );
@@ -1513,12 +1287,11 @@ function TurnView({
         </div>
       ) : (
         <div className={styles.response} role="status">
-          <div>{turn.text}</div>
+          <div>{turn.reply.reply}</div>
           <div className={styles.responseActions}>
             <button type="button" className={styles.speakBtn} onClick={() => onSpeak(r.spokenReply)}>
               <Volume2 size={14} /> Speak
             </button>
-            {turn.aiEnhanced && <span className="ml-auto text-xs text-[var(--secondary)]">Gemini Flash</span>}
           </div>
         </div>
       )}
@@ -1613,14 +1386,4 @@ function Wave() {
       ))}
     </span>
   );
-}
-
-function TimeLeft() {
-  const [seconds, setSeconds] = useState(90);
-  useEffect(() => {
-    const end = Date.now() + 90000;
-    const timer = window.setInterval(() => setSeconds(Math.max(0, Math.ceil((end - Date.now()) / 1000))), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  return <span className="text-sm font-normal tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")} left</span>;
 }
