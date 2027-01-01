@@ -24,8 +24,6 @@ export const IDEA_CLUB = {
   fullName: "Integrated Development Environment of Amrita",
   tagline: "Built at iDEA",
   logoSrc: "/images/idea-logo.jpg",
-  githubUrl: "https://github.com/IDEA-Amrita",
-  repoUrl: "https://github.com/IDEA-Amrita/Amrita-3D-Map",
   feedbackUrl: "https://forms.gle/Z4fpVrykjzJPihB86",
 } as const;
 
