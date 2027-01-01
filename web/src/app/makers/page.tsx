@@ -30,16 +30,6 @@ export default function MakersPage() {
           </Link>
 
           <nav aria-label="Primary" className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <a
-              href={IDEA_CLUB.repoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden min-h-10 items-center gap-1 rounded-lg border border-[#D8CEC3] bg-[#FFFDFB] px-3.5 text-sm font-medium text-[#171216] hover:border-[#8E1238]/50 hover:text-[#8E1238] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8E1238] sm:inline-flex"
-            >
-              GitHub
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
             <Link
               href="/"
               className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#8E1238] px-3.5 text-sm font-semibold text-[#FAF7F5] hover:bg-[#740E2D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8E1238] sm:px-4"
@@ -95,7 +85,7 @@ export default function MakersPage() {
                   Club
                 </dt>
                 <dd className="mt-0.5 text-lg font-semibold text-[#171216]">
-                  Open Source at {IDEA_CLUB.name}
+                  {IDEA_CLUB.name}
                 </dd>
               </div>
             </dl>
@@ -120,25 +110,13 @@ export default function MakersPage() {
               />
             </div>
 
-            <div className="flex items-end justify-between gap-4 border-t border-white/10 px-6 pb-6 pt-5 sm:px-7">
-              <div>
-                <p className="text-base font-semibold tracking-tight text-[#F5F2EE]">
-                  {IDEA_CLUB.tagline}
-                </p>
-                <p className="mt-1 max-w-[28ch] text-xs leading-relaxed text-[#C7C0C3]">
-                  {IDEA_CLUB.fullName}
-                </p>
-              </div>
-              <a
-                href={IDEA_CLUB.githubUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg border border-white/18 bg-white/6 px-3 text-xs font-semibold text-[#F5F2EE] hover:border-white/38 hover:bg-white/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              >
-                IDEA-Amrita
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
+            <div className="border-t border-white/10 px-6 pb-6 pt-5 sm:px-7">
+              <p className="text-base font-semibold tracking-tight text-[#F5F2EE]">
+                {IDEA_CLUB.tagline}
+              </p>
+              <p className="mt-1 max-w-[38ch] text-xs leading-relaxed text-[#C7C0C3]">
+                {IDEA_CLUB.fullName}
+              </p>
             </div>
           </aside>
         </section>
@@ -251,16 +229,6 @@ export default function MakersPage() {
             >
               Open 3D Map
             </Link>
-            <a
-              href={IDEA_CLUB.repoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-0.5 rounded hover:text-[#8E1238] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8E1238]"
-            >
-              GitHub Repo
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
             <a
               href={IDEA_CLUB.feedbackUrl}
               target="_blank"
