@@ -1,3 +1,4 @@
+import { isWalkingCue } from "../../lib/safetyGuard";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { formatForSpeech } from "../../lib/speechText";
 
@@ -12,7 +13,6 @@ import { formatForSpeech } from "../../lib/speechText";
 export const TTS_VOICE_NAME = "Charon";
 export const TTS_MODEL = "gemini-2.5-flash-preview-tts";
 
-const MAX_TEXT_LEN = 360;
 const MAX_CACHE_ENTRIES = 200;
 const RATE_LIMIT_MAX = 60;
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
@@ -106,7 +106,7 @@ function extractText(req: NextApiRequest): string {
         ? (req.body as Record<string, unknown>).text
         : undefined;
   }
-  return typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().slice(0, MAX_TEXT_LEN) : "";
+  return typeof raw === "string" ? raw.trim() : "";
 }
 
 function setCacheHeaders(res: NextApiResponse, isGet: boolean, hit: boolean): void {
@@ -174,6 +174,8 @@ export default async function ttsHandler(req: NextApiRequest, res: NextApiRespon
   if (!text) {
     return res.status(400).json({ error: "Missing text" });
   }
+
+  if (!isWalkingCue(text)) return res.status(400).json({ error: "Expected a campus walking direction" });
 
   const cacheKey = `${TTS_VOICE_NAME.toLowerCase()}:${text.toLowerCase()}`;
   const hit = cacheGet(cacheKey);

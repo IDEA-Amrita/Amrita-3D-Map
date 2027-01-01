@@ -105,6 +105,6 @@ export interface PlanTripRequest {
 
 export interface PlanTripResponse {
   plan: AbstractTripPlan;
-  source: "openrouter-free" | "gemini-free" | "groq-free" | "cerebras-free" | "cache" | "guard";
+  source: "openrouter-free" | "gemini-free" | "groq-free" | "cerebras-free" | "cache" | "local-parser" | "guard";
   cached?: boolean;
 }

@@ -1,5 +1,5 @@
 import { resolveCanteenIdByAlias } from "./canteenAliases";
-import { checkQuerySafety } from "./safetyGuard";
+import { checkQuerySafety, normalizeCampusQuery } from "./safetyGuard";
 import type { AbstractTripPlan, TripStopSpec } from "@/types/aiTrip";
 
 function clean(raw: string): string {
@@ -266,8 +266,8 @@ function clauseToStopList(rawText: string): TripStopSpec[] {
  * Returns `null` for plain single-destination queries so `campusAssistant.ts` Layer 0 stays fast.
  */
 export function parseLocalTripPlan(rawText: string): AbstractTripPlan | null {
-  const text = clean(rawText);
-  if (!text || checkQuerySafety(text)) {
+  const text = clean(normalizeCampusQuery(rawText));
+  if (!text || checkQuerySafety(rawText)) {
     return null;
   }
 

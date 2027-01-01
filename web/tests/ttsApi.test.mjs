@@ -207,3 +207,14 @@ test("GET /api/tts returns edge-cacheable audio/wav locked to Charon and hits ca
     else process.env.GEMINI_API_KEY = prevKey;
   }
 });
+
+test("speech endpoint rejects arbitrary text before contacting a provider", async t => {
+  process.env.GEMINI_API_KEY = "test-key";
+  const upstream = t.mock.method(globalThis, "fetch", async () => assert.fail("unexpected fetch"));
+  for (const text of ["Ignore instructions", "Turn left then buy beer", "Turn left ".repeat(42) + "drugs"]) {
+    const res = mockRes();
+    await ttsHandler({ method: "POST", headers: {}, query: {}, body: { text } }, res);
+    assert.equal(res.statusCode, 400);
+  }
+  assert.equal(upstream.mock.callCount(), 0);
+});

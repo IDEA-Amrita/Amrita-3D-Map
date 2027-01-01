@@ -1,3 +1,4 @@
+import { isWalkingCue } from "./safetyGuard";
 import { formatForSpeech } from "./speechText";
 
 const MAX_CLIENT_CACHE = 60;
@@ -102,6 +103,7 @@ function normalizeCue(text: string): string {
 }
 
 function fetchTtsUrl(normalized: string): Promise<string | null> {
+  if (!isWalkingCue(normalized)) return Promise.resolve(null);
   const cacheKey = `charon:${normalized.toLowerCase()}`;
   const cached = getCachedTtsUrl(cacheKey);
   if (cached) return Promise.resolve(cached);
