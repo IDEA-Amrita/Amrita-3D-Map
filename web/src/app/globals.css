@@ -293,8 +293,8 @@ body:has([data-scrollable-page]) {
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: auto;
-  background-color: #f9f6f2;
-  color: #171216;
+  background-color: #ffffff;
+  color: #1a1417;
 }
 
 h1,
