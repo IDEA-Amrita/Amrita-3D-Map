@@ -43,6 +43,7 @@ Also included:
 - **Phone and desktop layouts**, with touch controls and a large-text option.
 - **Adaptive graphics** that step down on slower devices and calm motion when the system asks for reduced motion.
 - **Privacy:** your location, saved places and recent places stay on your device.
+- **Meet the Makers** (`/makers`), crediting the student team and iDEA club behind the map.
 
 ## Using the map
 
